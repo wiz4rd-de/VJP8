@@ -58,6 +58,7 @@ struct Vco {
 #ifdef VJP8_TEST_BUILD
   bool forceFreq = false;
   double forcedFreq = 0.0;
+  double cycles = 0.0;   // accumulated phase increments (mean frequency over any interval)
 #endif
 };
 
@@ -167,6 +168,7 @@ class Engine {
   void resetTuneLines();
   void drawPostTuneOffsets();
   double deviationCents(const Vco& v, double volts, int kn) const;
+  double vdacFor(const Vco& v, int kn) const;
 
   int latencySamples() const;
   // R-E9 velocity gain: (velocity/127)^0.5 with Velocity -> VCA on, else 1.
@@ -190,7 +192,6 @@ class Engine {
  private:
   void drawDeviations();
   void startPhases();
-  double vdacFor(const Vco& v, int kn) const;
   void updateVoiceControl(int vi, double stepSec);
   void updateEnvCoefficients(Voice& v, const Patch& p, const HalfDsp& h);
   void advanceEnvelope(Env& e);

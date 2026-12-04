@@ -164,3 +164,22 @@ double rms(const std::vector<double>& x, size_t offset, size_t n) {
 }
 
 }  // namespace tst
+
+namespace tst {
+double refineFrequency(const std::vector<double>& x, size_t offset, size_t n, double fs, double f0) {
+  const size_t h = n / 2;
+  auto amp = [&](size_t start) {
+    // Hann-weighted complex amplitude at f0, phase referenced to sample 0 of x.
+    cd acc = 0.0;
+    for (size_t i = 0; i < h; ++i) {
+      const double w = 0.5 - 0.5 * std::cos(2.0 * kPi * static_cast<double>(i) / h);
+      const double ph = -2.0 * kPi * f0 * static_cast<double>(start + i) / fs;
+      acc += w * x[start + i] * cd(std::cos(ph), std::sin(ph));
+    }
+    return acc;
+  };
+  const cd a = amp(offset), b = amp(offset + h);
+  const double dphi = std::arg(b / a);
+  return f0 + dphi * fs / (2.0 * kPi * static_cast<double>(h));
+}
+}  // namespace tst

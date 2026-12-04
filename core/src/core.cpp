@@ -65,6 +65,10 @@ void Core::applyCommand(const Command& c) {
     }
     case CmdType::Perf: setPerf(static_cast<PerfId>(c.a), c.c); break;
     case CmdType::Setting: setSetting(static_cast<SettingId>(c.a), c.c); break;
+    case CmdType::Tune:
+      engine.computunePass();
+      engine.drawPostTuneOffsets();
+      break;
     case CmdType::None: break;
   }
 }

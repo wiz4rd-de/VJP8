@@ -586,6 +586,10 @@ void Engine::vcoStep(Voice& v, const Patch& p, double ca, double e1s, double dut
   a.freq = f1;
   b.freq = f2;
   const double dt1 = f1 / fsOs, dt2 = f2 / fsOs;
+#ifdef VJP8_TEST_BUILD
+  a.cycles += dt1;
+  b.cycles += dt2;
+#endif
 
   // ---- VCO-1
   double cur1 = 0.0;

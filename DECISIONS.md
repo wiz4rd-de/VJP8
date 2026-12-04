@@ -72,3 +72,13 @@ The test build (`vjp8_core_test`, `VJP8_TEST_BUILD`) gives tests direct access t
 ## D-016 Test tolerances (§13)
 
 Gains and levels given as "± 1 %" are checked as 1 % of the target value, and as an absolute 0.01 where the target is 0. AC-E5.1's "2 % of the period around each discontinuity" is a window of ±1 % of the period around it, and "2 % of full scale" is 0.02 (full scale 1.0). The velocity part of AC-E9.1 is completed in slice 3 (PLAN.md), where real note-ons with velocities 1, 64 and 127 pass through the setting.
+
+## D-017 Key-CV and computune test details (AC-E3.x, AC-E4.x)
+
+- "Pitch is measured as the fundamental over ≥ 1 s": where the waveform cannot separate the two VCOs or the pitch moves (AC-E4.3, AC-E4.4), and for the steady single-VCO pitches of AC-E3.2 and AC-E3.3, where it agrees with crossing timing at the mixer to 0.001 cent and keeps the computune checks independent of the waveform, the fundamental is each VCO's mean frequency over at least 1 s, from its accumulated phase increments (a test-build counter that adds every oversampled sample's phase increment). This is the fundamental of that VCO's waveform exactly, and it separates VCO-1 from VCO-2 without filtering. AC-E4.1 and AC-E4.2 measure from the waveform at the mixer output (crossing timing); AC-E3.1 reads every VCO's frequency for every key, AC-E5.3 refines the 220 Hz component's frequency from its phase advance.
+- AC-E3.3 says "`prepare()` (two passes)" for a VCO whose S, O and τh the test has set. A real `prepare()` redraws every deviation from the variation generator, which would overwrite the test's values, so the test runs what `prepare()` runs for tuning: the lines reset to W = 1/12, T = 8, then two passes.
+- TUNE is a core command (`CmdType::Tune`) that runs one pass and redraws the post-tune offsets at the next control boundary; the panel button and its LED arrive with the panel slice (AC-F12.1).
+
+## D-018 The key of a voice before its first note (R-E3, R-E5)
+
+VCOs run from `prepare()` regardless of gates. Before a voice has played its first note, its key number is Kn 24 (middle C, 3 V), so its VCOs run at their middle-C pitch from `prepare()`. This sets the VCO phases at the first note-on and is pinned by the AC-E1.3 goldens.
