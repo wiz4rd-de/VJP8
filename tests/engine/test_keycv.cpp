@@ -51,24 +51,20 @@ TEST_CASE("AC-E3.1 key-CV DAC and equal temperament after prepare()", "[engine][
     r.core->model.settings.kcvBits = bits;
     r.reprepare();
     const double q = 10.0 / (1 << bits);
-    double worstCents = 0.0;
     for (const Voice& v : r.eng->voices)
       for (const Vco& o : v.vco)
-        for (int kn = 0; kn <= 96; ++kn) {
-          const double vd = r.eng->vdacFor(o, kn);
-          REQUIRE(vd == q * std::floor((1.0 + kn / 12.0) / q + 0.5));
-          worstCents = std::max(worstCents, std::fabs(1200.0 * (vd - (1.0 + kn / 12.0))));
-        }
-    INFO("bits " << bits << " worst " << worstCents);
-    CHECK(worstCents <= (bits == 14 ? 0.37 : 1.47));
-    // The sounding pitch agrees: one note per octave on voice 1.
-    for (int kn = 0; kn <= 96; kn += 12) {
+        for (int kn = 0; kn <= 96; ++kn) REQUIRE(r.eng->vdacFor(o, kn) == q * std::floor((1.0 + kn / 12.0) / q + 0.5));
+    // The sounding pitch of every VCO for every key.
+    double worst = 0.0;
+    for (int kn = 0; kn <= 96; ++kn) {
       r.toBoundary();
-      r.eng->noteOn(0, kn, 1.0);
-      r.seconds(0.05);
-      const double f = meanFreq(r, 0, 0, 1.0);
-      CHECK(std::fabs(cents(f, refPitch(kn))) <= (bits == 14 ? 0.37 : 1.47));
+      for (int v = 0; v < 8; ++v) r.eng->noteOn(v, kn, 1.0);
+      r.render(2 * k::kControlStep);  // the new pitch is reached at the end of the first step
+      for (const Voice& v : r.eng->voices)
+        for (const Vco& o : v.vco) worst = std::max(worst, std::fabs(cents(o.freq, refPitch(kn))));
     }
+    INFO("bits " << bits << " worst " << worst);
+    CHECK(worst <= (bits == 14 ? 0.37 : 1.47));
   }
 }
 
@@ -123,22 +119,32 @@ TEST_CASE("AC-E3.3 two passes with a high-frequency error", "[engine][E3]") {
 
 TEST_CASE("AC-E3.4 TUNE runs one pass and redraws the post-tune offsets (engine)", "[engine][E3]") {
   Rig r(48000.0, 2, 100);
+  r.setB(B_ENV2_S, 128);  // a retrigger would show as the attack stage and a rising level
   // The tune generator has made 32 draws at prepare() (two passes); TUNE takes the next 16.
   fm::XorShift32 g;
   g.seed(0x54554E45u);
   for (int i = 0; i < 32; ++i) g.uniform();
-  // Expected lines after one more pass from the current ones.
-  double wantW[8][2], wantT[8][2];
+  // Move every VCO's line off its fixed point: new errors, so one pass visibly changes W and T.
+  double wantW[8][2], wantT[8][2], oldW[8][2], oldT[8][2];
   for (int v = 0; v < 8; ++v)
     for (int o = 0; o < 2; ++o) {
-      const Vco& c = r.eng->voices[v].vco[o];
+      Vco& c = r.eng->voices[v].vco[o];
+      c.S = 1.0 + 0.002 * (v - 3.5) / 3.5 * (o ? -1 : 1);
+      c.O = 7.0 * (o ? 1 : -1) + v;
+      c.tauH = 0.2e-6 * (o + 1);
+      oldW[v][o] = c.W;
+      oldT[v][o] = c.T;
       RefVco ref{c.S, c.O, c.tauH, c.W, c.T};
       ref.pass();
       wantW[v][o] = ref.W;
       wantT[v][o] = ref.T;
+      RefVco two = ref;
+      two.pass();
+      REQUIRE(std::fabs(two.W - ref.W) > 1e-9);  // one pass differs from two
     }
   r.play(0, 60);
-  r.seconds(0.2);
+  r.seconds(1.0);
+  REQUIRE(r.eng->voices[0].env[1].stage == Env::Decay);
   const double levelBefore = r.eng->voices[0].env[1].e;
   Command c;
   c.type = CmdType::Tune;
@@ -148,100 +154,102 @@ TEST_CASE("AC-E3.4 TUNE runs one pass and redraws the post-tune offsets (engine)
     for (int o = 0; o < 2; ++o) {
       const Vco& vc = r.eng->voices[v].vco[o];
       CHECK(vc.P == 2.0 * g.uniform());
+      CHECK(vc.W != oldW[v][o]);
+      CHECK(vc.T != oldT[v][o]);
       CHECK(vc.W == Catch::Approx(wantW[v][o]).epsilon(1e-12));
       CHECK(vc.T == Catch::Approx(wantT[v][o]).epsilon(1e-12));
     }
   // A sounding note is not retriggered.
   CHECK(r.eng->voices[0].gate);
   CHECK(r.eng->voices[0].env[1].stage == Env::Decay);
-  CHECK(r.eng->voices[0].env[1].e == Catch::Approx(levelBefore).margin(1e-9));
+  CHECK(r.eng->voices[0].env[1].e <= levelBefore + 1e-9);
 }
 
 TEST_CASE("AC-E3.5 portamento", "[engine][E3]") {
-  // Time for the lagged key voltage to cover 63.2 % of the step to Kn `kn` (set at a boundary).
-  auto glideTau = [](Rig& r, int voice, int vco, int kn) {
-    Vco& o = r.eng->voices[voice].vco[vco];
-    const double from = o.vlag, to = r.eng->vdacFor(o, kn);
-    const double target = from + (to - from) * (1.0 - std::exp(-1.0));
+  // Time for the lagged key voltage to cover 63.2 % of the step from Kn 12 to Kn 24 (notes 48 -> 60).
+  auto glide = [](Rig& r, std::vector<double>& taus, std::vector<bool>& jumped) {
+    taus.assign(16, -1.0);
+    jumped.assign(16, false);
+    double from[16], to[16], prev[16];
+    for (int v = 0; v < 8; ++v)
+      for (int o = 0; o < 2; ++o) {
+        Vco& c = r.eng->voices[v].vco[o];
+        from[v * 2 + o] = prev[v * 2 + o] = c.vlag;
+        to[v * 2 + o] = r.eng->vdacFor(c, 24);
+      }
+    r.toBoundary();
+    for (int v = 0; v < 8; ++v) r.eng->setPitch(v, 24);
     const double dt = k::kControlStep / r.fs;
-    r.toBoundary();
-    r.eng->setPitch(voice, kn);
-    double prev = from;
-    for (int step = 0; step < 100000; ++step) {
-      r.render(k::kControlStep);  // one control step: the lag advances once
-      if ((to - from) * (o.vlag - target) >= 0.0) return (step + (target - prev) / (o.vlag - prev)) * dt;
-      prev = o.vlag;
+    for (int step = 0; step < 20000; ++step) {
+      r.render(k::kControlStep);
+      for (int i = 0; i < 16; ++i) {
+        const Vco& c = r.eng->voices[i / 2].vco[i % 2];
+        if (step == 0 && c.vlag == to[i]) jumped[i] = true;
+        const double target = from[i] + (to[i] - from[i]) * (1.0 - std::exp(-1.0));
+        if (taus[i] < 0.0 && c.vlag >= target) taus[i] = (step + (target - prev[i]) / (c.vlag - prev[i])) * dt;
+        prev[i] = c.vlag;
+      }
     }
-    return -1.0;
   };
-  // ON: both VCOs glide with tau 55.5 ms; the first note after prepare() does not glide.
-  {
-    Rig r(48000.0);
-    r.setPerf(PerfId::PortaTime, 128);
-    r.setPerf(PerfId::PortaMode, PORTA_ON);
-    r.play(0, 48);
+  auto start = [](Rig& r, int mode, int time) {
+    r.setPerf(PerfId::PortaTime, time);
+    r.setPerf(PerfId::PortaMode, mode);
+    r.toBoundary();
+    for (int v = 0; v < 8; ++v) r.eng->noteOn(v, 12, 1.0);  // note 48: the first note does not glide
     r.render(k::kControlStep);
-    CHECK(r.eng->voices[0].vco[0].vlag == r.eng->voices[0].vco[0].vdac);
-    CHECK(r.eng->voices[0].vco[1].vlag == r.eng->voices[0].vco[1].vdac);
+    for (int v = 0; v < 8; ++v)
+      for (int o = 0; o < 2; ++o) CHECK(r.eng->voices[v].vco[o].vlag == r.eng->voices[v].vco[o].vdac);
     r.seconds(1.0);
-    for (int vco = 0; vco < 2; ++vco) {
-      const double tau = glideTau(r, 0, vco, vco == 0 ? 24 : 12);
-      INFO("vco " << vco + 1 << " tau " << tau);
-      CHECK(tau == Catch::Approx(0.0555).epsilon(0.03));
-      r.seconds(2.0);
+  };
+  std::vector<double> taus;
+  std::vector<bool> jumped;
+  {  // ON: every voice and both VCOs glide with tau 55.5 ms
+    Rig r(48000.0);
+    start(r, PORTA_ON, 128);
+    glide(r, taus, jumped);
+    for (int i = 0; i < 16; ++i) {
+      INFO("voice " << i / 2 + 1 << " vco " << i % 2 + 1 << " tau " << taus[i]);
+      CHECK(taus[i] == Catch::Approx(0.0555).epsilon(0.03));
     }
   }
-  // UPPER ONLY: voices 1-4 glide, voices 5-8 jump.
-  {
+  {  // UPPER ONLY: voices 1-4 glide, voices 5-8 jump
     Rig r(48000.0);
-    r.setPerf(PerfId::PortaTime, 128);
-    r.setPerf(PerfId::PortaMode, PORTA_UPPER_ONLY);
-    r.play(0, 48);
-    r.play(4, 48);
-    r.seconds(1.0);
-    r.toBoundary();
-    r.eng->setPitch(4, 24);
-    r.render(k::kControlStep);
-    CHECK(r.eng->voices[4].vco[0].vlag == r.eng->voices[4].vco[0].vdac);
-    CHECK(glideTau(r, 0, 0, 24) == Catch::Approx(0.0555).epsilon(0.03));
+    start(r, PORTA_UPPER_ONLY, 128);
+    glide(r, taus, jumped);
+    for (int i = 0; i < 16; ++i) {
+      INFO("voice " << i / 2 + 1 << " vco " << i % 2 + 1);
+      if (i < 8) CHECK(taus[i] == Catch::Approx(0.0555).epsilon(0.03));
+      else CHECK(jumped[i]);
+    }
   }
-  // Time 0 jumps.
-  {
+  {  // time 0 jumps
     Rig r(48000.0);
-    r.setPerf(PerfId::PortaTime, 0);
-    r.setPerf(PerfId::PortaMode, PORTA_ON);
-    r.play(0, 48);
-    r.seconds(0.5);
-    r.toBoundary();
-    r.eng->setPitch(0, 24);
-    r.render(k::kControlStep);
-    CHECK(r.eng->voices[0].vco[0].vlag == r.eng->voices[0].vco[0].vdac);
+    start(r, PORTA_ON, 0);
+    glide(r, taus, jumped);
+    for (int i = 0; i < 16; ++i) CHECK(jumped[i]);
   }
 }
 
 TEST_CASE("AC-E4.2 VCO-2 range and fine tune", "[engine][E4]") {
-  const int ranges[5] = {0, 85, 88, 170, 255};
-  const double semis[5] = {-12, 0, 0, 12, 24};
-  for (int i = 0; i < 5; ++i) {
+  // Measured from the VCO-2 saw at the mixer output (source mix 255).
+  auto pitchCents = [](int b6, int b7) {
     Rig r(96000.0);
     r.setB(B_MIX, 255);
-    r.setB(B_VCO2_RANGE, ranges[i]);
-    r.play(0, 60);
-    r.seconds(0.5);
-    const double f = meanFreq(r, 0, 1, 1.0);
-    CHECK(std::fabs(cents(f, refPitch(24)) - 100.0 * semis[i]) <= 0.5);
-  }
-  const int fines[4] = {0, 1, 128, 255};
-  const double fc[4] = {-50, -50, 0, 50};
-  for (int i = 0; i < 4; ++i) {
-    Rig r(96000.0);
-    r.setB(B_MIX, 255);
-    r.setB(B_VCO2_FINE, fines[i]);
+    r.setB(B_VCO2_RANGE, b6);
+    r.setB(B_VCO2_FINE, b7);
     r.play(0, 60);
     r.seconds(1.0);
-    const double f = meanFreq(r, 0, 1, 1.0);
-    CHECK(std::fabs(cents(f, refPitch(24)) - fc[i]) <= 0.5);
-  }
+    std::vector<double> mix;
+    r.capture(0, TAP_MIXER, mix);
+    r.seconds(1.0);
+    return cents(crossingFrequency(mix, 0, mix.size(), r.osRate(), false), refPitch(24));
+  };
+  const int ranges[5] = {0, 85, 88, 170, 255};
+  const double semis[5] = {-12, 0, 0, 12, 24};
+  for (int i = 0; i < 5; ++i) CHECK(std::fabs(pitchCents(ranges[i], 128) - 100.0 * semis[i]) <= 0.5);
+  const int fines[4] = {0, 1, 128, 255};
+  const double fc[4] = {-50, -50, 0, 50};
+  for (int i = 0; i < 4; ++i) CHECK(std::fabs(pitchCents(85, fines[i]) - fc[i]) <= 0.5);
 }
 
 TEST_CASE("AC-E4.3 pitch modulation, bend and master tune", "[engine][E4]") {
