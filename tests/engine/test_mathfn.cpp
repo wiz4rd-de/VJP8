@@ -24,8 +24,8 @@ TEST_CASE("mathfn: exp2 and log2 match the reference to 1e-14 relative", "[math]
 TEST_CASE("mathfn: sin2pi, cos2pi and tanh match the reference", "[math]") {
   double ws = 0.0, wc = 0.0, wt = 0.0, wq = 0.0;
   for (double p = -3.0; p <= 3.0; p += 0.000731) {
-    ws = std::max(ws, std::fabs(fm::sin2pi(p) - std::sin(2.0 * M_PI * p)));
-    wc = std::max(wc, std::fabs(fm::cos2pi(p) - std::cos(2.0 * M_PI * p)));
+    ws = std::max(ws, std::fabs(fm::sin2pi(p) - std::sin(2.0 * fm::kPi * p)));
+    wc = std::max(wc, std::fabs(fm::cos2pi(p) - std::cos(2.0 * fm::kPi * p)));
   }
   for (double x = -30.0; x <= 30.0; x += 0.000913) {
     wt = std::max(wt, std::fabs(fm::tanh(x) - std::tanh(x)));

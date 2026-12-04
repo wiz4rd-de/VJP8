@@ -51,6 +51,9 @@ jobs:
             cmake_extra: ""
             pluginval_formats: VST3
     runs-on: ${{ matrix.os }}
+    env:
+      HAS_APPLE_SIGNING: ${{ secrets.APPLE_DEVELOPER_ID_CERT != '' }}
+      HAS_WINDOWS_SIGNING: ${{ secrets.WINDOWS_CERT_PFX != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -80,6 +83,23 @@ jobs:
       - name: Benchmark (AC-N1.1)
         if: runner.os == 'Linux'
         run: tools/bench/run_native.sh build --enforce
+      - name: Sign and notarise (macOS; skipped unless the secrets exist)
+        if: runner.os == 'macOS' && env.HAS_APPLE_SIGNING == 'true'
+        env:
+          APPLE_DEVELOPER_ID_CERT: ${{ secrets.APPLE_DEVELOPER_ID_CERT }}
+          APPLE_DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_CERT_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: tools/ci/sign_macos.sh build
+      - name: Sign (Windows; skipped unless the secrets exist)
+        if: runner.os == 'Windows' && env.HAS_WINDOWS_SIGNING == 'true'
+        shell: bash
+        env:
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: tools/ci/sign_windows.sh build
       - name: Package
         shell: bash
         run: tools/ci/package_desktop.sh build "${{ matrix.name }}"
@@ -100,7 +120,7 @@ jobs:
           node-version: 22
       - uses: mymindstorm/setup-emsdk@v14
         with:
-          version: 4.0.20
+          version: 6.0.13
       - name: Core tests under WASM (§13)
         run: tools/wasm_tests.sh
       - name: Web build
@@ -123,17 +143,3 @@ jobs:
           name: vjp8-Web
           path: dist/*.zip
           if-no-files-found: error
-
-  signing:
-    name: Signing and notarisation
-    needs: [desktop]
-    runs-on: macos-15
-    env:
-      APPLE_CERT: ${{ secrets.APPLE_DEVELOPER_ID_CERT }}
-    steps:
-      - name: Sign and notarise (skipped without secrets)
-        if: env.APPLE_CERT != ''
-        run: echo "Signing secrets are configured; signing runs here."
-      - name: No signing secrets
-        if: env.APPLE_CERT == ''
-        run: echo "No signing secrets configured; packages stay unsigned (SPEC §12, §15.4)."

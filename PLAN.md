@@ -6,7 +6,7 @@ Vertical slices in the order recommended by SPEC §14, each on its own branch cu
 
 - CMake ≥ 3.25 project with `VJP8_BUILD_PLUGIN`, `VJP8_BUILD_WEB`, `VJP8_BUILD_TESTS`; `vjp8_core` static library (C++17, `-ffp-contract=off`, no fast-math).
 - `third_party/JUCE` submodule (9.0.6, unmodified); Catch2 v3 amalgamated in `third_party/catch2` (BSL-1.0).
-- `core/jp/constants.h` (every D constant, tagged), own math functions (`core/jp/mathfn.h`), WASM test runner (`tests/wasm/run.sh`).
+- `core/jp/constants.h` (every D constant, tagged), own math functions (`core/jp/mathfn.h`), WASM test runner (`tools/wasm_tests.sh`).
 - Licence check `tools/licence_check.py` and its test; `docs/LICENSES.md`; the two CI workflows of §15.1.
 - IDs: R-L1, R-L2, R-L3, R-L4, §15.1, §9.4 (determinism flags); AC-L1.1, AC-L4.1 (LICENSES part).
 

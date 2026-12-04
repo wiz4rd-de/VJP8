@@ -49,8 +49,8 @@ constexpr double kPwmDutyMin = 0.0079;           // duty clamp (SN)
 constexpr double kPwmDutyMax = 0.9921;           // duty clamp (SN)
 
 // ---------------------------------------------------------------- noise, mix (R-E6)
-constexpr int kNoiseDraws = 4;                   // sum of 4 uniform draws per host sample (D: distribution)
-constexpr double kNoiseScale = 0.289;            // RMS 0.167 (SN level; distribution D)
+constexpr int kNoiseDraws = 4;                   // sum of 4 uniform draws per host sample (D)
+constexpr double kNoiseScale = 0.289;            // RMS 0.167 (D; from SN "about 5 Vp-p dense peaks")
 constexpr double kDcBlockHz = 2.0;               // DC blocker after the mixer (D)
 
 // ---------------------------------------------------------------- HPF (R-E7)

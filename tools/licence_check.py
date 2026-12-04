@@ -3,7 +3,7 @@
 
 Fails if any git-tracked first-party file contains the full title of the GPL or
 of the AGPL: see PATTERNS below for the exact phrases. Excluded: the JUCE submodule, docs/, SPEC.md,
-KICKOFF.md and vendored third-party sources under third_party/.
+KICKOFF.md.
 
 The titles are only named here in pieces joined at run time, so that this file
 does not trip the check itself.
@@ -24,7 +24,7 @@ PATTERNS = [
     re.compile(GNU + r"\W+" + AFFERO, re.IGNORECASE),
 ]
 
-EXCLUDED_PREFIXES = ("third_party/", "docs/")
+EXCLUDED_PREFIXES = ("third_party/JUCE/", "docs/")
 EXCLUDED_FILES = {"SPEC.md", "KICKOFF.md"}
 
 
