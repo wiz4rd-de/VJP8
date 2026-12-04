@@ -51,19 +51,17 @@ inline double vco2Naive(int wave, double p, double duty, double noise) {
 
 }  // namespace
 
-Engine::Engine() {
-  in_.patch[0] = in_.patch[1] = nullptr;
-}
+Engine::Engine() = default;
 
 void Engine::prepare(double hostRate, const EngineInputs& in) {
   hostRate_ = hostRate;
-  in_ = in;
+  in_ = &in;
   prepared_ = true;
   reset();
 }
 
 void Engine::reset() {
-  const Settings& st = *in_.settings;
+  const Settings& st = *in_->settings;
   os_ = st.oversample == 4 ? 4 : 2;
   kcvBits = st.kcvBits == 12 ? 12 : 14;
   dcG_ = tptG(k::kDcBlockHz, hostRate_ * os_);
@@ -87,7 +85,7 @@ void Engine::reset() {
 
   for (int h = 0; h < 2; ++h) {
     HalfDsp& hd = halves[h];
-    const Patch& p = *in_.patch[h];
+    const Patch& p = *in_->patch[h];
     hd.ctl = p;
     for (int i = 0; i < kNumBytes; ++i) hd.smooth[i] = p.b[i];
     hd.lfoPhase = 0.0;
@@ -138,7 +136,7 @@ void Engine::reset() {
 }
 
 void Engine::drawDeviations() {
-  const double g = in_.settings->variationPct / 100.0;
+  const double g = in_->settings->variationPct / 100.0;
   for (Voice& v : voices) {
     for (Vco& o : v.vco) {
       o.S = 1.0 + k::kVarScale * varGen_.uniform() * g;
@@ -197,7 +195,7 @@ void Engine::computunePass() {
 }
 
 void Engine::drawPostTuneOffsets() {
-  const double g = in_.settings->variationPct / 100.0;
+  const double g = in_->settings->variationPct / 100.0;
   for (Voice& v : voices)
     for (Vco& o : v.vco) o.P = k::kVarPostTuneCents * tuneGen_.uniform() * g;
 }
@@ -262,8 +260,8 @@ void Engine::setPadHeld(bool held) {
 
 void Engine::controlStep() {
   const double stepSec = k::kControlStep / hostRate_;
-  const Perf& perf = *in_.perf;
-  kcvBits = in_.settings->kcvBits == 12 ? 12 : 14;
+  const Perf& perf = *in_->perf;
+  kcvBits = in_->settings->kcvBits == 12 ? 12 : 14;
   dcOff_ = (stepIndex_ & 1u) == 0 ? k::kDenormalOffset : -k::kDenormalOffset;
 
   const double aLfoRate = 1.0 - fm::exp(-stepSec / k::kTauSmoothLfoRate);
@@ -272,7 +270,7 @@ void Engine::controlStep() {
 
   for (int h = 0; h < 2; ++h) {
     HalfDsp& hd = halves[h];
-    hd.ctl = *in_.patch[h];  // switch fields and B6 change at the control boundary
+    hd.ctl = *in_->patch[h];  // switch fields and B6 change at the control boundary
     const Patch& p = hd.ctl;
     // Control-voltage smoothing (R-E1): B6 is not smoothed.
     for (int i = 0; i < kNumBytes; ++i) {
@@ -342,7 +340,7 @@ void Engine::updateVoiceControl(int vi, double stepSec) {
   const int h = vi < kVoicesPerHalf ? kUpper : kLower;
   const HalfDsp& hd = halves[h];
   const Patch& p = hd.ctl;
-  const Perf& perf = *in_.perf;
+  const Perf& perf = *in_->perf;
   const double* s = hd.smooth;
 
   // Key CV and portamento (R-E3).
@@ -541,7 +539,7 @@ void Engine::renderSamples(float* left, float* right, int n) {
     const double gL = lerp(outGPrev_[1], outGCur_[1], ctlHost);
     const double vol = lerp(outGPrev_[2], outGCur_[2], ctlHost);
     double l, r;
-    if (in_.settings->routing == Routing::Split) {
+    if (in_->settings->routing == Routing::Split) {
       l = k::kOutputFactor * gL * L;
       r = k::kOutputFactor * gU * U;
     } else {
@@ -550,8 +548,8 @@ void Engine::renderSamples(float* left, float* right, int n) {
     l = clampd(l * vol, -1.0, 1.0);
     r = clampd(r * vol, -1.0, 1.0);
 #ifdef VJP8_TEST_BUILD
-    preVolume[0] = k::kOutputFactor * (in_.settings->routing == Routing::Split ? gL * L : gU * U + gL * L);
-    preVolume[1] = k::kOutputFactor * (in_.settings->routing == Routing::Split ? gU * U : gU * U + gL * L);
+    preVolume[0] = k::kOutputFactor * (in_->settings->routing == Routing::Split ? gL * L : gU * U + gL * L);
+    preVolume[1] = k::kOutputFactor * (in_->settings->routing == Routing::Split ? gU * U : gU * U + gL * L);
 #endif
     left[j] = static_cast<float>(l);
     right[j] = static_cast<float>(r);
@@ -790,5 +788,34 @@ double Engine::renderVoiceSample(Voice& v, int half, const Patch& p, double ca, 
   v.out = out;
   return out;
 }
+
+#ifdef VJP8_TEST_BUILD
+const char* Engine::findSubnormal() const {
+  auto sub = [](double x) { return std::fpclassify(x) == FP_SUBNORMAL; };
+  for (const Voice& v : voices) {
+    for (const Vco& o : v.vco)
+      if (sub(o.phase) || sub(o.pend) || sub(o.naive) || sub(o.vlag) || sub(o.xPrev) || sub(o.xCur) ||
+          sub(o.envPrev) || sub(o.envCur))
+        return "vco";
+    for (const Env& e : v.env)
+      if (sub(e.e) || sub(e.ePrev)) return "envelope";
+    if (sub(v.vk) || sub(v.dcS) || sub(v.hpfS) || sub(v.fbS) || sub(v.out)) return "voice filter state";
+    for (int i = 0; i < 4; ++i)
+      if (sub(v.vcfS[i]) || sub(v.vcfT[i])) return "vcf stage";
+    for (double y : v.y)
+      if (sub(y)) return "vcf output";
+    if (sub(v.xmodCur) || sub(v.dutyCur) || sub(v.pwmEnvCur) || sub(v.mixCur) || sub(v.hpfGCur) ||
+        sub(v.fcExpCur) || sub(v.fcEnvCur) || sub(v.kCur) || sub(v.vcaCur) || sub(v.vcfGHost) || sub(v.e1s))
+      return "voice control value";
+  }
+  for (const HalfDsp& h : halves) {
+    for (double s : h.smooth)
+      if (sub(s)) return "smoothed byte";
+    if (sub(h.lfo) || sub(h.lfoPhase) || sub(h.gDelay) || sub(h.noise)) return "half";
+  }
+  if (sub(gPad) || sub(lever)) return "pad or lever";
+  return nullptr;
+}
+#endif
 
 }  // namespace vjp8

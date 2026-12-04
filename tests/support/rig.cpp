@@ -75,4 +75,41 @@ void Rig::release(int voice) {
   eng->gateOff(voice);
 }
 
+void Rig::key(int note, int vel, uint16_t src) {
+  Command c;
+  c.type = CmdType::Note;
+  c.a = src;
+  c.b = note;
+  c.c = vel;
+  cmd(c);
+}
+void Rig::keyOff(int note, uint16_t src) { key(note, 0, src); }
+
+void Rig::midi(std::initializer_list<uint8_t> bytes) {
+  std::vector<uint8_t> b(bytes);
+  toBoundary();
+  inst->midi(b.data(), static_cast<int>(b.size()), 0);
+  render(1);  // the boundary applies it
+}
+
+void Rig::cmd(const Command& c) {
+  toBoundary();
+  core->applyCommand(c);
+}
+
+void Rig::cmdPerf(PerfId id, int v) {
+  Command c;
+  c.type = CmdType::Perf;
+  c.a = static_cast<int>(id);
+  c.c = v;
+  cmd(c);
+}
+
+std::vector<int> Rig::gated() const {
+  std::vector<int> g;
+  for (int i = 0; i < kNumVoices; ++i)
+    if (eng->voices[i].gate) g.push_back(i);
+  return g;
+}
+
 }  // namespace tst

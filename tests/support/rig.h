@@ -1,6 +1,7 @@
 // A test instrument set to the §13 "test patch". Test-only code.
 #pragma once
 
+#include <initializer_list>
 #include <memory>
 #include <vector>
 
@@ -30,6 +31,15 @@ struct Rig {
   // Gate-on on a voice at a control boundary, playing MIDI note n.
   void play(int voice, int note, double vel = 1.0);
   void release(int voice);
+
+  // Notes and MIDI, applied at the next control boundary.
+  void key(int note, int vel = 100, uint16_t src = 0xFF00);
+  void keyOff(int note, uint16_t src = 0xFF00);
+  void midi(std::initializer_list<uint8_t> bytes);
+  void cmd(const vjp8::Command& c);
+  void cmdPerf(vjp8::PerfId id, int v);
+  // Voices (0-based) whose gate is on.
+  std::vector<int> gated() const;
 
   void capture(int voice, int point, std::vector<double>& buf) { eng->voices[voice].taps.capture[point] = &buf; }
   void stopCapture(int voice, int point) { eng->voices[voice].taps.capture[point] = nullptr; }

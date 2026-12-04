@@ -140,7 +140,7 @@ class Engine {
  public:
   Engine();
 
-  // Allocates for every setting and both oversampling factors; then resets.
+  // Allocates for every setting and both oversampling factors; then resets. `in` must outlive the engine.
   void prepare(double hostRate, const EngineInputs& in);
   // prepare() without allocation: voices stop, generators reseed, deviations are
   // redrawn and computune runs its two passes (R-E14, F-1). State is kept.
@@ -199,7 +199,7 @@ class Engine {
   void vcoStep(Voice& v, const Patch& p, double ca, double e1s, double duty, int half, double& w1,
                double& w2);
 
-  EngineInputs in_;
+  const EngineInputs* in_ = nullptr;  // owned by the core; follows key-mode changes
   double hostRate_ = 48000.0;
   int os_ = 2;
   uint64_t counter_ = 0;     // absolute host-sample counter since prepare()
@@ -218,6 +218,8 @@ class Engine {
  public:
 #ifdef VJP8_TEST_BUILD
   double preVolume[2] = {0.0, 0.0};  // left, right of the last host sample before master volume and clip
+  // Names the first state variable holding a subnormal value, or nullptr (AC-E15.1).
+  const char* findSubnormal() const;
 #endif
 };
 

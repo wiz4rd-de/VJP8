@@ -1,0 +1,158 @@
+// Voice assignment (SPEC §7.2): pools per key mode, POLY 1/POLY 2/UNISON/SOLO,
+// stale keys, Hold and the hold pedal (F-10), and the arpeggio (R-A4, F-11).
+#pragma once
+
+#include <cstdint>
+
+#include "jp/engine.h"
+#include "src/model.h"
+
+namespace vjp8 {
+
+// Note sources (R-A1): MIDI port and channel, the computer keyboard, the host.
+constexpr uint16_t kSrcKeyboard = 0xFF00;
+constexpr uint16_t kSrcHost = 0xFF01;
+constexpr uint16_t kSrcArp = 0xFF02;  // internal: arpeggio steps
+inline uint16_t midiSource(int port, int channel) { return static_cast<uint16_t>(port * 16 + channel); }
+
+struct KeyRef {
+  uint16_t src = 0;
+  uint8_t note = 0;
+  bool operator==(const KeyRef& o) const { return src == o.src && note == o.note; }
+};
+
+class Assigner {
+ public:
+  static constexpr int kMaxKeys = 256;   // keys down at once across all sources
+  static constexpr int kMaxList = 256;   // SOLO list capacity (UNISON is limited to N)
+
+  void init(Engine* engine, Model* model);
+  // Everything cleared (prepare(), a state load); the pools follow the key mode.
+  void reset();
+
+  void noteOn(KeyRef key, int velocity);
+  void noteOff(KeyRef key);
+
+  // F-8 step 1 on all pools: gates off, lists cleared, keys down become stale.
+  void clearAll();
+  void keyModeChanged();     // F-8: the pools are rebuilt, then clearAll()
+  void assignModeChanged();  // F-8 step 4
+  void arpOnOff();           // F-11 step 4: on the arpeggio pool
+  void arpRangeChanged();
+  void allNotesOff();        // CC123
+  void allSoundOff();        // CC120
+  // HOLD settings or pedal changed: hold ends are processed (F-10, R-A3).
+  void holdChanged();
+  // Hold pedal sources (F-10): 0 = Space, 1 = CC64.
+  void pedal(int source, bool down);
+  bool pedalDown() const { return pedalMask_ != 0; }
+
+  // Arpeggio clocks (R-A4): once per control step (internal), MIDI F8 / FA (external).
+  void controlStep(double stepSec);
+  void midiClock();
+  void midiStart();
+
+  // State for tests and the UI.
+  int arpListLength() const { return arpLen_; }
+  int arpListNote(int i) const { return arpList_[i].kn; }  // the note number
+  uint32_t arpStepCount() const { return arpCounter_; }
+  bool isStale(KeyRef key) const;
+  bool isDown(KeyRef key) const;
+  int numPools() const { return numPools_; }
+  bool poolHeld(int pool) const;
+  // The Kn of the last arpeggio step played, -1 if none.
+  int lastArpKn() const { return lastArpKn_; }
+  uint64_t arpStepsPlayed() const { return arpStepsPlayed_; }
+
+ private:
+  struct KeyEntry {
+    KeyRef key;
+    uint8_t vel = 0;
+    uint8_t poolMask = 0;  // pools that took the key
+    bool arp = false;      // the key is in the arpeggio note list
+    bool stale = false;
+  };
+  struct ListEntry {
+    KeyRef key;
+    int8_t kn = 0;
+    uint8_t vel = 0;
+    bool down = true;
+  };
+  struct Pool {
+    int first = 0;
+    int count = 8;
+    int halfMask = 3;  // halves whose LFO delay this pool triggers (bit 0 Upper, bit 1 Lower)
+    ListEntry list[kMaxList];
+    int listLen = 0;
+    bool held = false;
+  };
+  struct VoiceSlot {
+    KeyRef key;
+    bool keyDown = false;
+    bool used = false;
+    int kn = 0;
+    uint64_t gateOnSeq = 0;
+  };
+
+  void buildPools();
+  int poolForNote(int note, int which) const;  // which-th target pool of a note, -1 when none
+  bool isArpPool(int pool) const;
+  bool computeHeld(int pool) const;
+  bool anyGateOn(const Pool& p) const;
+  void triggerIfSilent(const Pool& p);
+  double velGain(int vel) const;
+
+  bool keyDown(int pool, KeyRef key, int kn, int vel, bool arpStep);
+  void keyUp(int pool, KeyRef key, bool arpStep);
+  bool polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep);
+  void polyUp(Pool& p, KeyRef key, bool arpStep);
+  bool unisonDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep);
+  void unisonUp(Pool& p, KeyRef key, bool arpStep);
+  bool soloDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep);
+  void soloUp(Pool& p, KeyRef key, bool arpStep);
+  void unisonRecompute(Pool& p, bool retriggerAll);
+  int soloLowest(const Pool& p) const;
+  void holdEnd(Pool& p);
+  void clearPool(Pool& p);
+  void makeStale(uint8_t poolMask, bool arpKeys);
+
+  // Arpeggio.
+  void arpKeyDown(KeyRef key, int note, int vel);
+  void arpKeyUp(KeyRef key);
+  bool arpHeld() const;
+  void arpListChanged(bool becameNonEmpty);
+  void arpListEmptied();
+  void arpStep();
+  void arpStepOff();
+  int arpCycleLength() const;
+  void arpClear();
+
+  KeyEntry* findKey(KeyRef key);
+  void removeKey(KeyRef key);
+
+  Engine* eng_ = nullptr;
+  Model* model_ = nullptr;
+  Pool pools_[2];
+  int numPools_ = 1;
+  VoiceSlot voices_[kNumVoices];
+  KeyEntry keys_[kMaxKeys];
+  int numKeys_ = 0;
+  uint64_t seq_ = 0;
+  uint8_t pedalMask_ = 0;
+
+  ListEntry arpList_[k::kArpMaxNotes];
+  int arpLen_ = 0;
+  uint32_t arpCounter_ = 0;
+  double arpPhase_ = 0.0;
+  bool arpStepOn_ = false;
+  int arpStepKn_ = 0;
+  bool arpExtArmed_ = false;
+  int arpExtCount_ = 0;
+  int lastArpKn_ = -1;
+  uint64_t arpStepsPlayed_ = 0;
+  bool arpHeldPrev_ = false;
+  bool arpStartPending_ = false;
+  fm::XorShift32 arpGen_;
+};
+
+}  // namespace vjp8
