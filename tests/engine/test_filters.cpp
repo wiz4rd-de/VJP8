@@ -85,7 +85,7 @@ TEST_CASE("AC-E8.1 VCF small-signal response", "[engine][E8]") {
     const auto noise = whiteNoise(n, 1e-3);
     std::vector<double> x(noise.begin() + 4096, noise.begin() + 4096 + static_cast<long>(y12.size()));
     const Transfer t12 = welch(x, y12, r.osRate(), kSeg);
-    const double fc = vcfFc(bs[0]);  // 442.0 Hz and 1532 Hz with the constants of constants.h
+    const double fc = bs[0] == 102 ? 442.0 : 1532.0;  // the criterion's values (442 Hz at byte 102 is SN)
     const double kk = k::kResMax * std::pow(bs[1] / 255.0, k::kResExponent);
     for (int slope = 0; slope < 2; ++slope) {
       const Transfer& t = slope ? t24 : t12;

@@ -22,37 +22,33 @@ Vertical slices in the order recommended by SPEC §14, each on its own branch cu
 - IDs: R-E3, R-E4, R-E5 (sync, cross-mod, PWM).
 - ACs: AC-E3.1, AC-E3.2, AC-E3.3, AC-E3.4 (engine part), AC-E3.5, AC-E4.2, AC-E4.3, AC-E4.4, AC-E5.2, AC-E5.3.
 
-## Slice 3 — halves, LFOs, bender/pad, output, variation, real-time safety (`slice/3-halves`)
+## Slice 3 — performance: halves, LFOs, bender/pad, output, variation, assignment, arpeggio, MIDI (`slice/3-perf`)
 
-- Per-half LFO with delay, random generator, pad and lever, output stage (balance, routing, master volume, clip, mono), voice variation (R-E14 generators and draw order), subnormal guard, allocation hook, block-size invariance.
-- IDs: R-E11, R-E12, R-E13, R-E14, R-E15, R-E1 (oversampling change).
-- ACs: AC-E11.1, AC-E11.2, AC-E11.3, AC-E12.1, AC-E13.1, AC-E13.2, AC-E14.1, AC-E15.1, AC-E15.2, AC-E15.3, AC-E1.4 (core part).
+Slices 3 and 4 of the first plan are one slice: most LFO-delay, pad, block-size and real-time criteria need the note path.
 
-## Slice 4 — assignment, hold, arpeggio, MIDI (`slice/4-assign`)
+- Per-half LFO with delay and its triggers, random generator, pad and lever with their sources, output stage (balance, routing, master volume, clip, mono), voice variation (R-E14 generators and draw order), subnormal guard; pools per key mode, POLY 1/POLY 2/UNISON/SOLO, stale keys, Hold and the hold pedal, arpeggio (INT and EXT clock); MIDI receive (channel, omni, CC table, program change, pitch bend), running status, sysex skipping; slot selection and patch-preset recall used by program changes.
+- IDs: R-E11, R-E12, R-E13, R-E14, R-E15 (subnormals), R-E1 (oversampling change), R-A1, R-A2, R-A3, R-A4, R-M1, R-M2, F-8 (steps 1, 2, 4), F-10, F-11 (engine part), F-14 (core).
+- ACs: AC-E11.1, AC-E11.2, AC-E11.3, AC-E12.1, AC-E13.1, AC-E13.2, AC-E14.1, AC-E15.1, AC-E1.4 (core part), AC-E9.1 (velocity part, through note-ons), AC-A1.1, AC-A2.1, AC-A2.2, AC-A2.3, AC-A2.4, AC-A3.1, AC-A4.1, AC-A4.2, AC-A4.3, AC-M1.1, AC-M1.2, AC-M1.3, AC-M2.1.
 
-- Pools per key mode, POLY 1/POLY 2/UNISON/SOLO, stale keys, Hold and the hold pedal, arpeggio (INT and EXT clock), MIDI receive (channel, omni, CC table, program change hook), running status, sysex skipping.
-- IDs: R-A1, R-A2, R-A3, R-A4, R-M1, R-M2, F-8 (step 1, 4), F-10, F-11 (engine part).
-- ACs: AC-A1.1, AC-A2.1, AC-A2.2, AC-A2.3, AC-A2.4, AC-A3.1, AC-A4.1, AC-A4.2, AC-A4.3, AC-M1.1, AC-M1.2, AC-M1.3, AC-M2.1.
-
-## Slice 5 — panel logic, files, state, default bank, goldens (`slice/5-panel`)
+## Slice 4 — panel logic, files, state, default bank, goldens (`slice/4-panel`)
 
 - Bank, edit buffers, EDITED/Manual, display and LED model with timers and blinking, display messages, WRITE, slot selection, patch presets, split learn, TUNE, memory protect, names (NFC normalisation), `.vjp8`/`.vjp8bank` reading and canonical writing, state blob with CRC32, UI view and command JSON shared by all builds, default bank generator, AC-E1.3 goldens.
 - IDs: R-P1, R-P2, R-P3, R-P4/R-P5 (value formatting in core), R-P6, R-S1, R-S2, R-D1, R-D3, R-D4, R-D6, F-2 … F-9, F-11, F-12, F-13 (core), F-14, §4.1–§4.7, §5.3, §5.4, §15.3.
-- ACs: AC-P2.1, AC-P3.1, AC-P3.2 (core), AC-P6.1, AC-F3.1, AC-F4.1, AC-F4.2, AC-F5.1, AC-F6.1, AC-F6.2, AC-F8.1, AC-F9.1, AC-F11.1, AC-F12.1, AC-E3.4, AC-F14.1, AC-D1.1, AC-D1.2, AC-D3.1, AC-D4.1, AC-D4.2, AC-D6.1, AC-D7.1, AC-E1.3.
+- ACs: AC-P2.1, AC-P3.1, AC-P3.2 (core), AC-P6.1, AC-F3.1, AC-F4.1, AC-F4.2, AC-F5.1, AC-F6.1, AC-F6.2, AC-F8.1, AC-F9.1, AC-F11.1, AC-F12.1, AC-E3.4, AC-F14.1, AC-D1.1, AC-D1.2, AC-D3.1, AC-D4.1, AC-D4.2, AC-D6.1, AC-D7.1, AC-E1.3, AC-E15.2, AC-E15.3 (they need notes, commands and key-mode changes).
 
-## Slice 6 — plugin and standalone (`slice/6-plugin`)
+## Slice 5 — plugin and standalone (`slice/5-plugin`)
 
 - JUCE `AudioProcessor` with the 98 host parameters and 64 programs, host round trip, state calls, engine-thread handover when no audio runs, standalone state files, `WebBrowserComponent` editor with the WebView fallback label, latency reporting.
 - IDs: §4.8, §9.3, §9.4 (threading, no audio running, state calls), R-S3, R-D2, F-1 (standalone, plugin), F-15 (standalone, plugin), §5.7 (desktop fallback).
 - ACs: AC-PL1 (VST3 + AU on macOS locally), AC-PL2, AC-PL3, AC-S1.1, AC-S2.1, AC-S3.1, AC-S3.4 (standalone, plugin), AC-E1.4 (plugin part), AC-F1.1 (standalone), AC-F15.1 (standalone).
 
-## Slice 7 — UI and web (`slice/7-ui`)
+## Slice 6 — UI and web (`slice/6-ui`)
 
 - Svelte 5 + TypeScript front panel (§5.1–§5.7, §11), bank manager, settings, tooltips and typed entry, computer keyboard map, shortcuts, accessibility, bridge for desktop and web; Emscripten build (`web/build.sh`, Wasm Audio Worklet), no-audio fallback in the page, IndexedDB persistence, Web MIDI with test double, analyser tap in test builds; Vitest and Playwright suites.
 - IDs: §5, §11, R-P1, R-P4, R-P5, R-K1, R-K2, R-U1, R-U1a, R-U2, R-U3, R-U4, R-D5, R-L5, F-1 (web), F-13 (UI), F-15 (web), §9.5, §15.2.
 - ACs: AC-P1.1, AC-P3.2, AC-P4.1, AC-S3.2, AC-S3.3, AC-S3.4 (web), AC-K1.1, AC-K2.1, AC-K2.2, AC-U1.1, AC-U2.1, AC-U3.1, AC-U4.1, AC-SC1, AC-SC2, AC-SC3, AC-B2, AC-F1.1 (web), AC-F15.1 (web), AC-F13.1, AC-L5.1, and end-to-end runs of the F-flows (AC-F3.1 … AC-F14.1) through the real UI.
 
-## Slice 8 — benchmarks, capture tool, release readiness (`slice/8-bench`)
+## Slice 7 — benchmarks, capture tool, release readiness (`slice/7-bench`)
 
 - `tools/bench` native and WASM, `tools/capture`, README commands verified from a clean checkout, full local run.
 - IDs: §9.1, §14 (`tools/capture/`), §15.1, AC-N1.1 (numbers reported locally, threshold in CI), AC-B1.
