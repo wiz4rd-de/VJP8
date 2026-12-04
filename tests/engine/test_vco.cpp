@@ -81,7 +81,7 @@ TEST_CASE("AC-E5.1 waveform shapes at 100 Hz", "[engine][E5]") {
       r.capture(0, TAP_MIXER, mix);
       r.render(static_cast<size_t>(r.fs / 100.0) + 4);
       // One oversampled sample of band-limiting delay: mix[1 + i] is phase (i + 1)/period.
-      const double guard = 0.02;
+      const double guard = 0.01;  // 2 % of the period around each discontinuity: +-1 %
       double worst = 0.0;
       for (size_t i = 0; i < period; ++i) {
         const double p = static_cast<double>(i + 1) / period;
@@ -92,7 +92,7 @@ TEST_CASE("AC-E5.1 waveform shapes at 100 Hz", "[engine][E5]") {
         worst = std::max(worst, std::fabs(mix[1 + i] - expected(vco, wave, ph, 0.5)));
       }
       INFO("vco " << vco + 1 << " wave " << wave << " worst " << worst);
-      CHECK(worst <= 0.02 * 2.0);  // 2 % of full scale (+-1)
+      CHECK(worst <= 0.02);  // 2 % of full scale (1.0)
       if (wave == 1) CHECK(mix[1 + period / 4] < mix[1 + period / 2]);  // the saw rises
       if ((vco == 0 && wave == 0) || (vco == 1 && wave == 0)) {
         // at +1 at the reset: the sample at the start of the period
@@ -153,7 +153,9 @@ TEST_CASE("AC-E6.1 source mix gains", "[engine][E6]") {
     const double a1 = toneAmplitude(mix, 0, mix.size(), os, 200.0) / (4.0 / tst::kPi);
     const double a2 = toneAmplitude(mix, 0, mix.size(), os, 300.0);
     INFO("mix " << mixes[i] << " a1 " << a1 << " a2 " << a2);
-    CHECK(a1 == Catch::Approx(g1[i]).margin(0.01));
-    CHECK(a2 == Catch::Approx(g2[i]).margin(0.01));
+    if (g1[i] == 0.0) CHECK(std::fabs(a1) <= 0.01);
+    else CHECK(a1 == Catch::Approx(g1[i]).epsilon(0.01));
+    if (g2[i] == 0.0) CHECK(std::fabs(a2) <= 0.01);
+    else CHECK(a2 == Catch::Approx(g2[i]).epsilon(0.01));
   }
 }

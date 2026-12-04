@@ -61,3 +61,14 @@ The cross-mod source w2 "from the previous oversampled sample" is VCO-2's naive 
 ## D-014 Test-build interface (§9.4 Test builds)
 
 The test build (`vjp8_core_test`, `VJP8_TEST_BUILD`) gives tests direct access to the engine's state through `Instrument::engine()` and `Instrument::core()`: voice, VCO, envelope and half structures with their phases, frequencies, W/T/Vdac/lagged voltages, nk, fc, k, gate, envelope values, deviations, smoothed bytes, LFO value/phase, g_delay, g_pad and filter states. Per voice, a tap can inject a signal at, and capture the signal from, the mixer output, the HPF input, the VCF input, both VCF outputs and the voice output. VCO frequencies, envelope values and gates can be forced, deviations set directly, and `resSwitch` forces k (the factory resonance switch). None of this exists in the shipped `vjp8_core`.
+
+## D-015 Queues and messages (§14 Internal architecture, §9.4 Threading)
+
+- Commands travel in one bounded lock-free queue of 4096 entries (Vyukov's multi-producer multi-consumer design), so the plugin's message thread and audio thread may both post; `post()` returns false when the queue is full and the command is dropped. There is no coalescing on the producer side: the UI already sends at most one value per control per animation frame, and 4096 entries are more than a second of such traffic.
+- `Command` is a 40-byte POD (type, source, flags, three integers, a 16-byte payload for MIDI bytes or a name, and `at`), larger than the recommended 32 bytes because of `at`: an absolute sample position at which the command applies, at the first control boundary at or after it. `at = 0` (the default) means "at the next control boundary". A command with a future `at` holds back the commands queued after it, which keeps the queue's order (§9.4 "applied in order"). Tests use `at` to place commands identically for every host block size (AC-E15.3).
+- MIDI passed to `midi()` is parsed at once and its messages wait, with their absolute positions, in a fixed queue of 8192 entries on the engine thread; when it is full, further messages are dropped.
+- `StateBlob` is a fixed buffer of 16384 bytes with a size field, so state calls never allocate; the version-1 state is about 4 KB.
+
+## D-016 Test tolerances (§13)
+
+Gains and levels given as "± 1 %" are checked as 1 % of the target value, and as an absolute 0.01 where the target is 0. AC-E5.1's "2 % of the period around each discontinuity" is a window of ±1 % of the period around it, and "2 % of full scale" is 0.02 (full scale 1.0). The velocity part of AC-E9.1 is completed in the performance slice, where real note-ons with velocities 1, 64 and 127 pass through the setting.

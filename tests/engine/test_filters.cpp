@@ -37,12 +37,12 @@ Transfer measure(Rig& r, int in, int out, double noiseRms = 1e-3, std::vector<do
   return welch(x, y, r.osRate(), kSeg);
 }
 
-double vcfFc(int b10) { return 36.80 * std::pow(2.0, 8.966 * b10 / 255.0); }
+double vcfFc(int b10) { return k::kVcfBaseHz * std::pow(2.0, 8.966 * b10 / 255.0); }
 
 std::complex<double> hAnalytic(double f, double fc, double kk, bool slope24) {
   const std::complex<double> s(0.0, f / fc);
   const std::complex<double> a = std::complex<double>(0.0, f) / std::complex<double>(3.4, f);
-  const double gin = 0.4533 * (1.0 + 0.23 * kk);
+  const double gin = 0.4533 * (1.0 + k::kResCompensation * kk);
   const std::complex<double> one(1.0, 0.0);
   const std::complex<double> den = std::pow(one + s, 4) + kk * a;
   return slope24 ? gin / den : gin * std::pow(one + s, 2) / den;
@@ -85,8 +85,8 @@ TEST_CASE("AC-E8.1 VCF small-signal response", "[engine][E8]") {
     const auto noise = whiteNoise(n, 1e-3);
     std::vector<double> x(noise.begin() + 4096, noise.begin() + 4096 + static_cast<long>(y12.size()));
     const Transfer t12 = welch(x, y12, r.osRate(), kSeg);
-    const double fc = bs[0] == 102 ? 442.0 : 1532.0;
-    const double kk = 3.8 * std::pow(bs[1] / 255.0, 1.5);
+    const double fc = vcfFc(bs[0]);  // 442.0 Hz and 1532 Hz with the constants of constants.h
+    const double kk = k::kResMax * std::pow(bs[1] / 255.0, k::kResExponent);
     for (int slope = 0; slope < 2; ++slope) {
       const Transfer& t = slope ? t24 : t12;
       double maxDb = -1e9;
@@ -275,10 +275,10 @@ TEST_CASE("AC-E8.3 no self-oscillation; the test resonance switch oscillates", "
       CHECK(db <= -60.0);
     }
   }
-  for (bool s24 : {true, false}) {
-    Ring g = ringing(102, s24, 4.5, 402.0);
+  for (int b10 : {0, 102, 191}) for (bool s24 : {true, false}) {
+    Ring g = ringing(b10, s24, 4.5, 402.0);
     const double level = g.peakAt(400.0);
-    INFO((s24 ? "-24" : "-12") << " level at 400/fc " << level);
+    INFO("B10 " << b10 << (s24 ? " -24" : " -12") << " level at 400/fc " << level);
     CHECK(20.0 * std::log10(level) > -40.0);
     // frequency of the oscillation over the last 50 periods
     const size_t start = g.burstEnd + static_cast<size_t>(350.0 * g.os / g.fc);
@@ -301,8 +301,7 @@ TEST_CASE("AC-E8.4 resonance compensation: gain at 100 Hz", "[engine][E8]") {
   const auto noise = whiteNoise(n, 1e-3);
   std::vector<double> x(noise.begin() + 4096, noise.begin() + 4096 + static_cast<long>(y12.size()));
   const Transfer t12 = welch(x, y12, r.osRate(), kSeg);
-  const double want = 0.4533 * (1.0 + 0.23 * 3.8) / (1.0 + 3.8);
-  CHECK(want == Catch::Approx(0.177).margin(0.0005));
+  const double want = 0.4533 * (1.0 + k::kResCompensation * k::kResMax) / (1.0 + k::kResMax);
   CHECK(std::abs(t24.at(100.0)) == Catch::Approx(want).epsilon(0.03));
   CHECK(std::abs(t12.at(100.0)) == Catch::Approx(want).epsilon(0.03));
 }

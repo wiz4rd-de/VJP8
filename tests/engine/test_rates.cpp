@@ -31,33 +31,39 @@ TEST_CASE("AC-E1.1 decimator latency equals latencySamples()", "[engine][E1]") {
 }
 
 namespace {
-// Time for a one-pole step from a to b to cover 63.2 %, from the per-control-step values.
-double stepTau(Rig& r, int field, int from, int to) {
+// Steps byte `field` from a to b at a control boundary, checks the smoothed value at every
+// control step over 5 tau against the one-pole step with time constant tau, and returns the
+// measured time to 63.2 % of the interval.
+double stepTau(Rig& r, int field, int from, int to, double tau) {
   r.setB(field, from);
-  r.seconds(2.0);
+  r.seconds(3.0);
   r.toBoundary();
   r.setB(field, to);
   const double target = from + (to - from) * (1.0 - std::exp(-1.0));
   const double dt = k::kControlStep / r.fs;
   double prev = r.eng->halves[kUpper].smooth[field];
-  for (int step = 0; step < 100000; ++step) {
+  double measured = -1.0, worst = 0.0;
+  const int steps = static_cast<int>(5.0 * tau / dt);
+  for (int step = 0; step < steps; ++step) {
     r.render(k::kControlStep);
     const double cur = r.eng->halves[kUpper].smooth[field];
-    if ((to > from && cur >= target) || (to < from && cur <= target)) {
-      // the value after the first boundary corresponds to one step of smoothing
-      const double frac = (target - prev) / (cur - prev);
-      return (step + frac) * dt;
-    }
+    // the value after the n-th control step since the change
+    const double ideal = to + (from - to) * std::exp(-(step + 1) * dt / tau);
+    worst = std::max(worst, std::fabs(cur - ideal));
+    if (measured < 0.0 && ((to > from && cur >= target) || (to < from && cur <= target)))
+      measured = (step + (target - prev) / (cur - prev)) * dt;
     prev = cur;
   }
-  return -1.0;
+  INFO("worst deviation from the one-pole step " << worst << " (bytes)");
+  CHECK(worst < 0.01);
+  return measured;
 }
 }  // namespace
 
 TEST_CASE("AC-E1.2 control-voltage smoothing and unsmoothed fields", "[engine][E1]") {
   Rig r(96000.0);
-  CHECK(stepTau(r, B_VCF_FREQ, 0, 255) == Catch::Approx(0.010).epsilon(0.05));
-  CHECK(stepTau(r, B_LFO_RATE, 0, 255) == Catch::Approx(0.150).epsilon(0.05));
+  CHECK(stepTau(r, B_VCF_FREQ, 0, 255, 0.010) == Catch::Approx(0.010).epsilon(0.05));
+  CHECK(stepTau(r, B_LFO_RATE, 0, 255, 0.150) == Catch::Approx(0.150).epsilon(0.05));
   // A switch field and B6 take their new value at the next control boundary.
   r.toBoundary();
   r.render(5);

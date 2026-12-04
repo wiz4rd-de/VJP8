@@ -44,10 +44,12 @@ TEST_CASE("AC-E9.1 VCA level, tremolo and velocity", "[engine][E9]") {
     GainProbe g;
     g.attach(r);
     r.seconds(0.5);
-    CHECK(g.meanGain(0, g.y.size()) == Catch::Approx(gains[i]).margin(0.01));
+    if (gains[i] == 0.0) CHECK(std::fabs(g.meanGain(0, g.y.size())) <= 0.01);
+    else CHECK(g.meanGain(0, g.y.size()) == Catch::Approx(gains[i]).epsilon(0.01));
   }
   // VCA LFO MOD 0..3 with a square LFO, delay 0.
-  const double neg[4] = {1.0, 0.7, 0.4, 0.0};
+  // 1 - d for d of constants.h (0, 0.3, 0.6, 1.0)
+  const double neg[4] = {1.0 - k::kTremDepth[0], 1.0 - k::kTremDepth[1], 1.0 - k::kTremDepth[2], 1.0 - k::kTremDepth[3]};
   for (int pos = 0; pos < 4; ++pos) {
     Rig r(96000.0);
     r.setW(W_VCO1_WAVE, 3);
@@ -65,8 +67,9 @@ TEST_CASE("AC-E9.1 VCA level, tremolo and velocity", "[engine][E9]") {
     r.seconds(0.5);
     const double gNeg = g.meanGain(0, g.y.size());
     INFO("position " << pos << " positive " << gPos << " negative " << gNeg);
-    CHECK(gPos == Catch::Approx(1.0).margin(0.01));
-    CHECK(gNeg == Catch::Approx(neg[pos]).margin(0.01));
+    CHECK(gPos == Catch::Approx(1.0).epsilon(0.01));
+    if (neg[pos] == 0.0) CHECK(std::fabs(gNeg) <= 0.01);
+    else CHECK(gNeg == Catch::Approx(neg[pos]).epsilon(0.01));
   }
   // Velocity -> VCA on: (v/127)^0.5.
   for (int vel : {1, 64, 127}) {
@@ -78,7 +81,7 @@ TEST_CASE("AC-E9.1 VCA level, tremolo and velocity", "[engine][E9]") {
     GainProbe g;
     g.attach(r);
     r.seconds(0.5);
-    CHECK(g.meanGain(0, g.y.size()) == Catch::Approx(std::sqrt(vel / 127.0)).epsilon(0.01));
+    CHECK(g.meanGain(0, g.y.size()) == Catch::Approx(std::pow(vel / 127.0, k::kVelocityExponent)).epsilon(0.01));
   }
   CHECK(Engine::velocityGain(64, false) == 1.0);
 }
@@ -143,7 +146,7 @@ TEST_CASE("AC-E10.2 attack shape and retrigger from the current level", "[engine
   r.setB(B_ENV2_A, 191);
   r.seconds(1.0);
   const Env& e = r.eng->voices[0].env[1];
-  const double ta = 0.001 * std::pow(5000.0, 191.0 / 255.0);
+  const double ta = k::kEnvAttackMin * std::pow(k::kEnvAttackRatio, 191.0 / 255.0);
   const double tau = ta / std::log(3.0);
   r.toBoundary();
   r.eng->noteOn(0, 24, 1.0);
@@ -151,22 +154,26 @@ TEST_CASE("AC-E10.2 attack shape and retrigger from the current level", "[engine
   for (long n = 1;; ++n) {
     r.render(1);
     if (e.stage != Env::Attack) break;
-    const double want = 1.5 * (1.0 - std::exp(-n / fs / tau));
+    const double want = k::kEnvAttackTarget * (1.0 - std::exp(-n / fs / tau));
     worst = std::max(worst, std::fabs(e.e - want) / want);
   }
   CHECK(worst <= 0.01);
-  // Gate-off at level 0.5, then gate-on: the attack starts from the current level.
+  // Gate-off at level 0.5 during an attack, then gate-on: the new attack starts from the current level.
   r.eng->gateOff(0);
-  r.seconds(0.01);
+  r.seconds(0.5);  // release to zero (INIT release byte 0)
   r.toBoundary();
-  r.eng->gateOff(0);
-  while (e.e > 0.5) r.render(1);
-  r.toBoundary();
+  r.eng->noteOn(0, 24, 1.0);
+  while (e.e < 0.5) r.render(1);
+  r.eng->gateOff(0);  // at 0.5
+  r.render(2);        // a little release (release byte 0: 1 ms)
   const double level = e.e;
+  REQUIRE(level > 0.2);
+  REQUIRE(level < 0.5);
   r.eng->noteOn(0, 24, 1.0);
   r.render(1);
-  CHECK(e.e >= level);
-  CHECK(e.e - level < 0.01);
+  // the next sample continues from that level toward 1.5: e' = level + (1.5 - level) cA
+  const double cA = 1.0 - std::exp(-1.0 / (tau * fs));
+  CHECK(e.e == Catch::Approx(level + (k::kEnvAttackTarget - level) * cA).epsilon(1e-9));
 }
 
 TEST_CASE("AC-E10.3 envelope key follow", "[engine][E10]") {

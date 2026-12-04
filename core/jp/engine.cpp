@@ -435,7 +435,7 @@ void Engine::updateVoiceControl(int vi, double stepSec) {
   v.fcEnvCur = k::kVcfEnvOct * s[B_VCF_ENV] / 255.0;
 
   const double r = clampd(s[B_VCF_RES] / 255.0, 0.0, 1.0);
-  double kk = k::kResMax * r * std::sqrt(r) * v.kdev;  // r^1.5
+  double kk = r > 0.0 ? k::kResMax * fm::pow(r, k::kResExponent) * v.kdev : 0.0;
 #ifdef VJP8_TEST_BUILD
   if (v.resSwitch) kk = v.resSwitchK;
 #endif
