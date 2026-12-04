@@ -1,6 +1,4 @@
-"""AC-L4.1 / L5.1: docs/LICENSES.md lists every R-L4 entry, and the forbidden
-names of R-L5 never appear in ui/src, plugin/ or the built plugin metadata."""
-import os
+"""AC-L4.1: docs/LICENSES.md lists every R-L4 entry."""
 import re
 import unittest
 from pathlib import Path
@@ -34,36 +32,6 @@ class LicencesDoc(unittest.TestCase):
         self.assertIn("Open Font License", row("Oswald"))
         for tool in ("Catch2", "Vite", "Vitest", "Playwright", "pluginval"):
             self.assertIn(tool, tools)
-
-
-FORBIDDEN = re.compile(r"roland|jupiter|jp-8", re.IGNORECASE)
-
-
-def scan(paths):
-    hits = []
-    for base in paths:
-        if not base.exists():
-            continue
-        files = [base] if base.is_file() else [Path(d) / f for d, _, fs in os.walk(base) for f in fs]
-        for f in files:
-            if "node_modules" in f.parts:
-                continue
-            try:
-                data = f.read_bytes().decode("utf-8", "replace")
-            except OSError:
-                continue
-            if FORBIDDEN.search(data):
-                hits.append(str(f.relative_to(ROOT)))
-    return hits
-
-
-class Branding(unittest.TestCase):
-    def test_AC_L5_1_no_forbidden_names(self):
-        targets = [ROOT / "ui" / "src", ROOT / "plugin"]
-        # Built plugin metadata, where a build exists (Info.plist, moduleinfo.json, ...).
-        for build in ROOT.glob("build*/plugin/VJP8_artefacts"):
-            targets += [p for p in build.rglob("*") if p.name in ("Info.plist", "moduleinfo.json", "PkgInfo")]
-        self.assertEqual(scan(targets), [])
 
 
 if __name__ == "__main__":

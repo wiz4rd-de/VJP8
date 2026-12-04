@@ -8,7 +8,7 @@ The build machine is macOS 26 on arm64, not Linux x64. By §13 the macOS criteri
 
 ## D-002 Vendored Catch2 and the licence check scope (R-L2, R-L3)
 
-Catch2 v3.9.1 is vendored as its amalgamated sources in `third_party/catch2/` (BSL-1.0), so a clean checkout builds without network access. The licence check treats everything under `third_party/` as third-party, like the JUCE submodule it contains.
+Catch2 v3.9.1 is vendored as its amalgamated sources in `third_party/catch2/` (BSL-1.0), so a clean checkout builds without network access. The licence check excludes only what R-L3 lists (the JUCE submodule, `docs/`, `SPEC.md`, `KICKOFF.md`), so the vendored Catch2 sources are scanned too; they contain neither title.
 
 ## D-003 Own math functions (§9.4 Determinism, §14 Own math functions)
 
