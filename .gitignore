@@ -1,0 +1,13 @@
+/build*/
+/dist/
+/ui/node_modules/
+/ui/dist/
+/ui/public/vjp8.wasm
+/ui/public/vjp8.js
+/ui/public/vjp8.*.js
+/ui/test-results/
+/ui/playwright-report/
+/tools/pluginval/
+__pycache__/
+*.pyc
+.DS_Store

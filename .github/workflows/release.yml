@@ -1,0 +1,61 @@
+# CI phase 2 (SPEC §15.1): on a merge into main, publish the packages built by
+# the last successful CI run of the merged pull request as GitHub Release
+# v<VERSION>, then smoke-test the published Linux and web packages. Nothing is
+# re-tested or rebuilt here.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: version
+        run: echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+      - name: Tag must not exist
+        run: tools/ci/check_tag.sh
+      - name: Find the merged pull request's last successful CI run
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/ci/find_pr_run.sh "${{ github.sha }}" >> "$GITHUB_OUTPUT"
+      - name: Download its packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "${{ steps.run.outputs.run_id }}" --dir packages
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.version.outputs.version }}" packages/*/*.zip \
+            --target "${{ github.sha }}" --title "VJP8 ${{ steps.version.outputs.version }}" --notes "VJP8 ${{ steps.version.outputs.version }}"
+
+  smoke:
+    needs: publish
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download the published packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "v${{ needs.publish.outputs.version }}" --dir packages
+      - name: Linux packages
+        run: tools/ci/linux_deps.sh
+      - name: Standalone runs 10 s under xvfb, VST3 passes pluginval at strictness 1
+        run: tools/ci/smoke_linux.sh packages
+      - name: Web build gets past the start card in headless Chromium
+        run: tools/ci/smoke_web.sh packages

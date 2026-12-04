@@ -1,0 +1,31 @@
+add_library(vjp8_catch2 STATIC "${PROJECT_SOURCE_DIR}/third_party/catch2/catch_amalgamated.cpp")
+target_include_directories(vjp8_catch2 PUBLIC "${PROJECT_SOURCE_DIR}/third_party/catch2")
+target_compile_features(vjp8_catch2 PUBLIC cxx_std_17)
+
+file(GLOB_RECURSE VJP8_TEST_SOURCES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/engine/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/assign/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/panel/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/golden/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/support/*.cpp")
+
+add_executable(vjp8_tests ${VJP8_TEST_SOURCES})
+target_link_libraries(vjp8_tests PRIVATE vjp8_core_test vjp8_catch2)
+target_include_directories(vjp8_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_definitions(vjp8_tests PRIVATE VJP8_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+
+if(EMSCRIPTEN)
+  # The same test binary under WASM in Node (SPEC §13): real file system access for goldens.
+  target_link_options(vjp8_tests PRIVATE -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=4MB -sEXIT_RUNTIME=1)
+  target_compile_definitions(vjp8_tests PRIVATE VJP8_WASM=1)
+endif()
+
+add_test(NAME core COMMAND vjp8_tests --order decl)
+set_tests_properties(core PROPERTIES TIMEOUT 3600)
+
+if(NOT EMSCRIPTEN)
+  find_package(Python3 COMPONENTS Interpreter REQUIRED)
+  add_test(NAME licence
+    COMMAND "${Python3_EXECUTABLE}" -m unittest discover -s "${PROJECT_SOURCE_DIR}/tests/licence" -v
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+endif()

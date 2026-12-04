@@ -1,0 +1,127 @@
+// VJP8 engine constants.
+//
+// Every constant decided by the spec (provenance D, SPEC preface) is one named
+// value in this file, tagged in its comment. Values with SN, OM or SCH provenance
+// that the engine needs are listed too, with their tag, so the whole model can be
+// read in one place. SN, OM and SCH values are never changed to make a test pass;
+// a retuned D constant carries its old value and the reason here and in
+// DECISIONS.md.
+#pragma once
+
+#include <cstdint>
+
+namespace vjp8::k {
+
+// ---------------------------------------------------------------- rates (R-E1)
+constexpr int kControlStep = 32;                 // host samples per control step (spec, R-E1 / glossary)
+constexpr double kCornerClampRatio = 0.45;       // filter corners and VCO frequency clamp at 0.45 x rate (spec)
+constexpr double kTauSmoothLfoRate = 0.150;      // s, B0 smoothing (SCH: 15 kOhm, 10 uF)
+constexpr double kTauSmoothDefault = 0.010;      // s, other bytes (SCH: 1 kOhm, 10 uF)
+constexpr double kTauSmoothEnvTimes = 0.010;     // s, envelope time bytes B16-B19 except S, B20-B23 except S (D)
+constexpr double kDenormalOffset = 1e-20;        // added + / - on even / odd control steps (spec, R-E15)
+
+// ---------------------------------------------------------------- levels (R-E2)
+constexpr double kVcfPassbandGain = 0.4533;      // 68 kOhm / 150 kOhm (SCH)
+constexpr double kVcaConstant = 0.662;           // 3 Vp-p at TP6 for a 10 Vp-p square (SN)
+constexpr double kOutputFactor = 0.210;          // engine output factor, one voice = -24 dBFS (D)
+
+// ---------------------------------------------------------------- key CV (R-E3)
+constexpr double kKeyVoltBase = 1.0;             // V at Kn 0 (SN)
+constexpr double kVoltsPerOctave = 1.0;          // (SN)
+constexpr double kTuneLowVolts = 3.0;            // computune low point, Kn 24 (SN)
+constexpr double kTuneHighVolts = 8.0;           // computune high point, Kn 84 (SN)
+constexpr double kDacFullScale = 10.0;           // V (SN)
+constexpr double kPortaTauMin = 0.002;           // s, portamento tau at time byte 1..0 (D: 2 ms ... 1.5 s)
+constexpr double kPortaTauRatio = 750.0;         // tau_p = kPortaTauMin * ratio^(t/255) (D)
+
+// ---------------------------------------------------------------- VCO (R-E4, R-E5)
+constexpr double kVcoRefVolts = 3.75;            // x = (Vv - 3.75) + ... ; Kn 33 (A, 440 Hz at 8') (SN: 1 V/oct, lowest key 1 V)
+constexpr double kLowFreqVolts = -7.75;          // LOW FREQ replaces (Vv - 3.75): 2.04 Hz at 8' (D)
+constexpr double kFineCents = 50.0;              // VCO-2 fine +/-50 cents (OM)
+constexpr double kBendVcoMaxCents = 1500.0;      // bend VCO at sensitivity 255 (D)
+constexpr double kVcoLfoModOct = 1.0;            // full VCO LFO MOD: +/-1 oct (2-octave swing) (SN)
+constexpr double kVcoEnvModOct = 3.0;            // full VCO ENV MOD: 3 octaves (SN)
+constexpr double kPadVcoOct = 1.0;               // pad (LFO mod VCO) depth at sensitivity 255 (D)
+constexpr double kXmodOct = 3.0;                 // cross mod at full: 3 octaves for a 10 Vp-p square (SN), bipolar (D)
+constexpr double kPwmDutyCentre = 0.5;           // square at PWM 0 (OM)
+constexpr double kPwmDutySpan = 0.4921;          // full PWM: 30 us space at middle C (SN)
+constexpr double kPwmDutyMin = 0.0079;           // duty clamp (SN)
+constexpr double kPwmDutyMax = 0.9921;           // duty clamp (SN)
+
+// ---------------------------------------------------------------- noise, mix (R-E6)
+constexpr int kNoiseDraws = 4;                   // sum of 4 uniform draws per host sample (D: distribution)
+constexpr double kNoiseScale = 0.289;            // RMS 0.167 (SN level; distribution D)
+constexpr double kDcBlockHz = 2.0;               // DC blocker after the mixer (D)
+
+// ---------------------------------------------------------------- HPF (R-E7)
+constexpr double kHpfMinHz = 8.0;                // (D)
+constexpr double kHpfSpanHz = 3992.0;            // 8 Hz ... 4 kHz, linear in the byte (D)
+
+// ---------------------------------------------------------------- VCF (R-E8)
+constexpr double kVcfVsat = 1.27;                // stage saturation (SCH: 122 x 52 mV)
+constexpr double kVcfVfb = 0.70;                 // feedback saturation (SCH: 67.7 x 52 mV)
+constexpr double kVcfFbCouplingHz = 3.4;         // AC coupling of the resonance loop (SCH: 0.47 uF, 100 kOhm)
+constexpr double kResCompensation = 0.23;        // g_in = 0.4533 (1 + 0.23 k) (D, VJN6 model)
+constexpr double kResMax = 3.8;                  // k = 3.8 r^1.5 kdev (D)
+constexpr double kResExponent = 1.5;             // (D)
+constexpr double kVcfBaseHz = 36.80;             // fc at byte 0, key follow term 0 (D, from SN span and tuning point)
+constexpr double kVcfSpanOct = 8.966;            // cutoff span (SN)
+constexpr double kVcfEnvOct = 6.0;               // full VCF ENV MOD (SN)
+constexpr double kVcfLfoOct = 3.0;               // VCF LFO MOD depth (D)
+constexpr double kVcfPadOct = 3.0;               // pad (LFO mod VCF) depth (D)
+constexpr double kVcfBendOct = 3.0;              // bend VCF depth (D)
+constexpr double kVcfKeyFollowMax = 1.2;         // 0-120 % about middle C (OM)
+constexpr double kVcfMinHz = 10.0;               // cutoff clamp (spec)
+
+// ---------------------------------------------------------------- VCA (R-E9)
+constexpr double kTremDepth[4] = {0.0, 0.3, 0.6, 1.0};  // VCA LFO MOD 0..3 (D)
+constexpr double kVelocityExponent = 0.5;        // vel = (v/127)^0.5 with Velocity -> VCA on (D)
+
+// ---------------------------------------------------------------- envelopes (R-E10)
+constexpr double kEnvAttackMin = 0.001;          // s (SN)
+constexpr double kEnvAttackRatio = 5000.0;       // 1 ms ... 5 s, exponential law (D)
+constexpr double kEnvDecayMin = 0.001;           // s (SN)
+constexpr double kEnvDecayRatio = 10000.0;       // 1 ms ... 10 s, exponential law (D)
+constexpr double kEnvAttackTarget = 1.5;         // attack charges toward 1.5, ends at 1.0 (D, IR3R01 model of VJN6)
+constexpr double kEnvTimeConstants = 5.0;        // a slider time is five time constants (D)
+constexpr double kEnvKeyFollowSemis = 60.0;      // times x 1/(1 + (nk - 36)/60): halved at the top key (D)
+constexpr double kEnvDampedRelease = 0.001;      // s, POLY 2 damped release (D)
+constexpr double kFreeLevel = 0.001;             // a voice is free when ENV-2 < 0.001 with the gate off (spec)
+
+// ---------------------------------------------------------------- LFO (R-E11)
+constexpr double kLfoMinHz = 0.05;               // (SN)
+constexpr double kLfoRatio = 800.0;              // 0.05 ... 40 Hz, exponential law (D)
+constexpr double kLfoDelayMax = 4.0;             // s (SN)
+constexpr double kLfoDelayFade = 0.2;            // s, linear fade after the delay (D)
+
+// ---------------------------------------------------------------- bender, pad (R-E12)
+constexpr double kPadRiseMax = 3.0;              // s, rise time at byte 255 (D)
+
+// ---------------------------------------------------------------- arpeggio (R-A4)
+constexpr double kArpRateRatio = 20.0;           // f = 20^(rate/255) steps/s (SN: 1-20 Hz; law D)
+constexpr double kArpGate = 0.5;                 // key-up half a step later (D)
+constexpr int kArpMaxNotes = 8;                  // (OM)
+
+// ---------------------------------------------------------------- voice variation (R-E14), full deviations (D)
+constexpr double kVarScale = 0.001;              // S = 1 +/- 0.1 %
+constexpr double kVarOffsetCents = 10.0;         // O
+constexpr double kVarTauH = 0.3e-6;              // s, tau_h
+constexpr double kVarPostTuneCents = 2.0;        // P
+constexpr double kVarDuty = 0.01;                // duty centre
+constexpr double kVarLevel = 0.03;               // lv
+constexpr double kVarCutoffCents = 20.0;         // cdev
+constexpr double kVarRes = 0.03;                 // kdev
+constexpr double kVarGainDb = 0.5;               // gdev
+constexpr double kVarEnvTime = 0.05;             // envelope times
+constexpr double kVarLfoRate = 0.015;            // ldev
+
+// ---------------------------------------------------------------- generator seeds (R-E14)
+constexpr uint32_t kSeedVariation = 0x564A5038u;
+constexpr uint32_t kSeedTune = 0x54554E45u;
+constexpr uint32_t kSeedNoiseUpper = 0x4E4F4955u;
+constexpr uint32_t kSeedNoiseLower = 0x4E4F494Cu;
+constexpr uint32_t kSeedLfoUpper = 0x52414E55u;
+constexpr uint32_t kSeedLfoLower = 0x52414E4Cu;
+constexpr uint32_t kSeedArp = 0x41525047u;
+
+}  // namespace vjp8::k
