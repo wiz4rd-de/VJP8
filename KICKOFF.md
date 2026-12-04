@@ -22,10 +22,18 @@ Five points that are easy to get wrong:
 ## External services
 There are none (§10). VJP8 makes no network requests and needs no credentials. Tests use the Web MIDI and audio test doubles that §10 describes, and the test-build interface of §9.4. Never block on missing hardware, operating systems, browsers, devices or signing secrets. Anything that needs them is either listed in §15.4 or is CI-only under "Where criteria run" at the start of SPEC.md §13; neither is part of your local acceptance. Do not use code, tables or presets from any other emulation of this instrument (R-L2), and do not ship Roland's factory patches.
 
+## Models and agents
+Run this build in Claude Opus 5.5 at `high` effort; the project's `.claude/settings.json` sets both. Two agents in `.claude/agents/` run on Claude Fable 5.2, which costs about twice as much per token. Use them only at the points step 3 names, and implement every slice yourself:
+- `spec-reviewer` reviews a finished slice against SPEC.md before its pull request.
+- `stuck-slice-fixer` takes over a slice whose local tests still fail after two rounds of your own fixes.
+
 ## How to work
 1. Read SPEC.md fully. Write PLAN.md: a task list ordered into vertical slices, each mapped to the R-/F-/AC- IDs it satisfies. The recommended order in §14 is a good default.
 2. Set up the repository so it builds, runs and tests from a clean checkout on macOS, Windows, Ubuntu and with emcc. Write the two CI workflows of SPEC.md §15.1 with exactly the triggers given there; never add a trigger on pushes to working branches or `develop`, or on pull requests into `develop`. CI runs only on the final pull request into `main` (step 6): until then, do not wait for, dispatch or rely on CI.
-3. Implement slice by slice, each on its own branch cut from `develop`. Commit as you go. When all local tests are green on the branch, open a pull request into `develop` (`gh pr create --base develop`), merge it, and start the next slice from the updated `develop`. Never commit to `main` or open a pull request into it before step 6.
+3. Implement slice by slice, each on its own branch cut from `develop`. Commit as you go. Never commit to `main` or open a pull request into it before step 6.
+   1. If the slice's local tests still fail after two rounds of your own fixes, give the slice to `stuck-slice-fixer` with the branch, the slice's IDs, the failing output and what you tried, and continue from its report. If it reports STILL FAILING, leave the slice unmerged on its branch, record the failing criteria in DECISIONS.md, continue with the slices that do not depend on it, and return to it later.
+   2. When all local tests are green on the branch, run `spec-reviewer` with the branch and the slice's IDs. Fix every blocking finding, run the local suite again, and run the reviewer again. Fix non-blocking findings or record in DECISIONS.md why not. If a blocking finding remains after the third review and you read the spec differently, record the finding, your reading and the quoted spec text in DECISIONS.md, and continue.
+   3. Open a pull request into `develop` (`gh pr create --base develop`), merge it, and start the next slice from the updated `develop`.
 4. Implement every acceptance criterion in §13 as an automated test, with the AC ID in the test name. Engine and assignment criteria run natively and under WASM with identical expectations. User-facing flows get end-to-end tests that drive the real UI (Playwright, Chromium and WebKit). Commit golden files (AC-E1.3, AC-P3.1, AC-SC1) only once the criteria they depend on pass, and regenerate them only together with an intended change.
 5. When all slices are done:
    1. Run the full local suite and the benchmarks (§9.1).
@@ -47,6 +55,7 @@ When done, write REPORT.md:
 - what was built;
 - how to run it;
 - test results (count and pass rate per suite, benchmark numbers);
+- per slice: the number of `spec-reviewer` rounds and their blocking findings, and whether it went to `stuck-slice-fixer` and with what result;
 - the pull request from `develop` into `main` and the result of its CI run;
 - every criterion or part of one that was not run, with the reason;
 - every D constant you retuned, with old and new values;

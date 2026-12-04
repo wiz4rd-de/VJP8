@@ -61,6 +61,7 @@ The web page needs cross-origin isolation (`Cross-Origin-Opener-Policy: same-ori
 | --- | --- |
 | [`SPEC.md`](SPEC.md) | The product spec (v1.3) and single source of truth |
 | [`KICKOFF.md`](KICKOFF.md) | The prompt for the autonomous build: how to work, the definition of done, the final report |
+| [`.claude/`](.claude) | Claude Code setup for the build: Claude Opus 5.5 at `high` effort, plus two Claude Fable 5.2 agents that review each slice against the spec and take over stuck slices |
 
 The build adds `PLAN.md` (slices mapped to requirement IDs), `DECISIONS.md` (every choice the spec leaves open, every conflict and every retuned constant), `REPORT.md` (results and known gaps), `docs/LICENSES.md`, `docs/STATE.md`, and the source tree recommended in SPEC §14: `core/`, `plugin/`, `ui/`, `web/`, `tests/`, `banks/`, `tools/` and `third_party/JUCE`.
 
