@@ -1,0 +1,52 @@
+Build the application specified in SPEC.md. Work fully autonomously from start to finish. Do not ask questions or wait for confirmation at any point.
+
+## Source of truth
+- SPEC.md defines the product. Build exactly what it specifies, with no extra features, screens, settings or controls.
+- Section 14 (Implementer's Latitude) lists what is yours to decide. Section 9.4 lists binding technical constraints. Everything else is decided.
+- The engine formulas and constants in §7.1, the assignment rules in §7.2, the patch layout in §4.1, the display texts and glyphs in §5.3–§5.4, the control-change table in §7.3 and the host parameter table in §4.8 are exact. Treat them as data, not as suggestions.
+- Every engine constant in §7 is tagged SN, OM, SCH or D. Put every D constant in `core/jp/constants.h` as one named value, with its tag in a comment.
+- The instrument has two halves of four voices, each with its own LFO, noise source and edit buffer (§2, R-A1). Build that structure first; do not start from a design with one LFO per voice or one patch for all voices.
+
+## When something is unclear
+If the spec does not cover a situation, choose the simplest behaviour consistent with the spec's overview (§1), glossary (§2) and existing rules — the one that adds no new state, setting or UI. Prefer what the original instrument does, where the spec itself says so (the SN, OM and SCH remarks in §7). The spec is self-contained: the documents it cites are not available to you and are not needed. Record the choice in DECISIONS.md (what, why, which spec section it relates to) and continue. Never stop to ask.
+
+If two parts of the spec contradict each other, the more specific one wins: an acceptance criterion over a rule, and a rule over a table example. One exception, from the SPEC.md preface: SN, OM and SCH values and the §7 formulas are never changed to make a test pass. If an acceptance criterion cannot pass with them, retune the D constant involved by the smallest change that passes. Record every conflict and every retuned constant (old value, new value, reason) in DECISIONS.md.
+
+Five points that are easy to get wrong:
+- The filter does not self-oscillate (R-E8). Do not raise the resonance to make it oscillate; the only way to force oscillation is the test-build resonance switch of §9.4.
+- Computune (R-E3) is part of the sound engine, not a UI effect. It runs twice in `prepare()` and once per TUNE press, and it uses the same own math functions as the signal path, so results are bit-identical on every platform.
+- The −12 dB slope is the second stage of the same four-stage resonant loop (R-E8), not a separate two-pole filter.
+- The resonance feedback is AC-coupled at 3.4 Hz (R-E8). This is in the test formulas (the factor a) and gives the filter a slow settling tail after a DC step; do not remove either.
+- The panel must keep working when no audio runs: no audio device, a host that stops calling `processBlock`, a failed web audio context (§9.4, No audio running and State calls). Design the engine-thread handover and the state snapshot in from the first plugin slice; pluginval and AC-S3.4 depend on them.
+
+## External services
+There are none (§10). VJP8 makes no network requests and needs no credentials. Tests use the Web MIDI and audio test doubles that §10 describes, and the test-build interface of §9.4. Never block on missing hardware, operating systems, browsers, devices or signing secrets. Anything that needs them is either listed in §15.4 or is CI-only under "Where criteria run" at the start of SPEC.md §13; neither is part of your local acceptance. Do not use code, tables or presets from any other emulation of this instrument (R-L2), and do not ship Roland's factory patches.
+
+## How to work
+1. Read SPEC.md fully. Write PLAN.md: a task list ordered into vertical slices, each mapped to the R-/F-/AC- IDs it satisfies. The recommended order in §14 is a good default.
+2. Set up the repository so it builds, runs and tests from a clean checkout on macOS, Windows, Ubuntu and with emcc. Set up CI (§15.1). If you can push to GitHub and run Actions, use CI to bring the CI-only criteria to green. If you cannot, write the workflows anyway and continue; do not stop or wait for CI.
+3. Implement slice by slice. After each slice, run all local tests, fix failures, and commit.
+4. Implement every acceptance criterion in §13 as an automated test, with the AC ID in the test name. Engine and assignment criteria run natively and under WASM with identical expectations. User-facing flows get end-to-end tests that drive the real UI (Playwright, Chromium and WebKit). Commit golden files (AC-E1.3, AC-P3.1, AC-SC1) only once the criteria they depend on pass, and regenerate them only together with an intended change.
+5. When all slices are done:
+   1. Run the full local suite and the benchmarks (§9.1).
+   2. Start the standalone app (under xvfb if there is no display) and `npm run web`.
+   3. Exercise every flow in §6 yourself through the front panel and the bank manager, in WHOLE, SPLIT and DUAL, with each assign mode and with the arpeggio, and once with no audio running.
+   4. Fix anything broken.
+
+## Definition of done
+- Every AC in SPEC.md §13 has an automated test.
+- Every local criterion ("Where criteria run", SPEC.md §13) passes, natively and under WASM where §13 says so, including pluginval at strictness 5 for VST3 on the build system (AC-PL1).
+- Every CI-only criterion passes in CI, or, where CI could not be run, is listed in REPORT.md as not run with the reason. Never report a criterion as passed that did not run.
+- The licence check passes, and docs/LICENSES.md and docs/STATE.md exist.
+- Everything builds and runs from a clean checkout with the commands documented in README.md.
+- No TODOs, placeholder screens or stubbed features remain, except the test doubles defined in §10 and the test-build interface of §9.4.
+
+## Final report
+When done, write REPORT.md:
+- what was built;
+- how to run it;
+- test results (count and pass rate per suite, benchmark numbers);
+- every criterion or part of one that was not run, with the reason;
+- every D constant you retuned, with old and new values;
+- every entry in DECISIONS.md;
+- known gaps, including anything from §15.4 a human now needs to check.
