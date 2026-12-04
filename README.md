@@ -59,7 +59,7 @@ The web page needs cross-origin isolation (`Cross-Origin-Opener-Policy: same-ori
 
 | File | Purpose |
 | --- | --- |
-| [`SPEC.md`](SPEC.md) | The product spec (v1.2) and single source of truth |
+| [`SPEC.md`](SPEC.md) | The product spec (v1.3) and single source of truth |
 | [`KICKOFF.md`](KICKOFF.md) | The prompt for the autonomous build: how to work, the definition of done, the final report |
 
 The build adds `PLAN.md` (slices mapped to requirement IDs), `DECISIONS.md` (every choice the spec leaves open, every conflict and every retuned constant), `REPORT.md` (results and known gaps), `docs/LICENSES.md`, `docs/STATE.md`, and the source tree recommended in SPEC §14: `core/`, `plugin/`, `ui/`, `web/`, `tests/`, `banks/`, `tools/` and `third_party/JUCE`.
@@ -81,6 +81,14 @@ The build adds `PLAN.md` (slices mapped to requirement IDs), `DECISIONS.md` (eve
 ## Testing
 
 Every acceptance criterion in SPEC §13 becomes an automated test with its ID (for example `AC-E8.1`) in the test name. Core criteria run natively and under WASM with identical expectations. Most criteria run locally. The macOS and Windows builds, AU, the cross-OS comparison of the golden renders and the benchmark thresholds run only in CI on GitHub Actions.
+
+## Branches and releases
+
+The full rules are in SPEC §15.1.
+
+- **`develop`** is the integration branch. Work happens on short-lived branches cut from it, and every pull request targets `develop`. A pull request is opened only when the full local test suite is green on its branch. CI does not run on these branches or pull requests.
+- **`main`** holds releases. It receives only pull requests from `develop`, opened once everything has passed locally. That pull request runs the whole CI matrix (macOS, Windows, Ubuntu, WASM): every acceptance criterion, the licence check and the benchmarks. It also builds the release packages.
+- **Merging into `main`** publishes the packages that pull request built as a GitHub Release tagged `v<VERSION>`, then smoke-tests them. Nothing is rebuilt or re-tested after the merge, and each release needs a new `VERSION`.
 
 ## Licensing
 
