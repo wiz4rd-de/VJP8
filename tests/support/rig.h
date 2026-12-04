@@ -1,0 +1,50 @@
+// A test instrument set to the §13 "test patch". Test-only code.
+#pragma once
+
+#include <memory>
+#include <vector>
+
+#include "jp/engine.h"
+#include "src/core.h"
+#include "vjp8/instrument.h"
+
+namespace tst {
+
+struct Rig {
+  explicit Rig(double fs = 96000.0, int oversample = 2, int variation = 0);
+
+  vjp8::Patch& patch(int half) { return core->model.half[half].patch; }
+  // Sets a byte or switch field in both edit buffers.
+  void setB(int field, int v);
+  void setW(int field, int v);
+  void setPerf(vjp8::PerfId id, int v);
+  // Re-runs prepare() so settings and deviations take effect from a fresh start.
+  void reprepare();
+
+  // Renders n host samples; appends the engine output before master volume if asked.
+  void render(size_t n, std::vector<double>* left = nullptr, std::vector<double>* right = nullptr);
+  void seconds(double s, std::vector<double>* left = nullptr, std::vector<double>* right = nullptr) {
+    render(static_cast<size_t>(s * fs + 0.5), left, right);
+  }
+  void toBoundary();
+  // Gate-on on a voice at a control boundary, playing MIDI note n.
+  void play(int voice, int note, double vel = 1.0);
+  void release(int voice);
+
+  void capture(int voice, int point, std::vector<double>& buf) { eng->voices[voice].taps.capture[point] = &buf; }
+  void stopCapture(int voice, int point) { eng->voices[voice].taps.capture[point] = nullptr; }
+  void inject(int voice, int point, const std::vector<double>& sig) {
+    auto& t = eng->voices[voice].taps;
+    t.injectPoint = point;
+    t.inject = &sig;
+    t.injectPos = 0;
+  }
+
+  double fs;
+  double osRate() const { return eng->osRate(); }
+  std::unique_ptr<vjp8::Instrument> inst;
+  vjp8::Core* core;
+  vjp8::Engine* eng;
+};
+
+}  // namespace tst

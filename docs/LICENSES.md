@@ -26,6 +26,7 @@ These are compiled into, linked with or bundled in the released app, plugin or w
 | TypeScript | Apache-2.0 | UI language |
 | Emscripten | MIT / University of Illinois/NCSA | WASM build of the core |
 | CMake, Ninja | BSD-3-Clause / Apache-2.0 | Build |
+| Python 3, numpy | PSF / BSD-3-Clause | Build tools (`tools/`); numpy only to regenerate the committed decimator coefficients |
 | pluginval | GPL-3 | Downloaded by CI and by the local plugin test script as a separate tool; never in the repository, never linked |
 
 ## Not used
