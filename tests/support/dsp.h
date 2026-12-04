@@ -46,3 +46,9 @@ double cents(double f, double ref);
 double rms(const std::vector<double>& x, size_t offset, size_t n);
 
 }  // namespace tst
+
+namespace tst {
+// Refines the frequency of a sinusoidal component near fApprox from the phase advance of its
+// complex amplitude between the first and second half of the interval.
+double refineFrequency(const std::vector<double>& x, size_t offset, size_t n, double fs, double fApprox);
+}  // namespace tst

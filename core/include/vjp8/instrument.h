@@ -34,6 +34,7 @@ enum class CmdType : uint8_t {
   PatchField,   // a: half (0 Upper, 1 Lower, 2 the panel half), b: field 0..37, c: value
   Perf,         // a: PerfId, c: value
   Setting,      // a: SettingId, c: value
+  Tune,         // one computune pass at the next control boundary (F-12)
 };
 
 struct Command {
