@@ -42,6 +42,8 @@ elif command -v zip >/dev/null 2>&1; then
 elif command -v 7z >/dev/null 2>&1; then
   (cd "$build/package" && 7z a -tzip -bd "$(cygpath -w "$zip" 2>/dev/null || echo "$zip")" "$name" >/dev/null)
 else
-  powershell -NoProfile -Command "Compress-Archive -Path '$(cygpath -w "$stage")' -DestinationPath '$(cygpath -w "$zip")'"
+  # Python's zipfile keeps the files' permissions (the Linux Standalone stays executable).
+  py="$(command -v python3 || command -v python)"
+  (cd "$build/package" && "$py" -m zipfile -c "$zip" "$name")
 fi
 ls -l "$zip"

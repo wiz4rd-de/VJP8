@@ -21,6 +21,10 @@ cp -R "$dist"/. "$stage/"
 cp docs/LICENSES.md "$stage/LICENSES.md"
 zip="$root/dist/$name.zip"
 rm -f "$zip"
-(cd build-package-web && zip -qr "$zip" "$name")
+if command -v zip >/dev/null 2>&1; then
+  (cd build-package-web && zip -qr "$zip" "$name")
+else
+  (cd build-package-web && "$(command -v python3 || command -v python)" -m zipfile -c "$zip" "$name")
+fi
 rm -rf build-package-web
 ls -l "$zip"
