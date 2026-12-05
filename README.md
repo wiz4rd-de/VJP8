@@ -2,6 +2,8 @@
 
 VJP8 is an eight-voice virtual-analog polysynth that reproduces the sound and the front-panel workflow of the Roland Jupiter-8. One engine and one UI run in three builds: a standalone desktop app, a VST3/AU instrument plugin and a locally hosted web page.
 
+How to play and program it: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
+
 ## What it is
 
 - **Two halves, eight voices.** Upper (voices 1–4) and Lower (voices 5–8) each have their own LFO, noise source and patch, which gives the WHOLE, SPLIT and DUAL key modes.
