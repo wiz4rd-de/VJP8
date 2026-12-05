@@ -101,11 +101,15 @@ EMSCRIPTEN_KEEPALIVE void vjp8_init(double rate, int keyboardPlayDefault) {
   g_inst->setKeyboardPlayDefault(keyboardPlayDefault != 0);
 }
 
+// Loads a state and renders one control step (output discarded), so the loaded state is applied
+// and the next view already shows it (R-S3: the page shows no value from before the load).
 EMSCRIPTEN_KEEPALIVE int vjp8_load_state(const uint8_t* data, int len) {
   if (!g_inst) return 0;
   g_blob.size = (len <= 0 || static_cast<size_t>(len) > kStateBlobMax) ? 0u : static_cast<uint32_t>(len);
   if (g_blob.size) std::memcpy(g_blob.data, data, g_blob.size);
-  return g_inst->loadState(g_blob) ? 1 : 0;
+  const int ok = g_inst->loadState(g_blob) ? 1 : 0;
+  renderGuarded(g_scratchL, g_scratchR, 32);
+  return ok;
 }
 
 EMSCRIPTEN_KEEPALIVE const uint8_t* vjp8_save_state() {

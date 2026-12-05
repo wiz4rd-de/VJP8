@@ -156,10 +156,12 @@
   function dragover(e: DragEvent) {
     if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
   }
+  // Behind the start card a drop is taken (so the browser does not open the file) and ignored.
   function drop(e: DragEvent) {
     const f = e.dataTransfer?.files?.[0];
     if (!f) return;
     e.preventDefault();
+    if (!store.started) return;
     openOverlay('bank', (b) => void b.loadFile(f));
   }
 
@@ -194,6 +196,7 @@
   // Before the first gesture (§5.7): the panel with the display blank and all LEDs off, and the card.
   // The click or key that dismisses the card is swallowed whole: every pointer, mouse and click
   // event up to the click, or every key event up to the key's release, so nothing is activated.
+  // Until the gesture, wheel events are swallowed too, so no control moves behind the card.
   const POINTER_EVENTS = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu'];
   const KEY_EVENTS = ['keydown', 'keypress', 'keyup'];
   function awaitGesture(onStart: () => void) {
@@ -201,6 +204,11 @@
     let keyCode = '';
     let endTimer: ReturnType<typeof setTimeout> | undefined;
     const all = [...POINTER_EVENTS, ...KEY_EVENTS];
+    const wheel = (e: Event) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    addEventListener('wheel', wheel, { capture: true, passive: false });
     const end = () => {
       clearTimeout(endTimer);
       for (const t of all) removeEventListener(t, guard, true);
@@ -217,6 +225,7 @@
         gesture = isKey ? 'key' : 'pointer';
         keyCode = isKey ? (e as KeyboardEvent).code : '';
         store.started = true;
+        removeEventListener('wheel', wheel, { capture: true });
         addEventListener('blur', end);  // a key released outside the window never reports its keyup
         onStart();  // synchronously inside the gesture: the audio context resumes here
       } else if ((gesture === 'key') !== isKey) {

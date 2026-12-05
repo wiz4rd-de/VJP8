@@ -77,6 +77,9 @@ test('F-1 web: the saved state behind the card; audio on the first gesture', asy
   await control(page, 'vcfRes').focus();
   await page.keyboard.press('Shift+ArrowUp');
   await expect.poll(async () => (await api(page).view()).upper.b[11]).toBe(10);
+  await control(page, 'vcfFreq').focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect.poll(async () => (await api(page).view()).upper.b[10]).toBe(245);
   await page.evaluate(() => (window as any).__vjp8Test.save());
   const shown = () => page.evaluate(() => ({
     res: document.querySelector('[data-control="vcfRes"]')!.getAttribute('aria-valuenow'),
@@ -86,10 +89,23 @@ test('F-1 web: the saved state behind the card; audio on the first gesture', asy
   }));
   const before = await shown();
   expect(before.lit).toBeGreaterThan(0);
+  // R-S3: every value the panel ever shows after the reload is recorded, from the first DOM change on
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as any).__seen = seen;
+    new MutationObserver(() => {
+      const res = document.querySelector('[data-control="vcfRes"]')?.getAttribute('aria-valuenow');
+      const cut = document.querySelector('[data-control="vcfFreq"]')?.getAttribute('aria-valuenow');
+      if (res == null || cut == null) return;
+      const v = `${res}/${cut}`;
+      if (seen.at(-1) !== v) seen.push(v);
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+  });
   await page.reload();
   await expect(page.getByText(CARD)).toBeVisible();
-  // behind the card: the saved positions, a blank display, no LED, no audio callback yet
+  // behind the card: the saved positions from the first value shown on, a blank display, no LED, no audio
   await expect.poll(async () => (await shown()).res).toBe('10');
+  expect(await page.evaluate(() => (window as any).__seen)).toEqual(['10/245']);
   const behind = await shown();
   expect(behind.cutoff).toBe(before.cutoff);
   expect(behind.digits).toEqual(['', '', '', '']);
@@ -139,4 +155,70 @@ test('AC-SC3 the bundle has no raster images', async () => {
     expect(/\.(png|jpe?g|gif|webp|bmp)$/i.test(f), f).toBe(false);
     if (/\.(js|css|html|svg)$/.test(f)) expect(fs.readFileSync(f, 'utf8').includes('data:image/'), f).toBe(false);
   }
+});
+
+// §8, §5.4: a corrupt saved state is reset with rE; its 2 s start when the panel lights, so a user who
+// clicks the card late still sees it (D-032).
+test('§8 web: a reset state shows rE for 2 s after a late gesture', async ({ page }) => {
+  // write a corrupt blob from another page of the same origin, with no VJP8 page running to overwrite it
+  await page.goto('/vjp8.js');
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const req = indexedDB.open('vjp8', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('state');
+    req.onsuccess = () => {
+      const tx = req.result.transaction('state', 'readwrite');
+      tx.objectStore('state').put(new Uint8Array([86, 74, 80, 56, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]), 'current');
+      tx.oncomplete = () => { req.result.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    };
+    req.onerror = () => reject(req.error);
+  }));
+  await page.goto('/');
+  await expect(page.getByText(CARD)).toBeVisible();
+  await page.waitForTimeout(2600);
+  const digits = () => page.evaluate(() =>
+    [0, 1, 2, 3].map((i) => document.querySelector(`[data-digit="${i}"]`)!.getAttribute('data-char') || '_').join(''));
+  expect(await digits()).toBe('____');  // blank behind the card
+  await page.mouse.click(3, 3);
+  await expect(page.getByText(CARD)).toBeHidden();
+  await expect.poll(digits, { timeout: 500 }).toBe('__rE');
+  await page.waitForTimeout(1300);
+  expect(await digits()).toBe('__rE');
+  await expect.poll(digits, { timeout: 2000 }).toBe('__11');  // first-run state, slot 11
+});
+
+// Behind the card no control moves and no file loads (D-032).
+test('F-1 web: wheel and file drops do nothing behind the card', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText(CARD)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!(window as any).__vjp8Test?.view())).toBe(true);
+  const v0 = await api(page).view();
+  for (const id of ['vcfFreq', 'vcfSlope', 'vco1Range']) {
+    const b = (await control(page, id).boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.wheel(0, 100);
+    await page.mouse.wheel(0, -100);
+    await page.mouse.wheel(0, 100);
+  }
+  await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(['x'], 'x.vjp8', { type: 'application/json' }));
+    window.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  });
+  await page.waitForTimeout(300);
+  await expect(page.getByRole('dialog', { name: 'Bank manager' })).toHaveCount(0);
+  await page.mouse.click(3, 3);
+  await expect(page.getByText(CARD)).toBeHidden();
+  await page.waitForTimeout(300);
+  const v1 = await api(page).view();
+  expect(v1.upper.b).toEqual(v0.upper.b);
+  expect(v1.upper.w).toEqual(v0.upper.w);
+  expect(v1.upper.edited).toBe(false);
+  await expect(page.getByRole('dialog', { name: 'Bank manager' })).toHaveCount(0);
+  // after the gesture the wheel works
+  const b = (await control(page, 'vcfFreq').boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(async () => (await api(page).view()).upper.b[10]).toBe(v0.upper.b[10] - 1);
 });

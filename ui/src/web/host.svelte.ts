@@ -85,10 +85,10 @@ export class WebHost implements Host {
       this.ctx = null;
     }
     m._vjp8_init(this.ctx ? this.ctx.sampleRate : 48000, 1);
+    // Loading renders one control step, so the first view already shows the loaded state (R-S3).
+    // Then the core stands still until the gesture: its time (the 2 s of a display message such as
+    // rE, the LFOs) starts when the panel lights.
     await this.loadState();
-    // The core runs without audio whenever no audio callback has rendered for 50 ms (§9.4); before
-    // the gesture that is what applies the loaded state.
-    setInterval(() => m._vjp8_fallback_tick(performance.now()), 10);
     this.pollLoop();
     setInterval(() => this.saveTick(), 200);
     // The final save (F-15): the write transaction starts inside the handler, on the open connection.
@@ -110,6 +110,8 @@ export class WebHost implements Host {
     const ctx = this.ctx;
     const resumed = ctx ? ctx.resume() : null;
     void this.startMidi();
+    // The core runs without audio whenever no audio callback has rendered for 50 ms (§9.4).
+    setInterval(() => m._vjp8_fallback_tick(performance.now()), 10);
     return (async () => {
       let running = false;
       if (ctx && resumed) {
