@@ -25,7 +25,7 @@
   }
 </script>
 
-<div class="switch" style="left:{c.x - 24}px; top:{c.y - 40}px">
+<div class="switch" data-root={c.id} style="left:{c.x - 24}px; top:{c.y - 40}px">
   <div class="legend">{c.legend}</div>
   <div
     class="body"

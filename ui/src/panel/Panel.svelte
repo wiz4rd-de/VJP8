@@ -23,14 +23,14 @@
       {#if s.y === 50}
         <div class="header">{s.legend}</div>
       {:else if s.legend}
-        <div class="group">{s.legend}</div>
+        <div class="group" data-root="group-{s.id}">{s.legend}</div>
       {/if}
     </div>
   {/each}
   {#each SECTIONS as s (s.id)}
     {#each s.controls as c (c.id)}
       {#if c.id === 'lfoRate'}
-        <div class="lfo-leds" style="left:{c.x - 22}px; top:{c.y - 36}px" aria-hidden="true">
+        <div class="lfo-leds" data-root="lfoRate" style="left:{c.x - 22}px; top:{c.y - 36}px" aria-hidden="true">
           <span><i class:on={store.led(LED.LFO_LOWER)}></i>LOWER</span>
           <span><i class:on={store.led(LED.LFO_UPPER)}></i>UPPER</span>
         </div>
@@ -46,7 +46,7 @@
       {:else if c.kind === 'button' && c.btn !== undefined}
         <PanelButton {c} {onaction} />
       {:else if c.kind === 'button'}
-        <button class="text-button" style="left:{c.x - 45}px; top:{c.y}px" data-control={c.id} aria-label={c.aria}
+        <button class="text-button" data-root={c.id} style="left:{c.x - 45}px; top:{c.y}px" data-control={c.id} aria-label={c.aria}
           onclick={() => onaction(c.id)}
           onpointerenter={(e) => tip.show(c.legend, e.clientX, e.clientY)} onpointerleave={() => tip.hide()}>{c.legend}</button>
       {:else if c.kind === 'display'}
@@ -56,7 +56,7 @@
       {:else if c.kind === 'pad'}
         <Pad {c} />
       {:else if c.kind === 'text'}
-        <div class="text-led" style="left:{c.x - 30}px; top:{c.y - 18}px" aria-hidden="true">
+        <div class="text-led" data-root={c.id} style="left:{c.x - 30}px; top:{c.y - 18}px" aria-hidden="true">
           <i class:on={c.led !== undefined && store.led(c.led)}></i>
           <span>{c.legend}</span>
         </div>

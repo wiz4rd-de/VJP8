@@ -44,7 +44,7 @@
 
 <svelte:window onpointerup={() => { if (mouse) { mouse = false; void send({ t: 'pad', src: 0, on: false }); } }} onblur={release} />
 
-<div class="pad" style="left:{c.x - 36}px; top:{c.y - 30}px">
+<div class="pad" data-root={c.id} style="left:{c.x - 36}px; top:{c.y - 30}px">
   <div class="legend">{c.legend}</div>
   <div class="surface" class:held={store.view?.pad} role="button" tabindex="0" aria-label={c.aria}
     aria-pressed={store.view?.pad ? 'true' : 'false'} data-control="pad"

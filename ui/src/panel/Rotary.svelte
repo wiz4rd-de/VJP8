@@ -25,7 +25,7 @@
   const short = (s: string) => (s.length > 4 ? s.slice(0, 4) : s);
 </script>
 
-<div class="rotary" style="left:{c.x - 45}px; top:{c.y - 60}px">
+<div class="rotary" data-root={c.id} style="left:{c.x - 45}px; top:{c.y - 60}px">
   <div class="legend">{c.legend}</div>
   <div
     class="body"

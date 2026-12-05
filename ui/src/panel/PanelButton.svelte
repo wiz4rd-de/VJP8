@@ -26,7 +26,7 @@
   }
 </script>
 
-<div class="btn" style="left:{c.x - 16}px; top:{c.y - 20}px">
+<div class="btn" data-root={c.id} style="left:{c.x - 16}px; top:{c.y - 20}px">
   <div class="led" class:on={lit} aria-hidden="true"></div>
   <div
     class="cap {c.cap}"

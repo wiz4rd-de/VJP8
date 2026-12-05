@@ -30,7 +30,7 @@
   const ALL: Segment[] = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
 </script>
 
-<div class="display" style="left:{c.x - 65}px; top:{c.y - 8}px">
+<div class="display" data-root={c.id} style="left:{c.x - 65}px; top:{c.y - 8}px">
   <div class="window" role="img" aria-label={`${c.aria}: ${tooltip}`} data-control="display"
     onpointerenter={(e) => tip.show(() => tooltip, e.clientX, e.clientY)} onpointerleave={() => tip.hide()}>
     {#each [0, 1, 2, 3] as i}

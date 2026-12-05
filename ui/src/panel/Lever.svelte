@@ -56,7 +56,7 @@
 
 <svelte:window onblur={release} onpointerup={release} />
 
-<div class="lever" style="left:{c.x - 60}px; top:{c.y - 20}px">
+<div class="lever" data-root={c.id} style="left:{c.x - 60}px; top:{c.y - 20}px">
   <div class="legend">{c.legend}</div>
   <div class="track" role="slider" tabindex="0" aria-label={c.aria} aria-valuemin="-1" aria-valuemax="1"
     aria-valuenow={Math.round(value * 100) / 100} data-control="lever" data-value={value}

@@ -10,7 +10,7 @@ test('AC-SC2 before the gesture; without COOP/COEP; MIDI rejected', async ({ pag
   for (let i = 0; i < 4; i++) await expect(page.locator(`[data-digit="${i}"]`)).toHaveAttribute('data-char', '');
   const ctx = await browser.newContext();
   const p2 = await ctx.newPage();
-  await p2.goto('http://localhost:5174/');
+  await p2.goto(`http://localhost:${Number(process.env.VJP8_PW_PORT ?? 5173) + 1}/`);
   await expect(p2.getByRole('alert')).toHaveText(
     'VJP8 needs to be opened from http://localhost:5173 (cross-origin isolation is off).');
   await ctx.close();
@@ -46,7 +46,7 @@ test('AC-F1.1 web: the start card shows first, and its dismissing click activate
 });
 
 test('AC-B2 the local web server, audio from a key and from Web MIDI', async ({ page, browserName }) => {
-  const res = await page.request.get('http://localhost:5173/');
+  const res = await page.request.get('/');
   expect(res.headers()['cross-origin-opener-policy']).toBe('same-origin');
   expect(res.headers()['cross-origin-embedder-policy']).toBe('require-corp');
   if (browserName === 'chromium') await page.addInitScript(MIDI_MOCK);

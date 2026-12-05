@@ -86,7 +86,7 @@
   }
 </script>
 
-<div class="knob" style="left:{c.x - 40}px; top:{c.y - 18}px">
+<div class="knob" data-root={c.id} style="left:{c.x - 40}px; top:{c.y - 18}px">
   <div class="legend">{c.legend}</div>
   <div
     bind:this={el}

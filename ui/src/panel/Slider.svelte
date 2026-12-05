@@ -80,7 +80,7 @@
   }
 </script>
 
-<div class="slider" style="left:{c.x - 20}px; top:{c.y - 22}px; height:{height + 40}px">
+<div class="slider" data-root={c.id} style="left:{c.x - 20}px; top:{c.y - 22}px; height:{height + 40}px">
   <div class="legend">{c.legend}</div>
   <div
     bind:this={el}
