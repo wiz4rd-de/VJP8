@@ -19,11 +19,18 @@ vst3="$work/$name/VJP8.vst3"
 [ -d "$vst3" ] || { echo "the package has no VST3 ($name/VJP8.vst3)" >&2; exit 1; }
 
 echo "== Standalone: 10 s under xvfb"
+xvfb_pid=""
+if [ -z "${DISPLAY:-}" ]; then
+  Xvfb :97 -screen 0 1920x1080x24 >/dev/null 2>&1 &
+  xvfb_pid=$!
+  export DISPLAY=:97
+  sleep 1
+fi
 mkdir -p "$work/state" "$work/home"
 log="$work/standalone.log"
 # A fresh HOME and state folder: first-run state, no saved devices (there is no audio device on the
 # runner, so the app runs its core without audio, §9.4).
-HOME="$work/home" VJP8_STATE_DIR="$work/state" "$root/tools/ci/run_with_display.sh" "$app" >"$log" 2>&1 &
+HOME="$work/home" VJP8_STATE_DIR="$work/state" "$app" >"$log" 2>&1 &
 pid=$!
 for _ in $(seq 1 10); do
   sleep 1
@@ -34,12 +41,18 @@ for _ in $(seq 1 10); do
     exit 1
   fi
 done
-# xvfb-run runs the app as a child: stop the whole process group of the wrapper.
-pkill -TERM -P "$pid" 2>/dev/null || true
-kill -TERM "$pid" 2>/dev/null || true
-set +e; wait "$pid"; set -e
+# JUCE quits its message loop on SIGINT, so the app shuts down normally and saves its state.
+kill -INT "$pid"
+code=""
+for _ in $(seq 1 20); do
+  if ! kill -0 "$pid" 2>/dev/null; then set +e; wait "$pid"; code=$?; set -e; break; fi
+  sleep 0.5
+done
+[ -n "$xvfb_pid" ] && kill "$xvfb_pid" 2>/dev/null || true
 cat "$log"
-if grep -Eiq 'segmentation fault|core dumped|terminate called|assertion|JUCE Assertion' "$log"; then
+[ -n "$code" ] || { kill -KILL "$pid" 2>/dev/null || true; echo "the Standalone did not quit within 10 s" >&2; exit 1; }
+[ "$code" = "0" ] || { echo "the Standalone quit with exit code $code" >&2; exit 1; }
+if grep -Eiq 'segmentation fault|core dumped|terminate called|assertion' "$log"; then
   echo "the Standalone reported an error" >&2
   exit 1
 fi
