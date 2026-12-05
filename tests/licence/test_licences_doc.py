@@ -13,7 +13,7 @@ def section(text, heading):
 
 class LicencesDoc(unittest.TestCase):
     def test_AC_L4_1_every_RL4_entry(self):
-        text = (ROOT / "docs" / "LICENSES.md").read_text()
+        text = (ROOT / "docs" / "LICENSES.md").read_text(encoding="utf-8")
         shipped = section(text, "Shipped components")
         tools = section(text, "Build and test tools (not shipped)")
         self.assertTrue(shipped and tools, "shipped components and build/test tools are separate sections")

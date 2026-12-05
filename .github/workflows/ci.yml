@@ -75,16 +75,14 @@ jobs:
       - name: Build
         shell: bash
         run: cmake --build build --config Release --parallel 4
+      # ctest's AC-PL1 entries (label pluginval) run in their own step; AC-N1.1_benchmark (label
+      # benchmark) is the program the Benchmark step runs with --enforce, so it is left out here.
       - name: Core, plugin and licence tests (§13)
         shell: bash
-        run: tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure
-      - name: pluginval VST3 (AC-PL1)
+        run: tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure -LE "pluginval|benchmark"
+      - name: pluginval VST3, and AU on macOS (AC-PL1)
         shell: bash
-        run: tools/ci/run_with_display.sh tools/pluginval.sh build VST3
-      - name: pluginval AU (AC-PL1)
-        if: runner.os == 'macOS'
-        shell: bash
-        run: tools/pluginval.sh build AU
+        run: tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure -L pluginval
       - name: Benchmark (AC-N1.1)
         if: runner.os == 'Linux'
         run: tools/bench/run_native.sh build --enforce
