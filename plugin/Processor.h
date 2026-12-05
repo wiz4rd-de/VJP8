@@ -61,6 +61,10 @@ class Processor : public juce::AudioProcessor,
   int maxConcurrentRenders() const { return maxConcurrent_.load(); }
   int renderCalls() const { return renderCalls_.load(); }
   double worstRenderLoad() const { return worstLoad_.load(); }
+  // Test builds: threads inside render() right now (the engine thread when no audio runs).
+  int rendersInProgress() const { return inRender_.load(); }
+  // Test builds: host writes that changed a value and were posted to the core (R-S1).
+  int hostWritesPosted() const { return hostWrites_.load(); }
 
  private:
   void parameterValueChanged(int index, float newValue) override;
@@ -68,19 +72,30 @@ class Processor : public juce::AudioProcessor,
   void timerCallback() override;
   void run() override;
   bool renderGuarded(float* L, float* R, int n);
+  void keepMidi(const juce::MidiBuffer& midi);
+  void deliverKeptMidi();
 
   std::unique_ptr<vjp8::Instrument> inst_;
   std::vector<juce::RangedAudioParameter*> params_;
   std::array<std::atomic<int>, kNumParams> lastValue_{};
   std::atomic<int> applyingFromCore_{-1};
   std::atomic<bool> rendering_{false};
-  std::atomic<int> inRender_{0}, maxConcurrent_{0}, renderCalls_{0};
+  std::atomic<int> inRender_{0}, maxConcurrent_{0}, renderCalls_{0}, hostWrites_{0};
   std::atomic<double> worstLoad_{0.0};
   std::atomic<double> lastAudioMs_{-1e9};
+  std::atomic<uint32_t> audioCallbacks_{0};
   std::atomic<bool> prepared_{false};
   std::atomic<double> rate_{48000.0};
   std::atomic<int> maxBlock_{512};
   std::vector<float> scratchL_, scratchR_, fallbackL_, fallbackR_;
+  // MIDI of a block that found the engine thread inside render(), delivered at the start of the
+  // next rendered block. Preallocated; touched only by processBlock.
+  struct KeptEvent {
+    uint32_t offset, size;
+  };
+  std::vector<uint8_t> keptBytes_;
+  std::vector<KeptEvent> keptEvents_;
+  size_t keptByteCount_ = 0, keptEventCount_ = 0;
   std::unique_ptr<StateStore> store_;
   int reportedLatency_ = -1;
 };

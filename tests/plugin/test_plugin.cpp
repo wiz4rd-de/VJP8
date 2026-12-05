@@ -1,14 +1,19 @@
-// Plugin-side criteria with the real AudioProcessor: AC-PL2, AC-PL3, AC-S1.1, AC-S2.1, AC-S3.1,
-// AC-S3.4 (plugin and standalone files), AC-E1.4 (plugin), AC-F1.1 / AC-F15.1 (standalone), AC-P4.1
-// (host strings).
+// Plugin-side criteria with the real AudioProcessor and editor: AC-PL2, AC-PL3, AC-S1.1, AC-S2.1,
+// AC-S3.1, AC-S3.4 (plugin, standalone, the handover), AC-E1.4 (plugin), AC-F1.1 / AC-F15.1
+// (standalone), AC-K2.2 (plugin), AC-P4.1 (host strings), R-S3 gestures, §4.5 Zoom, §5.7 fallback,
+// the standalone window.
 #include <catch_amalgamated.hpp>
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
 #include <atomic>
+#include <cstdlib>
 #include <cstring>
 #include <random>
 #include <thread>
 
+#include "Editor.h"
 #include "Params.h"
 #include "Processor.h"
 #include "StateStore.h"
@@ -39,12 +44,39 @@ bool waitFor(Processor& p, P pred, int ms) {
   p.pumpEvents();
   return pred();
 }
+// Runs the message loop only (timers of the processor and the editor) until pred holds.
+template <class P>
+bool dispatchUntil(P pred, int ms) {
+  const auto t0 = juce::Time::getMillisecondCounterHiRes();
+  while (juce::Time::getMillisecondCounterHiRes() - t0 < ms) {
+    if (pred()) return true;
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(2);
+  }
+  return pred();
+}
+double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
 void post(Processor& p, Command c) { p.instrument().post(c); }
 Command button(int b) {
   Command c;
   c.type = CmdType::Button;
   c.source = Source::Panel;
   c.a = b;
+  return c;
+}
+Command field(int f, int v) {
+  Command c;
+  c.type = CmdType::PatchField;
+  c.source = Source::Panel;
+  c.a = 2;
+  c.b = f;
+  c.c = v;
+  return c;
+}
+Command perfCmd(PerfId id, int v) {
+  Command c;
+  c.type = CmdType::Perf;
+  c.a = static_cast<int>(id);
+  c.c = v;
   return c;
 }
 // Runs the host's processBlock for n blocks of 256 at 48 kHz.
@@ -57,6 +89,20 @@ void play(Processor& p, int blocks, juce::MidiBuffer* midi = nullptr) {
   }
   // the message thread's share: core changes are reported to the host parameters
   if (juce::MessageManager::getInstance()->isThisTheMessageThread()) p.pumpEvents();
+}
+// The peak of n blocks of processBlock output, the first block carrying midi; paced: a short pause
+// between blocks, as an audio device makes.
+float peakOf(Processor& p, int blocks, juce::MidiBuffer* midi = nullptr, bool paced = true) {
+  juce::AudioBuffer<float> buf(2, 256);
+  juce::MidiBuffer empty;
+  float peak = 0.0f;
+  for (int i = 0; i < blocks; ++i) {
+    buf.clear();
+    p.processBlock(buf, midi && i == 0 ? *midi : empty);
+    peak = std::max(peak, buf.getMagnitude(0, 256));
+    if (paced) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+  }
+  return peak;
 }
 std::string display(const Snapshot& s) {
   std::string d;
@@ -74,6 +120,51 @@ struct Prepared {
   Processor p;
   Prepared() { p.prepareToPlay(48000.0, 256); }
 };
+void setEnv(const char* name, const char* value) {
+#ifdef _WIN32
+  _putenv_s(name, value ? value : "");
+#else
+  if (value) setenv(name, value, 1);
+  else unsetenv(name);
+#endif
+}
+// Processors created while this lives are the standalone app's, with their state files in a fresh
+// temporary folder (VJP8_STATE_DIR).
+struct StandaloneEnv {
+  juce::File dir;
+  StandaloneEnv() : dir(juce::File::createTempFile("vjp8-state")) {
+    dir.createDirectory();
+    setEnv("VJP8_STATE_DIR", dir.getFullPathName().toRawUTF8());
+    juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
+  }
+  ~StandaloneEnv() {
+    juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
+    setEnv("VJP8_STATE_DIR", nullptr);
+    dir.deleteRecursively();
+  }
+  juce::File file(const char* name) const { return dir.getChildFile(name); }
+};
+// Editors created while this lives show the fallback label instead of the web view (§5.7).
+struct NoWebView {
+  NoWebView() { setEnv("VJP8_NO_WEBVIEW", "1"); }
+  ~NoWebView() { setEnv("VJP8_NO_WEBVIEW", nullptr); }
+};
+std::unique_ptr<Editor> openEditor(Processor& p) {
+  std::unique_ptr<Editor> e(dynamic_cast<Editor*>(p.createEditor()));
+  REQUIRE(e);
+  return e;
+}
+Model readState(const juce::File& file) {
+  juce::MemoryBlock data;
+  REQUIRE(file.loadFileAsData(data));
+  StateBlob blob;
+  REQUIRE(data.getSize() <= kStateBlobMax);
+  blob.size = static_cast<uint32_t>(data.getSize());
+  std::memcpy(blob.data, data.getData(), data.getSize());
+  Model m;
+  REQUIRE(deserializeState(blob, Model{}, Model{}, m) == StateLoad::Ok);
+  return m;
+}
 }  // namespace
 
 TEST_CASE("AC-PL2 parameters and programs", "[plugin][PL2]") {
@@ -81,63 +172,90 @@ TEST_CASE("AC-PL2 parameters and programs", "[plugin][PL2]") {
   Processor& p = x.p;
   const auto& all = p.getParameters();
   REQUIRE(all.size() == 98);
-  const char* sw[14] = {"lfo_wave", "mod_dest", "pwm_mode", "vco1_range", "vco1_wave", "sync", "vco2_mode",
-                        "vco2_wave", "vcf_slope", "vcf_env_sel", "vca_lfo", "env1_kf", "env1_pol", "env2_kf"};
+  // §4.8 and §4.1, written out: IDs, display names and value names
+  const char* byteIds[24] = {"lfo_rate", "lfo_delay", "vco_lfo", "vco_env", "pwm", "xmod", "vco2_range", "vco2_fine",
+                             "mix", "hpf", "vcf_freq", "vcf_res", "vcf_env", "vcf_lfo", "vcf_kf", "vca_level",
+                             "env1_a", "env1_d", "env1_s", "env1_r", "env2_a", "env2_d", "env2_s", "env2_r"};
+  const char* byteNames[24] = {"LFO rate", "LFO delay time", "VCO LFO mod", "VCO ENV mod", "Pulse width mod",
+                               "Cross mod", "VCO-2 range", "VCO-2 fine tune", "Source mix", "HPF cutoff",
+                               "VCF cutoff", "VCF resonance", "VCF ENV mod", "VCF LFO mod", "VCF key follow",
+                               "VCA level", "ENV-1 attack", "ENV-1 decay", "ENV-1 sustain", "ENV-1 release",
+                               "ENV-2 attack", "ENV-2 decay", "ENV-2 sustain", "ENV-2 release"};
+  const char* swIds[14] = {"lfo_wave", "mod_dest", "pwm_mode", "vco1_range", "vco1_wave", "sync", "vco2_mode",
+                           "vco2_wave", "vcf_slope", "vcf_env_sel", "vca_lfo", "env1_kf", "env1_pol", "env2_kf"};
+  const char* swNames[14] = {"LFO waveform", "Frequency mod destination", "PWM mode", "VCO-1 range", "VCO-1 waveform",
+                             "Sync", "VCO-2 mode", "VCO-2 waveform", "VCF slope", "VCF envelope select",
+                             "VCA LFO mod", "ENV-1 key follow", "ENV-1 polarity", "ENV-2 key follow"};
+  const char* swChoices[14] = {"SINE,SAW,SQUARE,RANDOM", "VCO-1,BOTH,VCO-2", "LFO,MANUAL,ENV-1", "16',8',4',2'",
+                               "TRIANGLE,SAW,PULSE,SQUARE", "OFF,ON", "NORMAL,LOW FREQ", "SINE,SAW,PULSE,NOISE",
+                               "-12 dB,-24 dB", "ENV-1,ENV-2", "0,1,2,3", "OFF,ON", "NORMAL,INVERTED", "OFF,ON"};
   int i = 0;
   for (const char* prefix : {"u_", "l_"}) {
     const juce::String label = juce::String(prefix) == "u_" ? "Upper " : "Lower ";
     for (int b = 0; b < 24; ++b, ++i) {
       auto* ip = dynamic_cast<juce::AudioParameterInt*>(all[i]);
       REQUIRE(ip);
-      CHECK(ip->getParameterID() == juce::String(prefix) + kByteIds[b]);
+      CHECK(ip->getParameterID() == juce::String(prefix) + byteIds[b]);
       CHECK(ip->getRange().getStart() == 0);
       CHECK(ip->getRange().getEnd() == 255);
-      CHECK(ip->getName(100).startsWith(label));
+      CHECK(ip->getName(100) == label + byteNames[b]);
     }
     for (int s = 0; s < 14; ++s, ++i) {
       auto* cp = dynamic_cast<juce::AudioParameterChoice*>(all[i]);
       REQUIRE(cp);
-      CHECK(cp->getParameterID() == juce::String(prefix) + sw[s]);
-      CHECK(cp->choices.size() == switchValueCount(s));
-      for (int k = 0; k < cp->choices.size(); ++k) CHECK(cp->choices[k] == switchValueName(s, k));
+      CHECK(cp->getParameterID() == juce::String(prefix) + swIds[s]);
+      CHECK(cp->getName(100) == label + swNames[s]);
+      CHECK(cp->choices.joinIntoString(",") == swChoices[s]);
     }
   }
-  const char* perfNames[22] = {"Key mode", "Assign mode", "Hold Lower", "Hold Upper", "Arpeggio mode", "Arpeggio range",
-                               "Arpeggio rate", "Arpeggio clock", "Portamento time", "Portamento mode",
-                               "Bend VCO sensitivity", "Bend VCF sensitivity", "Bend VCO-1 switch", "Bend VCO-2 switch",
-                               "Bend VCF switch", "LFO mod VCO sensitivity", "LFO mod VCF sensitivity",
-                               "LFO mod VCO switch", "LFO mod VCF switch", "LFO mod rise time", "Balance", "Master tune"};
-  const std::set<std::string> ints = {"f_arp_rate", "f_porta_time", "f_bend_vco", "f_bend_vcf", "f_mod_vco",
-                                      "f_mod_vcf", "f_mod_rise", "f_balance", "f_tune"};
+  struct Perf {
+    const char *id, *name, *choices;  // choices nullptr: AudioParameterInt 0-255
+  };
+  const Perf perf[22] = {{"f_key_mode", "Key mode", "DUAL,SPLIT,WHOLE"},
+                         {"f_assign", "Assign mode", "SOLO,UNISON,POLY 1,POLY 2"},
+                         {"f_hold_lower", "Hold Lower", "OFF,ON"},
+                         {"f_hold_upper", "Hold Upper", "OFF,ON"},
+                         {"f_arp_mode", "Arpeggio mode", "OFF,UP,DOWN,U&D,RANDOM"},
+                         {"f_arp_range", "Arpeggio range", "1,2,3,4"},
+                         {"f_arp_rate", "Arpeggio rate", nullptr},
+                         {"f_arp_clock", "Arpeggio clock", "INT,EXT"},
+                         {"f_porta_time", "Portamento time", nullptr},
+                         {"f_porta_mode", "Portamento mode", "UPPER ONLY,OFF,ON"},
+                         {"f_bend_vco", "Bend VCO sensitivity", nullptr},
+                         {"f_bend_vcf", "Bend VCF sensitivity", nullptr},
+                         {"f_bend_vco1_sw", "Bend VCO-1 switch", "OFF,ON"},
+                         {"f_bend_vco2_sw", "Bend VCO-2 switch", "OFF,ON"},
+                         {"f_bend_vcf_sw", "Bend VCF switch", "OFF,ON"},
+                         {"f_mod_vco", "LFO mod VCO sensitivity", nullptr},
+                         {"f_mod_vcf", "LFO mod VCF sensitivity", nullptr},
+                         {"f_mod_vco_sw", "LFO mod VCO switch", "OFF,ON"},
+                         {"f_mod_vcf_sw", "LFO mod VCF switch", "OFF,ON"},
+                         {"f_mod_rise", "LFO mod rise time", nullptr},
+                         {"f_balance", "Balance", nullptr},
+                         {"f_tune", "Master tune", nullptr}};
   for (int k = 0; k < 22; ++k, ++i) {
     auto* rp = dynamic_cast<juce::RangedAudioParameter*>(all[i]);
     REQUIRE(rp);
-    CHECK(rp->getParameterID() == kPerfIds[k]);
-    CHECK(rp->getName(100) == perfNames[k]);
-    const bool isInt = ints.count(kPerfIds[k]) != 0;
-    CHECK((dynamic_cast<juce::AudioParameterInt*>(rp) != nullptr) == isInt);
-    CHECK((dynamic_cast<juce::AudioParameterChoice*>(rp) != nullptr) == !isInt);
+    INFO(perf[k].id);
+    CHECK(rp->getParameterID() == perf[k].id);
+    CHECK(rp->getName(100) == perf[k].name);
     CHECK(dynamic_cast<juce::AudioParameterBool*>(rp) == nullptr);
+    if (perf[k].choices) {
+      auto* cp = dynamic_cast<juce::AudioParameterChoice*>(rp);
+      REQUIRE(cp);
+      CHECK(cp->choices.joinIntoString(",") == perf[k].choices);
+    } else {
+      auto* ip = dynamic_cast<juce::AudioParameterInt*>(rp);
+      REQUIRE(ip);
+      CHECK(ip->getRange().getStart() == 0);
+      CHECK(ip->getRange().getEnd() == 255);
+    }
   }
-  // names and value strings of examples
-  CHECK(all[0]->getName(100) == "Upper LFO rate");
-  CHECK(all[38 + 24 + 8]->getName(100) == "Lower VCF slope");
-  CHECK(all[16]->getName(100) == "Upper ENV-1 attack");
-  auto* arpRange = dynamic_cast<juce::AudioParameterChoice*>(all[76 + 5]);
-  CHECK(arpRange->choices.joinIntoString(",") == "1,2,3,4");
-  auto* arpMode = dynamic_cast<juce::AudioParameterChoice*>(all[76 + 4]);
-  CHECK(arpMode->choices.joinIntoString(",") == "OFF,UP,DOWN,U&D,RANDOM");
-  auto* range = dynamic_cast<juce::AudioParameterChoice*>(all[24 + 3]);
-  CHECK(range->choices.joinIntoString(",") == "16',8',4',2'");
   // 64 programs named after the slots; a rename updates the program name
   CHECK(p.getNumPrograms() == 64);
   const Snapshot s = snap(p);
   for (int k = 0; k < 64; ++k) CHECK(p.getProgramName(k) == juce::String(s.model.bank.slots[k].name.c));
-  Command mp;
-  mp.type = CmdType::Perf;
-  mp.a = static_cast<int>(PerfId::MemProtect);
-  mp.c = 0;
-  post(p, mp);
+  post(p, perfCmd(PerfId::MemProtect, 0));
   Command rn;
   rn.type = CmdType::Rename;
   rn.a = 9;
@@ -155,13 +273,20 @@ TEST_CASE("AC-P4.1 host strings equal the panel's values", "[plugin][P4]") {
         auto* ip = dynamic_cast<juce::AudioParameterInt*>(all[half * 38 + b]);
         CHECK(hostText(ip, byte) == juce::String(valueText(patchCtl(b), byte)));
       }
-    // performance Int parameters: balance and master tune as R-P4, the others on the 0.0-10.0 scale
-    const std::pair<int, Ctl> perf[] = {{76 + 20, Ctl::Balance}, {76 + 21, Ctl::Tune}, {76 + 6, patchCtl(B_VCF_FREQ)}};
-    for (auto [idx, ctl] : perf) {
-      auto* ip = dynamic_cast<juce::AudioParameterInt*>(all[idx]);
-      CHECK(hostText(ip, byte) == juce::String(valueText(ctl, byte)));
+    // the nine performance Int parameters: balance and master tune as R-P4, the other seven on the
+    // 0.0-10.0 scale
+    for (int k : {6, 8, 10, 11, 15, 16, 19}) {
+      auto* ip = dynamic_cast<juce::AudioParameterInt*>(all[76 + k]);
+      REQUIRE(ip);
+      CHECK(hostText(ip, byte) == juce::String(valueText(patchCtl(B_VCF_FREQ), byte)));
     }
+    CHECK(hostText(dynamic_cast<juce::AudioParameterInt*>(all[76 + 20]), byte) == juce::String(valueText(Ctl::Balance, byte)));
+    CHECK(hostText(dynamic_cast<juce::AudioParameterInt*>(all[76 + 21]), byte) == juce::String(valueText(Ctl::Tune, byte)));
   }
+  auto* arpRate = dynamic_cast<juce::AudioParameterInt*>(all[76 + 6]);
+  CHECK(hostText(arpRate, 0) == "0.0");
+  CHECK(hostText(arpRate, 128) == "5.0");
+  CHECK(hostText(arpRate, 255) == "10.0");
   auto* balance = dynamic_cast<juce::AudioParameterInt*>(all[76 + 20]);
   CHECK(hostText(balance, 0) == "L 100 %");
   CHECK(hostText(balance, 128) == "CENTER");
@@ -239,36 +364,35 @@ TEST_CASE("AC-S1.1 panel, CC and host give identical core state and one event pe
       writes.push_back({f, pos, (pos * 128 + n - 1) / n});  // the smallest v with v*n/128 == pos
     }
   }
+  struct Result {
+    Patch patch;
+    int events = 0;     // parameter-changed notifications the plugin sent to the host
+    int hostOwn = 0;    // host path: the host's own setValueNotifyingHost calls
+    int posted = 0;     // host path: host writes that reached the core
+    int changes = 0;
+  };
   auto run = [&](int path) {
     auto x = std::make_unique<Prepared>();
     Processor& p = x->p;
     play(p, 4);
     p.pumpEvents();
-    int events = 0;
+    Result r;
+    int notified = 0;
     struct L : juce::AudioProcessorListener {
       int* n;
       void audioProcessorParameterChanged(juce::AudioProcessor*, int, float) override { ++*n; }
       void audioProcessorChanged(juce::AudioProcessor*, const ChangeDetails&) override {}
     } listener;
-    listener.n = &events;
+    listener.n = &notified;
     static_cast<juce::AudioProcessor&>(p).addListener(&listener);
-    int changes = 0;
     const Patch before = snap(p).model.half[kUpper].patch;
     for (const Write& w : writes) {
       const uint8_t old = w.field < 24 ? before.b[w.field] : before.w[w.field - 24];
-      if (old != w.value) ++changes;
+      if (old != w.value) ++r.changes;
       if (path == 0) {
-        Command c;
-        c.type = CmdType::PatchField;
-        c.source = Source::Panel;
-        c.a = 2;
-        c.b = w.field;
-        c.c = w.value;
-        post(p, c);
+        post(p, field(w.field, w.value));
       } else if (path == 1) {
         juce::MidiBuffer m;
-        m.addEvent(juce::MidiMessage::controllerEvent(1, w.cc, w.value < 0 ? 0 : w.cc ? w.cc : 0), 0);
-        m.clear();
         m.addEvent(juce::MidiMessage::controllerEvent(1, ccOf[w.field], w.cc), 0);
         play(p, 1, &m);
       } else {
@@ -276,34 +400,40 @@ TEST_CASE("AC-S1.1 panel, CC and host give identical core state and one event pe
         param->setValueNotifyingHost(param->convertTo0to1(static_cast<float>(w.value)));
       }
     }
+    if (path == 2) {
+      r.hostOwn = notified;
+      notified = 0;
+    }
     play(p, 8);
     p.pumpEvents();
     static_cast<juce::AudioProcessor&>(p).removeListener(&listener);
-    const Patch after = snap(p).model.half[kUpper].patch;
-    return std::make_tuple(after, events, changes);
+    r.patch = snap(p).model.half[kUpper].patch;
+    r.events = notified;
+    r.posted = p.hostWritesPosted();
+    return r;
   };
-  const auto [panel, evPanel, chPanel] = run(0);
-  const auto [cc, evCc, chCc] = run(1);
-  const auto [hostState, evHost, chHost] = run(2);
-  CHECK(panel == cc);
-  CHECK(panel == hostState);
-  for (const Write& w : writes) CHECK((w.field < 24 ? panel.b[w.field] : panel.w[w.field - 24]) == w.value);
-  CHECK(evPanel == chPanel);  // one parameter-changed event per actual change
-  CHECK(evCc == chCc);
-  // the host path: the listener sees the host's own 38 writes and nothing echoed back by the plugin
-  CHECK(evHost == static_cast<int>(writes.size()));
-  CHECK(chHost > 0);
+  const Result panel = run(0), cc = run(1), host = run(2);
+  CHECK(panel.patch == cc.patch);
+  CHECK(panel.patch == host.patch);
+  for (const Write& w : writes) CHECK((w.field < 24 ? panel.patch.b[w.field] : panel.patch.w[w.field - 24]) == w.value);
+  CHECK(panel.changes > 0);
+  CHECK(panel.events == panel.changes);  // one parameter-changed event per actual change
+  CHECK(cc.events == cc.changes);
+  // the host path: each actual change reaches the core once, unchanged writes not at all, and the
+  // plugin sends nothing back on top of the host's own writes
+  CHECK(host.hostOwn == static_cast<int>(writes.size()));
+  CHECK(host.posted == host.changes);
+  CHECK(host.events == 0);
 }
 
 TEST_CASE("AC-S2.1 external changes leave the panel state alone", "[plugin][S2]") {
   Prepared x;
   Processor& p = x.p;
   play(p, 4);
-  // SPLIT, panel LOWER, the Lower half Manual, WRITE armed, a pending digit, split learn
+  // SPLIT, panel LOWER, the Lower half Manual, split learn
   post(p, button(BTN_KEY_SPLIT));
   post(p, button(BTN_PANEL_LOWER));
   post(p, button(BTN_MANUAL));
-  post(p, button(BTN_KEY_SPLIT));
   Command shift = button(BTN_KEY_SPLIT);
   shift.flags = 1;
   post(p, shift);  // split learn
@@ -314,8 +444,10 @@ TEST_CASE("AC-S2.1 external changes leave the panel state alone", "[plugin][S2]"
     setup();
     play(p, 2);
     const Snapshot before = snap(p);
+    CHECK(before.model.perf.keyMode == KM_SPLIT);
+    CHECK(before.model.perf.panelMode == PM_LOWER);
     auto* hostParam = p.params()[38 + B_VCF_FREQ];  // l_vcf_freq
-    hostParam->setValueNotifyingHost(hostParam->convertTo0to1(33.0f));
+    hostParam->setValueNotifyingHost(hostParam->convertTo0to1(before.model.half[kLower].patch.b[B_VCF_FREQ] == 33 ? 34.0f : 33.0f));
     juce::MidiBuffer m;
     m.addEvent(juce::MidiMessage::controllerEvent(1, 71, 20), 0);  // CC71 resonance: panel half (Lower)
     play(p, 2, &m);
@@ -331,12 +463,21 @@ TEST_CASE("AC-S2.1 external changes leave the panel state alone", "[plugin][S2]"
     play(p, 2, &pc);
     const Snapshot after = snap(p);
     CHECK(after.model.half[kLower].slot == 5);  // the program change loads slot 6
-    verify(after);
+    return after;
   };
-  check("split learn", [] {}, [](const Snapshot& s) { CHECK(s.splitLearn); });
-  check("WRITE armed", [&] { post(p, button(BTN_WRITE)); }, [](const Snapshot& s) { CHECK(s.writeArmed); });
-  check("pending digit", [&] { post(p, button(BTN_WRITE)); post(p, button(BTN_PATCH3)); },
-        [](const Snapshot& s) { CHECK(s.pendingDigit == 3); });
+  check("split learn, Lower Manual", [] {}, [](const Snapshot& s) {
+    CHECK(s.splitLearn);
+    CHECK(s.model.half[kLower].manual);
+  });
+  // the Lower half Manual with WRITE armed; the program change leaves WRITE armed
+  const Snapshot afterWrite = check(
+      "Lower Manual, WRITE armed", [&] { post(p, button(BTN_MANUAL)); post(p, button(BTN_WRITE)); },
+      [](const Snapshot& s) {
+        CHECK(s.writeArmed);
+        CHECK(s.model.half[kLower].manual);
+      });
+  CHECK(afterWrite.writeArmed);
+  check("pending digit", [&] { post(p, button(BTN_PATCH3)); }, [](const Snapshot& s) { CHECK(s.pendingDigit == 3); });
   // f_key_mode set to WHOLE by the host: panel mode UPPER
   auto* km = p.params()[76];
   km->setValueNotifyingHost(km->convertTo0to1(2.0f));
@@ -364,7 +505,8 @@ TEST_CASE("AC-S3.1 a patch-preset recall notifies each changed parameter once", 
   waitFor(p, [] { return false; }, 100);
   const auto first = counts;
   // within the next 2 s nothing more is notified or re-applied
-  for (int i = 0; i < 40; ++i) {
+  const double t0 = nowMs();
+  while (nowMs() - t0 < 2100.0) {
     play(p, 8);
     juce::MessageManager::getInstance()->runDispatchLoopUntil(40);
     p.pumpEvents();
@@ -387,39 +529,44 @@ TEST_CASE("AC-S3.1 a patch-preset recall notifies each changed parameter once", 
       CHECK(first.count(i));
       if (first.count(i)) CHECK(first.at(i) == 1);
     }
-  CHECK(first.count(76) == 1);  // f_key_mode
+  REQUIRE(first.count(76));
+  CHECK(first.at(76) == 1);  // f_key_mode
   CHECK(changed > 0);
   CHECK(static_cast<int>(first.size()) == changed + 1);  // nothing that did not change
 }
 
-TEST_CASE("AC-S3.4 plugin: no processBlock; state calls; one render thread", "[plugin][S3]") {
-  Prepared x;
-  Processor& p = x.p;
-  Command mp;
-  mp.type = CmdType::Perf;
-  mp.a = static_cast<int>(PerfId::MemProtect);
-  mp.c = 0;
-  post(p, mp);
-  // the host never calls processBlock: the engine thread renders at real-time pace
-  auto t0 = juce::Time::getMillisecondCounterHiRes();
+namespace {
+// AC-S3.4 without audio: a slot selected, a slider moved, WRITE completed; display, slider and LEDs
+// within 100 ms, and `ok` clears after 2 s.
+void checkWithoutAudio(Processor& p) {
+  post(p, perfCmd(PerfId::MemProtect, 0));
+  auto t0 = nowMs();
   post(p, button(BTN_PATCH1));
   post(p, button(BTN_PATCH5));
   CHECK(waitFor(p, [&] { return display(snap(p)) == "__15"; }, 100));
-  CHECK(juce::Time::getMillisecondCounterHiRes() - t0 < 160);
-  Command f;
-  f.type = CmdType::PatchField;
-  f.source = Source::Panel;
-  f.a = 2;
-  f.b = B_VCF_RES;
-  f.c = 77;
-  post(p, f);
+  CHECK(nowMs() - t0 < 160);
+  post(p, field(B_VCF_RES, 77));
   CHECK(waitFor(p, [&] { return snap(p).model.half[kUpper].patch.b[B_VCF_RES] == 77; }, 100));
   post(p, button(BTN_WRITE));
+  CHECK(waitFor(p, [&] { return snap(p).view.led[LED_WRITE]; }, 100));
   post(p, button(BTN_PATCH1));
+  t0 = nowMs();
   post(p, button(BTN_PATCH5));
   CHECK(waitFor(p, [&] { return display(snap(p)) == "__ok"; }, 100));
   CHECK(!snap(p).view.led[LED_WRITE]);
-  CHECK(waitFor(p, [&] { return display(snap(p)) == "__15"; }, 2300));  // ok clears after 2 s
+  // `ok` stays for 2 s, then the slot number returns (the margin allows for a busy machine delaying
+  // the engine thread, which then catches up)
+  CHECK(!waitFor(p, [&] { return display(snap(p)) != "__ok"; }, static_cast<int>(1700.0 - (nowMs() - t0))));
+  CHECK(waitFor(p, [&] { return display(snap(p)) == "__15"; }, static_cast<int>(2500.0 - (nowMs() - t0))));
+  CHECK(nowMs() - t0 >= 1700.0);
+}
+}  // namespace
+
+TEST_CASE("AC-S3.4 plugin: no processBlock; state calls; one render thread", "[plugin][S3]") {
+  Prepared x;
+  Processor& p = x.p;
+  // the host never calls processBlock: the engine thread renders at real-time pace
+  checkWithoutAudio(p);
   // setStateInformation followed at once by getStateInformation returns the state that was set
   Prepared other;
   post(other.p, button(BTN_PRESET_E));
@@ -441,6 +588,34 @@ TEST_CASE("AC-S3.4 plugin: no processBlock; state calls; one render thread", "[p
   CHECK(p.maxConcurrentRenders() == 1);
 }
 
+TEST_CASE("AC-S3.4 handover: a block that meets the engine thread inside render() keeps its MIDI", "[plugin][S3]") {
+  // §9.4 "When audio callbacks resume they take over" and F-1 "MIDI and notes work": the block is
+  // silent, its note-on is delivered at the start of the next rendered block.
+  int collisions = 0;
+  for (int attempt = 0; attempt < 40 && collisions < 3; ++attempt) {
+    Prepared x;
+    Processor& p = x.p;
+    // no processBlock yet: the engine thread renders; catch it inside render()
+    const double t0 = nowMs();
+    while (p.rendersInProgress() == 0 && nowMs() - t0 < 500.0) std::this_thread::yield();
+    juce::AudioBuffer<float> buf(2, 256);
+    buf.clear();
+    juce::MidiBuffer on;
+    on.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 17);
+    const int before = p.renderCalls();
+    p.processBlock(buf, on);
+    if (p.renderCalls() != before) continue;  // the engine thread had finished: no collision
+    ++collisions;
+    CHECK(!(buf.getMagnitude(0, 256) > 0.0f));  // silent
+    CHECK(peakOf(p, 40) > 0.001f);  // the note sounds from the next rendered block
+    // and the engine thread has stopped: the next blocks all render
+    const int rendered = p.renderCalls();
+    peakOf(p, 10);
+    CHECK(p.renderCalls() == rendered + 10);
+  }
+  CHECK(collisions >= 1);
+}
+
 TEST_CASE("AC-E1.4 plugin: the latency reported to the host follows the oversampling", "[plugin][E1]") {
   Prepared x;
   Processor& p = x.p;
@@ -457,125 +632,260 @@ TEST_CASE("AC-E1.4 plugin: the latency reported to the host follows the oversamp
   CHECK(waitFor(p, [&] { return p.getLatencySamples() == 39; }, 500));
 }
 
-TEST_CASE("AC-F1.1 standalone: saved state, a corrupt state.bin", "[plugin][F1]") {
-  const juce::File dir = juce::File::createTempFile("vjp8-state");
-  dir.createDirectory();
+TEST_CASE("AC-F1.1 standalone: saved state, first render, computune, a corrupt state.bin", "[plugin][F1]") {
+  StandaloneEnv env;
   {
-    // a saved state: Upper slot 5, SPLIT
-    Instrument inst(48000.0, 256);
-    Command c;
-    c.type = CmdType::Perf;
-    c.a = static_cast<int>(PerfId::KeyMode);
-    c.c = KM_SPLIT;
-    inst.post(c);
+    // a saved state: Upper slot 5, SPLIT; the processor's destruction on quit saves it
+    Processor p;
+    REQUIRE(p.isStandalone());
+    post(p, perfCmd(PerfId::KeyMode, KM_SPLIT));
     Command s;
     s.type = CmdType::SelectSlot;
     s.a = kUpper;
     s.b = 4;
-    inst.post(s);
-    float L[64], R[64];
-    inst.render(L, R, 64);
-    StateStore store(inst, dir);
-    REQUIRE(store.save());
+    post(p, s);
+    REQUIRE(waitFor(p, [&] { const Snapshot t = snap(p); return t.model.half[kUpper].slot == 4 && t.model.perf.keyMode == KM_SPLIT; }, 500));
   }
+  REQUIRE(env.file("state.bin").existsAsFile());
   {
-    Instrument inst(48000.0, 256);
-    StateStore store(inst, dir);
-    store.load();
-    const uint8_t on[3] = {0x90, 72, 100};
-    inst.midi(on, 3, 0);  // a MIDI note at the first render sounds
-    std::vector<float> L(4800), R(4800);
-    inst.render(L.data(), R.data(), 4800);
-    float peak = 0.0f;
-    for (float v : L) peak = std::max(peak, std::fabs(v));
-    CHECK(peak > 0.001f);
-    Snapshot s;
-    inst.snapshot(s);
-    CHECK(s.model.half[kUpper].slot == 4);
-    CHECK(s.model.perf.keyMode == KM_SPLIT);
+    Processor p;
+    // the constructor loaded state.bin, before any render
+    juce::MemoryBlock st;
+    p.getStateInformation(st);
+    StateBlob blob;
+    blob.size = static_cast<uint32_t>(st.getSize());
+    std::memcpy(blob.data, st.getData(), st.getSize());
+    Model m;
+    REQUIRE(deserializeState(blob, Model{}, Model{}, m) == StateLoad::Ok);
+    CHECK(m.half[kUpper].slot == 4);
+    CHECK(m.perf.keyMode == KM_SPLIT);
+    // computune has run (prepare() runs its two passes, F-1)
+    CHECK(snap(p).tunePasses >= 2);
+    // a MIDI note in the first host block sounds
+    p.prepareToPlay(48000.0, 256);
+    juce::MidiBuffer on;
+    on.addEvent(juce::MidiMessage::noteOn(1, 72, (juce::uint8)100), 0);
+    CHECK(peakOf(p, 20, &on) > 0.001f);
+    CHECK(snap(p).tunePasses >= 4);  // and again in prepareToPlay's prepare()
+    // the saved state is shown
+    CHECK(waitFor(p, [&] { const Snapshot t = snap(p); return t.model.half[kUpper].slot == 4 && t.model.perf.keyMode == KM_SPLIT; }, 200));
+    CHECK(snap(p).model.keyboardPlay == 1);  // computer keyboard play: on in the standalone (§4.5)
+    // the standalone ignores the host-side state JUCE's wrapper would restore (R-D2)
+    Command s;
+    s.type = CmdType::SelectSlot;
+    s.a = kUpper;
+    s.b = 9;
+    post(p, s);
+    play(p, 4);
+    p.setStateInformation(st.getData(), static_cast<int>(st.getSize()));
+    play(p, 4);
+    CHECK(snap(p).model.half[kUpper].slot == 9);
   }
   {
     // corrupt: rE, state.bad exists
-    dir.getChildFile("state.bin").replaceWithText("not a state");
-    Instrument inst(48000.0, 256);
-    StateStore store(inst, dir);
-    store.load();
-    float L[64], R[64];
-    inst.render(L, R, 64);
-    Snapshot s;
-    inst.snapshot(s);
-    CHECK(display(s) == "__rE");
-    CHECK(dir.getChildFile("state.bad").existsAsFile());
-    CHECK(!dir.getChildFile("state.bin").existsAsFile());
+    env.file("state.bin").replaceWithText("not a state");
+    Processor p;
+    CHECK(waitFor(p, [&] { return display(snap(p)) == "__rE"; }, 300));
+    CHECK(env.file("state.bad").existsAsFile());
+    CHECK(!env.file("state.bin").existsAsFile());
+    CHECK(snap(p).model.half[kUpper].slot != 9);  // first-run state
   }
-  dir.deleteRecursively();
 }
 
-TEST_CASE("AC-F15.1 standalone: saving on quit, bank.vjp8bank, a failed write", "[plugin][F15]") {
-  const juce::File dir = juce::File::createTempFile("vjp8-state");
-  dir.createDirectory();
+TEST_CASE("AC-F15.1 standalone: saved 1 s after a change, every 5 s, on quit; a failed write", "[plugin][F15]") {
+  StandaloneEnv env;
+  const juce::File stateFile = env.file("state.bin");
+  auto contents = [&] {
+    juce::MemoryBlock d;
+    stateFile.loadFileAsData(d);
+    return d;
+  };
   {
-    Instrument inst(48000.0, 256);
-    StateStore store(inst, dir);
-    store.load();
-    Command mp;
-    mp.type = CmdType::Perf;
-    mp.a = static_cast<int>(PerfId::MemProtect);
-    mp.c = 0;
-    inst.post(mp);
-    Command f;
-    f.type = CmdType::PatchField;
-    f.source = Source::Panel;
-    f.a = 2;
-    f.b = B_VCF_RES;
-    f.c = 88;
-    inst.post(f);  // a slider edit
-    for (int b : {BTN_WRITE, BTN_PATCH3, BTN_PATCH4}) {
-      Command c;
-      c.type = CmdType::Button;
-      c.source = Source::Panel;
-      c.a = b;
-      inst.post(c);
+    Processor p;
+    p.prepareToPlay(48000.0, 256);
+    dispatchUntil([] { return false; }, 100);  // the save timer runs
+    // a slider edit and a WRITE to 34: saved 1 s after the last change
+    post(p, perfCmd(PerfId::MemProtect, 0));
+    post(p, field(B_VCF_RES, 88));
+    for (int b : {BTN_WRITE, BTN_PATCH3, BTN_PATCH4}) post(p, button(b));
+    const double t0 = nowMs();
+    REQUIRE(dispatchUntil([&] { return stateFile.existsAsFile(); }, 3000));
+    const double savedAfter = nowMs() - t0;
+    CHECK(savedAfter >= 900.0);
+    CHECK(savedAfter < 1600.0);
+    Model m = readState(stateFile);
+    CHECK(m.half[kUpper].patch.b[B_VCF_RES] == 88);    // the slider edit
+    CHECK(m.bank.slots[19].patch.b[B_VCF_RES] == 88);  // the WRITE to 34
+    CHECK(m.half[kUpper].slot == 19);
+    CHECK(env.file("bank.vjp8bank").loadFileAsString().toStdString() == writeBankFile(m.bank));
+    // continuous changes (every 100 ms): saved at least every 5 s
+    juce::MemoryBlock last = contents();
+    const double first = nowMs();
+    double savedAt = -1.0;
+    for (int k = 0; savedAt < 0.0 && nowMs() - first < 7000.0; ++k) {
+      post(p, field(B_VCF_RES, 20 + k % 60));
+      const double tk = nowMs();
+      while (savedAt < 0.0 && nowMs() - tk < 100.0) {
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(2);
+        if (contents() != last) savedAt = nowMs() - first;
+      }
     }
-    float L[64], R[64];
-    inst.render(L, R, 64);
-    store.tick(0.0);
-    store.tick(500.0);  // quit within 1 s: the final save
-    REQUIRE(store.save());
+    CHECK(savedAt >= 4500.0);
+    CHECK(savedAt <= 6000.0);
+    // quit within 1 s of an edit: the final save on destruction
+    post(p, field(B_VCF_RES, 99));
+    dispatchUntil([&] { return snap(p).model.half[kUpper].patch.b[B_VCF_RES] == 99; }, 300);
   }
-  juce::MemoryBlock data;
-  REQUIRE(dir.getChildFile("state.bin").loadFileAsData(data));
-  StateBlob blob;
-  blob.size = static_cast<uint32_t>(data.getSize());
-  std::memcpy(blob.data, data.getData(), data.getSize());
-  Model m;
-  REQUIRE(deserializeState(blob, Model{}, Model{}, m) == StateLoad::Ok);
-  CHECK(m.half[kUpper].patch.b[B_VCF_RES] == 88);  // the slider edit
-  CHECK(m.bank.slots[19].patch.b[B_VCF_RES] == 88);  // the WRITE to 34
-  CHECK(m.half[kUpper].slot == 19);
-  const juce::String bankText = dir.getChildFile("bank.vjp8bank").loadFileAsString();
-  CHECK(bankText.toStdString() == writeBankFile(m.bank));
+  const Model m = readState(stateFile);
+  CHECK(m.half[kUpper].patch.b[B_VCF_RES] == 99);
+  CHECK(m.bank.slots[19].patch.b[B_VCF_RES] == 88);
+  CHECK(env.file("bank.vjp8bank").loadFileAsString().toStdString() == writeBankFile(m.bank));
   // a failed write leaves the previous state.bin intact and shows the status line
-  const juce::File stateFile = dir.getChildFile("state.bin");
-  dir.getChildFile("state.bin.tmp").createDirectory();  // the temporary file cannot be written
+  const juce::MemoryBlock before = contents();
+  env.file("state.bin.tmp").createDirectory();  // the temporary file cannot be written
   {
-    Instrument inst(48000.0, 256);
-    StateStore store(inst, dir);
-    store.load();
-    Command f;
-    f.type = CmdType::PatchField;
-    f.source = Source::Panel;
-    f.a = 2;
-    f.b = B_VCF_RES;
-    f.c = 11;
-    inst.post(f);
-    float L[64], R[64];
-    inst.render(L, R, 64);
-    CHECK(!store.save());
-    CHECK(store.status().startsWith("Could not save state: "));
+    Processor p;
+    dispatchUntil([] { return false; }, 100);
+    post(p, field(B_VCF_RES, 11));
+    CHECK(dispatchUntil([&] { return p.store()->status().startsWith("Could not save state: "); }, 2000));
+    CHECK(contents() == before);
   }
-  juce::MemoryBlock again;
-  REQUIRE(stateFile.loadFileAsData(again));
-  CHECK(again == data);
-  dir.deleteRecursively();
+  CHECK(contents() == before);  // the final save failed as well
+}
+
+TEST_CASE("AC-S3.4 standalone: the audio device closed", "[plugin][S3]") {
+  StandaloneEnv env;
+  Processor p;  // no device: neither prepareToPlay nor processBlock is called
+  checkWithoutAudio(p);
+  CHECK(p.renderCalls() == 0);
+  CHECK(p.maxConcurrentRenders() == 1);
+}
+
+TEST_CASE("AC-K2.2 plugin: computer keyboard play is off at first open; M turns it on", "[plugin][K2]") {
+  NoWebView noWeb;
+  Prepared x;
+  Processor& p = x.p;
+  CHECK(snap(p).model.keyboardPlay == 0);
+  {
+    auto e = openEditor(p);
+    CHECK(snap(p).model.keyboardPlay == 0);
+    // M: the UI sends the setting (ui/src/keyboard.ts)
+    e->handleForTest("{\"id\":1,\"msg\":{\"t\":\"setting\",\"id\":\"keyboardPlay\",\"v\":1}}");
+    CHECK(waitFor(p, [&] { return snap(p).model.keyboardPlay == 1; }, 300));
+  }
+  StandaloneEnv env;
+  Processor standalone;
+  CHECK(snap(standalone).model.keyboardPlay == 1);
+}
+
+TEST_CASE("R-S3 (AC-S3.1) a drag's end gesture reaches the host after its last value", "[plugin][S3]") {
+  NoWebView noWeb;
+  Prepared x;
+  Processor& p = x.p;
+  auto e = openEditor(p);
+  struct L : juce::AudioProcessorListener {
+    Processor* p = nullptr;
+    std::vector<std::string> log;
+    int valueAtEnd = -1;
+    void audioProcessorParameterChanged(juce::AudioProcessor*, int i, float) override { log.push_back("value " + std::to_string(i)); }
+    void audioProcessorChanged(juce::AudioProcessor*, const ChangeDetails&) override {}
+    void audioProcessorParameterChangeGestureBegin(juce::AudioProcessor*, int i) override { log.push_back("begin " + std::to_string(i)); }
+    void audioProcessorParameterChangeGestureEnd(juce::AudioProcessor*, int i) override {
+      log.push_back("end " + std::to_string(i));
+      valueAtEnd = valueOf(*p->params()[static_cast<size_t>(i)]);
+    }
+  } l;
+  l.p = &p;
+  static_cast<juce::AudioProcessor&>(p).addListener(&l);
+  // u_vcf_freq (panel mode UPPER): begin, two values, end, sent at once as a fast drag does
+  e->handleForTest("{\"id\":1,\"msg\":{\"t\":\"gesture\",\"f\":10,\"on\":true}}");
+  e->handleForTest("{\"id\":2,\"msg\":{\"t\":\"field\",\"f\":10,\"v\":40}}");
+  e->handleForTest("{\"id\":3,\"msg\":{\"t\":\"field\",\"f\":10,\"v\":41}}");
+  e->handleForTest("{\"id\":4,\"msg\":{\"t\":\"gesture\",\"f\":10,\"on\":false}}");
+  CHECK(dispatchUntil([&] { return !l.log.empty() && l.log.back() == "end 10"; }, 500));
+  static_cast<juce::AudioProcessor&>(p).removeListener(&l);
+  std::string all;
+  for (const auto& s : l.log) all += s + "; ";
+  INFO(all);
+  REQUIRE(l.log.size() >= 3);
+  CHECK(l.log.front() == "begin 10");
+  CHECK(l.log[l.log.size() - 2] == "value 10");
+  CHECK(l.valueAtEnd == 41);
+}
+
+TEST_CASE("§4.5 Zoom: the editor opens at Fit, at its last size, or at the saved percentage", "[plugin][zoom]") {
+  NoWebView noWeb;
+  Prepared x;
+  Processor& p = x.p;
+  int fit = 910;
+  {
+    auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+    const auto area = d ? d->userBounds.toNearestInt() : juce::Rectangle<int>(0, 0, 1820, 650);
+    for (int pct = 100; pct >= 50; pct -= 10)
+      if (1820 * pct / 100 <= area.getWidth() && 650 * pct / 100 <= area.getHeight() - 40) {
+        fit = 1820 * pct / 100;
+        break;
+      }
+  }
+  {
+    auto e = openEditor(p);
+    CHECK(e->getWidth() == fit);
+    CHECK(e->getHeight() == fit * 650 / 1820);
+  }
+  CHECK(p.lastEditorWidth == fit);
+  p.lastEditorWidth = 1456;  // the window was resized to 80 %: it reopens there
+  {
+    auto e = openEditor(p);
+    CHECK(e->getWidth() == 1456);
+    CHECK(e->getHeight() == 520);
+  }
+  Command c;
+  c.type = CmdType::Setting;
+  c.a = static_cast<int>(SettingId::Zoom);
+  c.c = 70;
+  post(p, c);
+  REQUIRE(waitFor(p, [&] { return snap(p).model.zoom == 70; }, 300));
+  p.lastEditorWidth = 0;  // a new instance with zoom 70 % in its state
+  {
+    auto e = openEditor(p);
+    CHECK(e->getWidth() == 1274);
+    CHECK(e->getHeight() == 455);
+  }
+}
+
+TEST_CASE("§5.7 desktop without a web view: the fallback label; the engine keeps working", "[plugin][fallback]") {
+  Prepared x;
+  Processor& p = x.p;
+#if JUCE_MAC
+  {
+    auto e = openEditor(p);
+    CHECK(e->usesWebView());  // macOS always has WKWebView
+  }
+#endif
+  NoWebView noWeb;
+  auto e = openEditor(p);
+  CHECK(!e->usesWebView());
+  juce::String text;
+  for (auto* c : e->getChildren())
+    if (auto* label = dynamic_cast<juce::Label*>(c)) text = label->getText();
+  CHECK(text == "VJP8 needs Microsoft Edge WebView2 / WebKitGTK to show its panel.");
+  juce::MidiBuffer on;
+  on.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+  CHECK(peakOf(p, 20, &on) > 0.001f);
+}
+
+TEST_CASE("§14 standalone window: JUCE's Options menu is not shown (KICKOFF: no extra controls)", "[plugin][standalone]") {
+  StandaloneEnv env;
+  NoWebView noWeb;
+  juce::StandaloneFilterWindow window("VJP8", juce::Colours::black, nullptr, false);
+  REQUIRE(dynamic_cast<Processor*>(window.getAudioProcessor()));
+  int buttons = 0;
+  for (auto* c : window.getChildren())
+    if (auto* b = dynamic_cast<juce::TextButton*>(c))
+      if (b->getButtonText() == "Options") {
+        ++buttons;
+        CHECK(!b->isVisible());
+      }
+  CHECK(buttons == 1);
+  window.pluginHolder->stopPlaying();
 }

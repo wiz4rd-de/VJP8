@@ -22,6 +22,7 @@ struct Snapshot {
   uint64_t samples = 0;         // the engine's sample counter at publication
   uint64_t loadSeq = 0;         // the last loadState() the engine has applied
   int latency = 0;
+  uint32_t tunePasses = 0;      // computune passes run since construction (F-1)
 };
 
 }  // namespace vjp8

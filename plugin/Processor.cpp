@@ -26,6 +26,8 @@ Processor::Processor()
   scratchR_.assign(8192, 0.0f);
   fallbackL_.assign(8192, 0.0f);
   fallbackR_.assign(8192, 0.0f);
+  keptBytes_.assign(65536, 0);
+  keptEvents_.assign(4096, KeptEvent{0, 0});
   if (isStandalone()) {
     store_ = std::make_unique<StateStore>(*inst_, StateStore::defaultDirectory());
     store_->load();  // F-1: before the first render; notes work from the first render
@@ -80,19 +82,39 @@ bool Processor::renderGuarded(float* L, float* R, int n) {
   return true;
 }
 
+void Processor::keepMidi(const juce::MidiBuffer& midi) {
+  for (const auto meta : midi) {
+    const size_t size = static_cast<size_t>(meta.numBytes);
+    if (keptEventCount_ == keptEvents_.size() || keptByteCount_ + size > keptBytes_.size()) return;
+    std::memcpy(keptBytes_.data() + keptByteCount_, meta.data, size);
+    keptEvents_[keptEventCount_++] = KeptEvent{static_cast<uint32_t>(keptByteCount_), static_cast<uint32_t>(size)};
+    keptByteCount_ += size;
+  }
+}
+
+void Processor::deliverKeptMidi() {
+  for (size_t i = 0; i < keptEventCount_; ++i)
+    inst_->midi(keptBytes_.data() + keptEvents_[i].offset, static_cast<int>(keptEvents_[i].size), 0);
+  keptEventCount_ = keptByteCount_ = 0;
+}
+
 void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) {
-  juce::ScopedNoDenormals noDenormals;
   const double t0 = nowMs();
   lastAudioMs_.store(t0);
+  audioCallbacks_.fetch_add(1);
   const int n = buffer.getNumSamples();
   const int channels = buffer.getNumChannels();
   bool expected = false;
   if (!rendering_.compare_exchange_strong(expected, true, std::memory_order_acquire)) {
-    buffer.clear();  // the fallback thread still renders: this block stays silent, it takes over next block
+    // The engine thread is still inside render() (it stops at its next check of lastAudioMs_): this
+    // block stays silent and its MIDI is delivered at the start of the next rendered block.
+    keepMidi(midi);
+    buffer.clear();
     return;
   }
   const int inside = inRender_.fetch_add(1) + 1;
   if (inside > maxConcurrent_.load()) maxConcurrent_.store(inside);
+  deliverKeptMidi();
   for (const auto meta : midi) inst_->midi(meta.data, meta.numBytes, meta.samplePosition);
   const int maxBlock = static_cast<int>(scratchL_.size());
   for (int pos = 0; pos < n; pos += maxBlock) {
@@ -114,7 +136,8 @@ void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
 }
 
 // §9.4 No audio running: when no audio callback has rendered for 50 ms, this thread renders at
-// real-time pace in blocks of at most the prepared maximum and discards the output.
+// real-time pace in blocks of at most the prepared maximum and discards the output. It stops at
+// once when an audio callback arrives, between two of its render() calls.
 void Processor::run() {
   double debt = 0.0, last = nowMs();
   while (!threadShouldExit()) {
@@ -122,6 +145,7 @@ void Processor::run() {
     const double now = nowMs();
     const double elapsed = now - last;
     last = now;
+    const uint32_t callbacks = audioCallbacks_.load();
     if (!prepared_ || now - lastAudioMs_.load() < 50.0) {
       debt = 0.0;
       continue;
@@ -129,7 +153,7 @@ void Processor::run() {
     debt += elapsed * rate_.load() / 1000.0;
     if (debt > rate_.load()) debt = rate_.load();  // never more than 1 s behind
     const int maxBlock = std::min(maxBlock_.load(), static_cast<int>(fallbackL_.size()));
-    while (debt >= 1.0 && !threadShouldExit()) {
+    while (debt >= 1.0 && !threadShouldExit() && audioCallbacks_.load() == callbacks) {
       const int chunk = static_cast<int>(std::min<double>(debt, maxBlock));
       if (!renderGuarded(fallbackL_.data(), fallbackR_.data(), chunk)) break;
       debt -= chunk;
@@ -145,6 +169,7 @@ void Processor::parameterValueChanged(int index, float) {
   const int v = valueOf(*params_[static_cast<size_t>(index)]);
   if (lastValue_[static_cast<size_t>(index)].exchange(v) == v) return;  // unchanged: no effect
   inst_->post(hostWriteCommand(index, v));
+  hostWrites_.fetch_add(1);
 }
 
 void Processor::pumpEvents() {

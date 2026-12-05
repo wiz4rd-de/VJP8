@@ -167,6 +167,8 @@ class Engine {
 
   // Computune (R-E3).
   void computunePass();
+  // Computune passes run since construction (published in the snapshot: F-1 "computune has run").
+  uint32_t computunePasses() const { return tunePasses_; }
   void resetTuneLines();
   void drawPostTuneOffsets();
   double deviationCents(const Vco& v, double volts, int kn) const;
@@ -205,6 +207,7 @@ class Engine {
   double hostRate_ = 48000.0;
   int os_ = 2;
   uint64_t counter_ = 0;     // absolute host-sample counter since prepare()
+  uint32_t tunePasses_ = 0;
   double lever_ = 0.0;
   double leverPrev_ = 0.0;
   double outGPrev_[3] = {1.0, 1.0, 1.0}, outGCur_[3] = {1.0, 1.0, 1.0};  // gU, gL, volume

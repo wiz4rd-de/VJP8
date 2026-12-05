@@ -19,10 +19,13 @@ class Editor : public juce::AudioProcessorEditor, private juce::Timer {
   ~Editor() override;
   void resized() override;
   void paint(juce::Graphics& g) override;
+  void parentHierarchyChanged() override;
 
   // Test hook: handles one UI message as the web view would send it, returns the reply JSON.
   juce::String handleForTest(const juce::String& json) { return handle(json); }
   bool usesWebView() const { return web_ != nullptr; }
+  // Test hook: runs the editor's 60 Hz work once.
+  void tickForTest() { timerCallback(); }
 
  private:
   void timerCallback() override;
@@ -30,6 +33,8 @@ class Editor : public juce::AudioProcessorEditor, private juce::Timer {
   void emit(const juce::Identifier& id, const juce::String& payload);
   std::optional<juce::WebBrowserComponent::Resource> resource(const juce::String& url);
   int fitWidth() const;
+  void rememberWidth();
+  void finishGestures(bool all);
 
   Processor& proc_;
   std::unique_ptr<juce::WebBrowserComponent> web_;
@@ -40,6 +45,15 @@ class Editor : public juce::AudioProcessorEditor, private juce::Timer {
   int lastZoom_ = -1;
   std::unique_ptr<juce::FileChooser> chooser_;
   std::map<int, juce::RangedAudioParameter*> gestures_;
+  struct EndingGesture {
+    int index;
+    juce::RangedAudioParameter* param;
+    uint64_t samples;  // the snapshot's sample counter to pass
+    int seen;          // publications seen past it (2: the drag's values have been applied)
+  };
+  std::vector<EndingGesture> endingGestures_;
+  bool constructed_ = false;
+  bool statusSent_ = false;
   juce::String lastStatus_;
 };
 

@@ -1,5 +1,7 @@
 #include "Editor.h"
 
+#include <algorithm>
+
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
@@ -42,12 +44,31 @@ int gestureIndex(const vjp8::Snapshot& s, const vjp8::JVal& v) {
   }
   return -1;
 }
+
+// §5.7: whether the platform web view can run. JUCE's Windows check is real (WebView2); macOS always
+// has WKWebView; JUCE's Linux check does not look for WebKitGTK, so the libraries JUCE loads are
+// tried here. VJP8_NO_WEBVIEW (tests) forces the fallback label.
+bool webViewAvailable(const juce::WebBrowserComponent::Options& options) {
+  if (juce::SystemStats::getEnvironmentVariable("VJP8_NO_WEBVIEW", {}).isNotEmpty()) return false;
+#if JUCE_LINUX || JUCE_BSD
+  juce::DynamicLibrary gtk, webkit;
+  return juce::WebBrowserComponent::areOptionsSupported(options) && gtk.open("libgtk-3.so.0") &&
+         (webkit.open("libwebkit2gtk-4.1.so.0") || webkit.open("libwebkit2gtk-4.0.so.37"));
+#elif JUCE_MAC
+  juce::ignoreUnused(options);
+  return true;
+#else
+  return juce::WebBrowserComponent::areOptionsSupported(options);
+#endif
+}
 }  // namespace
 
 Editor::Editor(Processor& p) : AudioProcessorEditor(p), proc_(p) {
   auto options = juce::WebBrowserComponent::Options{}
                      .withNativeIntegrationEnabled()
                      .withKeepPageLoadedWhenBrowserIsHidden()
+                     // The UI shows the "Audio/MIDI devices…" button only in the standalone (§5.6).
+                     .withInitialisationData("vjp8Standalone", p.isStandalone())
                      .withResourceProvider([this](const juce::String& url) { return resource(url); })
                      .withEventListener("vjp8", [this](const juce::var& v) {
                        const juce::String json = v.toString();
@@ -60,7 +81,7 @@ Editor::Editor(Processor& p) : AudioProcessorEditor(p), proc_(p) {
                          juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("VJP8-WebView2")))
 #endif
       ;
-  if (juce::WebBrowserComponent::areOptionsSupported(options)) {
+  if (webViewAvailable(options)) {
     web_ = std::make_unique<juce::WebBrowserComponent>(options);
     addAndMakeVisible(*web_);
     web_->goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
@@ -70,18 +91,21 @@ Editor::Editor(Processor& p) : AudioProcessorEditor(p), proc_(p) {
     addAndMakeVisible(*fallback_);
   }
   proc_.onNotices = [this](const juce::String& n) { emit("vjp8Notice", n); };
-  // Desktop windows keep the aspect ratio between 910 x 325 and 3640 x 1300 (§5.1).
-  setResizable(true, true);
-  if (auto* c = getConstrainer()) c->setFixedAspectRatio(static_cast<double>(kW) / kH);
-  setResizeLimits(kW / 2, kH / 2, kW * 2, kH * 2);
   // The desktop window reopens at its last size (§4.5): the plugin keeps it for the instance, the
-  // standalone app in its properties file.
+  // standalone app in its properties file. Read before the resize limits below make JUCE resize
+  // the still empty editor to the minimum.
   int width = proc_.lastEditorWidth;
   if (width <= 0 && proc_.isStandalone())
     if (auto* holder = juce::StandalonePluginHolder::getInstance())
       if (holder->settings) width = holder->settings->getIntValue("vjp8EditorWidth", 0);
   if (width < kW / 2 || width > kW * 2) width = fitWidth();
+  // Desktop windows keep the aspect ratio between 910 x 325 and 3640 x 1300 (§5.1).
+  setResizable(true, true);
+  if (auto* c = getConstrainer()) c->setFixedAspectRatio(static_cast<double>(kW) / kH);
+  setResizeLimits(kW / 2, kH / 2, kW * 2, kH * 2);
   setSize(width, width * kH / kW);
+  constructed_ = true;
+  rememberWidth();
   setWantsKeyboardFocus(true);
   startTimerHz(60);
 }
@@ -93,7 +117,53 @@ Editor::~Editor() {
   vjp8::Command c;
   c.type = vjp8::CmdType::ReleaseUi;
   proc_.instrument().post(c);
+  proc_.pumpEvents();  // the last values of open drags reach the host before their gestures end
+  for (auto& g : endingGestures_) g.param->endChangeGesture();
   for (auto& g : gestures_) g.second->endChangeGesture();
+}
+
+void Editor::rememberWidth() {
+  proc_.lastEditorWidth = getWidth();
+  if (proc_.isStandalone())
+    if (auto* holder = juce::StandalonePluginHolder::getInstance())
+      if (holder->settings) holder->settings->setValue("vjp8EditorWidth", getWidth());
+}
+
+// The standalone window is JUCE's StandaloneFilterWindow; its "Options" title-bar menu (device
+// settings, save/load/reset of JUCE's own state copy) is hidden: devices open from Settings, and the
+// standalone keeps its own state.bin (R-D2).
+void Editor::parentHierarchyChanged() {
+  if (!proc_.isStandalone()) return;
+  if (auto* window = findParentComponentOfClass<juce::StandaloneFilterWindow>())
+    for (auto* child : window->getChildren())
+      if (auto* button = dynamic_cast<juce::TextButton*>(child))
+        if (button->getButtonText() == "Options") button->setVisible(false);
+}
+
+// Ends the gestures whose drag values have all been reported to the host: a render that started
+// after the gesture's end was received has published (so it applied the drag's last value), and
+// the core's events have been pumped to the host parameters since.
+void Editor::finishGestures(bool all) {
+  if (endingGestures_.empty()) return;
+  vjp8::Snapshot s;
+  proc_.instrument().snapshot(s);
+  bool pumped = false;
+  for (auto it = endingGestures_.begin(); it != endingGestures_.end();) {
+    if (it->seen == 0 && s.samples > it->samples) {
+      it->seen = 1;
+      it->samples = s.samples;  // this render may have started before the end arrived: one more
+    } else if (it->seen == 1 && s.samples > it->samples) {
+      it->seen = 2;
+    }
+    if (it->seen == 2 || all) {
+      if (!pumped) proc_.pumpEvents();
+      pumped = true;
+      it->param->endChangeGesture();
+      it = endingGestures_.erase(it);
+    } else {
+      ++it;
+    }
+  }
 }
 
 // Zoom (§4.5): a percentage sets the window size; Fit opens at 100 % if that fits the screen,
@@ -103,7 +173,7 @@ int Editor::fitWidth() const {
   proc_.instrument().snapshot(s);
   if (s.model.zoom >= 50 && s.model.zoom <= 200) return kW * s.model.zoom / 100;
   auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
-  const auto area = display ? display->userArea : juce::Rectangle<int>(0, 0, kW, kH);
+  const auto area = display ? display->userBounds.toNearestInt() : juce::Rectangle<int>(0, 0, kW, kH);
   for (int pct = 100; pct >= 50; pct -= 10)
     if (kW * pct / 100 <= area.getWidth() && kH * pct / 100 <= area.getHeight() - 40) return kW * pct / 100;
   return kW / 2;
@@ -112,10 +182,8 @@ int Editor::fitWidth() const {
 void Editor::resized() {
   if (web_) web_->setBounds(getLocalBounds());
   if (fallback_) fallback_->setBounds(getLocalBounds());
-  proc_.lastEditorWidth = getWidth();
-  if (proc_.isStandalone())
-    if (auto* holder = juce::StandalonePluginHolder::getInstance())
-      if (holder->settings) holder->settings->setValue("vjp8EditorWidth", getWidth());
+  if (!constructed_) return;  // the constructor's own sizing is not a last size or a user resize
+  rememberWidth();
   if (userResizing_) return;
   // A user resize sets the scale directly and selects Fit (§4.5).
   vjp8::Snapshot s;
@@ -136,6 +204,7 @@ void Editor::emit(const juce::Identifier& id, const juce::String& payload) {
 }
 
 void Editor::timerCallback() {
+  finishGestures(false);
   vjp8::Snapshot s;
   proc_.instrument().snapshot(s);
   const std::string json = encoder_.encode(s, complete_);
@@ -151,7 +220,8 @@ void Editor::timerCallback() {
     }
   }
   if (auto* st = proc_.store()) {
-    if (st->status() != lastStatus_) {
+    if (!statusSent_ || st->status() != lastStatus_) {
+      statusSent_ = true;
       lastStatus_ = st->status();
       emit("vjp8Status", lastStatus_);
     }
@@ -211,7 +281,8 @@ juce::String Editor::handle(const juce::String& json) {
   }();
 
   if (t == "connect") {
-    complete_ = true;  // the next view is the complete state (R-S3)
+    complete_ = true;    // the next view is the complete state (R-S3)
+    statusSent_ = false;  // and the status line is sent again (F-15)
     return reply("{}");
   }
   if (t == "uiBlur") return reply("{}");
@@ -228,12 +299,15 @@ juce::String Editor::handle(const juce::String& json) {
       auto* p = proc_.params()[static_cast<size_t>(idx)];
       if (on && on->b) {
         if (!gestures_.count(idx)) {
+          if (std::any_of(endingGestures_.begin(), endingGestures_.end(), [idx](const EndingGesture& g) { return g.index == idx; }))
+            finishGestures(true);  // a new drag of the same control: the previous one ends first
           gestures_[idx] = p;
           p->beginChangeGesture();
         }
       } else if (gestures_.count(idx)) {
+        // The drag's last value is still on its way through the core: the end follows it (R-S3).
         gestures_.erase(idx);
-        p->endChangeGesture();
+        endingGestures_.push_back(EndingGesture{idx, p, s.samples, 0});
       }
     }
     return reply("{}");

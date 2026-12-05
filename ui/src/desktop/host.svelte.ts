@@ -40,6 +40,7 @@ export function desktopHost(): Host | null {
   void call({ t: 'connect' });  // the native side answers with the complete state (R-S3)
   return {
     platform: 'desktop',
+    standalone: (juce.initialisationData.vjp8Standalone as unknown[] | undefined)?.[0] === true,
     send: call,
     onNotice: (cb) => (noticeCb = cb),
     openFile: async () => (await call({ t: 'openFile' })) as unknown as string | null,
