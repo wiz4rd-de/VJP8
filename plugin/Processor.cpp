@@ -228,7 +228,7 @@ const juce::String Processor::getProgramName(int index) {
   if (index < 0 || index >= 64) return {};
   vjp8::Snapshot s;
   inst_->snapshot(s);
-  return juce::String(s.model.bank.slots[index].name.c);
+  return juce::String::fromUTF8(s.model.bank.slots[index].name.c);
 }
 
 void Processor::getStateInformation(juce::MemoryBlock& destData) {

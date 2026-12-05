@@ -10,8 +10,10 @@ export interface Host {
   onNotice(cb: (n: { notice: number; req: number }) => void): void;
   // Opens the file dialog and loads the chosen file (resolves with the notice text).
   openFile(): Promise<string | null>;
-  // Writes an export (desktop: save dialog; web: download).
-  saveExport(name: string, text: string): Promise<boolean>;
+  // Writes an export (desktop: save dialog; web: download). Resolves with the name of the file
+  // written (desktop: the one chosen in the dialog), the path that could not be written, or null
+  // when the dialog was cancelled.
+  saveExport(name: string, text: string): Promise<{ name: string } | { error: string } | null>;
   // Opens the device selector (standalone) or returns false.
   openDevices(): boolean;
   // A one-line status for Settings ("Could not save state: ..."), or "".

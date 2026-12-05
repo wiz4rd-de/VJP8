@@ -20,6 +20,13 @@ class Editor : public juce::AudioProcessorEditor, private juce::Timer {
   void resized() override;
   void paint(juce::Graphics& g) override;
   void parentHierarchyChanged() override;
+  void focusGained(FocusChangeType cause) override;
+
+  // The save dialog's start folder: Documents when it exists, otherwise the home folder (§5.5).
+  static juce::File exportFolder(const juce::File& documents, const juce::File& home);
+  // Writes an export to the file chosen in the save dialog; returns the reply for the page:
+  // {"ok":true,"name":<the chosen file's name>}, {"error":<path>}, or {"ok":false} for Cancel.
+  static juce::String writeExport(const juce::File& chosen, const std::string& content);
 
   // Test hook: handles one UI message as the web view would send it, returns the reply JSON.
   juce::String handleForTest(const juce::String& json) { return handle(json); }
@@ -35,6 +42,8 @@ class Editor : public juce::AudioProcessorEditor, private juce::Timer {
   int fitWidth() const;
   void rememberWidth();
   void finishGestures(bool all);
+  void focusWebView();
+  void refocusAfterDialog();
 
   Processor& proc_;
   std::unique_ptr<juce::WebBrowserComponent> web_;
@@ -56,6 +65,7 @@ class Editor : public juce::AudioProcessorEditor, private juce::Timer {
   bool constructed_ = false;
   bool statusSent_ = false;
   juce::String lastStatus_;
+  double refocusUntil_ = 0;  // after a file dialog: give the web view focus once the window has it
 };
 
 }  // namespace vjp8plugin

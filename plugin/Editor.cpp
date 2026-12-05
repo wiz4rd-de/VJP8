@@ -197,6 +197,39 @@ void Editor::resized() {
   }
 }
 
+// Keyboard focus belongs to the page: focus that lands on the editor itself (the window activated
+// again, a closed dialog) goes on to the web view.
+void Editor::focusGained(FocusChangeType) { focusWebView(); }
+
+void Editor::focusWebView() {
+  if (!web_ || !web_->isShowing()) return;
+#if JUCE_LINUX || JUCE_BSD
+  // The web view is an XEmbed child of the browser component; taking JUCE focus sends it XEMBED_FOCUS_IN.
+  web_->grabKeyboardFocus();
+#else
+  // macOS: makes the WKWebView first responder; Windows: moves WebView2's focus into the page.
+  web_->focusGainedWithDirection(focusChangedDirectly, FocusChangeDirection::unknown);
+#endif
+}
+
+// After a file dialog closes the page has lost keyboard focus (Esc and the keys did nothing until a
+// click). The window may get its activation back only after the dialog's callback, so the timer
+// retries until the window has focus (for up to 3 s).
+void Editor::refocusAfterDialog() {
+  refocusUntil_ = juce::Time::getMillisecondCounterHiRes() + 3000.0;
+}
+
+juce::File Editor::exportFolder(const juce::File& documents, const juce::File& home) {
+  return documents.isDirectory() ? documents : home;
+}
+
+juce::String Editor::writeExport(const juce::File& f, const std::string& content) {
+  if (f == juce::File()) return "{\"ok\":false}";  // Cancel changes nothing
+  if (f.replaceWithData(content.data(), content.size()))
+    return "{\"ok\":true,\"name\":" + juce::String(vjp8::jsonQuote(f.getFileName().toStdString())) + "}";
+  return "{\"error\":" + juce::String(vjp8::jsonQuote(f.getFullPathName().toStdString())) + "}";
+}
+
 void Editor::paint(juce::Graphics& g) { g.fillAll(juce::Colour(0xff1a1817)); }
 
 void Editor::emit(const juce::Identifier& id, const juce::String& payload) {
@@ -205,6 +238,19 @@ void Editor::emit(const juce::Identifier& id, const juce::String& payload) {
 
 void Editor::timerCallback() {
   finishGestures(false);
+  if (refocusUntil_ > 0) {
+    auto* peer = getPeer();
+    if (juce::Time::getMillisecondCounterHiRes() > refocusUntil_) {
+      refocusUntil_ = 0;
+    } else if (peer && peer->isFocused()) {
+      refocusUntil_ = 0;
+#if JUCE_LINUX || JUCE_BSD
+      grabKeyboardFocus();  // off the XEmbed child and back (focusGained), so it is told again
+#else
+      focusWebView();
+#endif
+    }
+  }
   vjp8::Snapshot s;
   proc_.instrument().snapshot(s);
   // R-S3: nothing before the page's `connect`; then the complete view first
@@ -320,6 +366,7 @@ juce::String Editor::handle(const juce::String& json) {
     chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [this, id](const juce::FileChooser& fc) {
                             const juce::File f = fc.getResult();
+                            refocusAfterDialog();
                             if (f == juce::File()) {
                               emit("vjp8Reply", "{\"id\":" + juce::String(id) + ",\"reply\":null}");  // Cancel
                               return;
@@ -350,17 +397,17 @@ juce::String Editor::handle(const juce::String& json) {
     const vjp8::JVal* body = msg.get("text");
     const juce::String fileName = name && name->type == vjp8::JVal::Str ? juce::String::fromUTF8(name->s.c_str()) : "export";
     const std::string content = body && body->type == vjp8::JVal::Str ? body->s : "";
-    chooser_ = std::make_unique<juce::FileChooser>(
-        "Export", juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile(fileName),
-        fileName.endsWith(".vjp8bank") ? "*.vjp8bank" : "*.vjp8");
+    // The dialog starts in Documents, or in the home folder where there is no Documents folder
+    // (a missing start folder left the dialog's Save doing nothing).
+    const juce::File folder = exportFolder(juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
+                                           juce::File::getSpecialLocation(juce::File::userHomeDirectory));
+    chooser_ = std::make_unique<juce::FileChooser>("Export", folder.getChildFile(fileName),
+                                                   fileName.endsWith(".vjp8bank") ? "*.vjp8bank" : "*.vjp8");
     chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
                           [this, id, content](const juce::FileChooser& fc) {
-                            const juce::File f = fc.getResult();
-                            juce::String r;
-                            if (f == juce::File()) r = "{\"ok\":false}";  // Cancel changes nothing
-                            else if (f.replaceWithData(content.data(), content.size())) r = "{\"ok\":true}";
-                            else r = "{\"error\":" + juce::String(vjp8::jsonQuote(f.getFullPathName().toStdString())) + "}";
-                            emit("vjp8Reply", "{\"id\":" + juce::String(id) + ",\"reply\":" + r + "}");
+                            refocusAfterDialog();
+                            // the reply names the file chosen, for the "Exported" notice (§5.5)
+                            emit("vjp8Reply", "{\"id\":" + juce::String(id) + ",\"reply\":" + writeExport(fc.getResult(), content) + "}");
                           });
     return {};
   }

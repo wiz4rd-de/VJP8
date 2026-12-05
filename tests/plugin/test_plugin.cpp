@@ -1,7 +1,7 @@
 // Plugin-side criteria with the real AudioProcessor and editor: AC-PL2, AC-PL3, AC-S1.1, AC-S2.1,
 // AC-S3.1, AC-S3.4 (plugin, standalone, the handover), AC-E1.4 (plugin), AC-F1.1 / AC-F15.1
 // (standalone), AC-K2.2 (plugin), AC-P4.1 (host strings), R-S3 gestures, §4.5 Zoom, §5.7 fallback,
-// the standalone window.
+// the standalone window, the editor bridge's text (non-ASCII renames) and exports.
 #include <catch_amalgamated.hpp>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -952,4 +952,60 @@ TEST_CASE("§14 standalone window: JUCE's Options menu is not shown (KICKOFF: no
       }
   CHECK(buttons == 1);
   window.pluginHolder->stopPlaying();
+}
+
+TEST_CASE("§5.5 / AC-F13.1 a rename with non-ASCII text through the editor bridge", "[plugin][F13]") {
+  NoWebView noWeb;
+  Prepared x;
+  Processor& p = x.p;
+  auto e = openEditor(p);
+  e->handleForTest("{\"id\":1,\"msg\":{\"t\":\"perf\",\"id\":\"memProtect\",\"v\":0,\"panel\":false}}");
+  REQUIRE(waitFor(p, [&] { return snap(p).model.perf.memProtect == 0; }, 300));
+  auto nameOf = [&](int slot) { return std::string(snap(p).model.bank.slots[slot].name.c); };
+  // JUCE's Linux web view passes the page's message on through `juce::var (const char*)`: its bytes
+  // become Latin-1 characters. The page therefore sends JSON with \u escapes only
+  // (ui/src/desktop/host.svelte.ts asciiJson), which arrives unchanged.
+  auto throughLinuxTransport = [](const std::string& utf8) {
+    juce::String s;
+    for (const char c : utf8) s += juce::String::charToString(static_cast<juce::juce_wchar>(static_cast<unsigned char>(c)));
+    return s;
+  };
+  const std::string escaped = "{\"id\":2,\"msg\":{\"t\":\"rename\",\"slot\":3,\"name\":\"ABCDEFGHIJ\\u00e9XYZ\",\"req\":7}}";
+  REQUIRE(throughLinuxTransport(escaped) == juce::String(escaped));
+  e->handleForTest(throughLinuxTransport(escaped));
+  waitFor(p, [&] { return nameOf(3) == "ABCDEFGHIJ?X"; }, 300);
+  CHECK(nameOf(3) == "ABCDEFGHIJ?X");
+  // é alone, and an astral character as a surrogate pair: one "?" each (NFC, then ASCII, §4.4)
+  e->handleForTest("{\"id\":3,\"msg\":{\"t\":\"rename\",\"slot\":4,\"name\":\"\\u00e9\",\"req\":8}}");
+  waitFor(p, [&] { return nameOf(4) == "?"; }, 300);
+  CHECK(nameOf(4) == "?");
+  e->handleForTest("{\"id\":4,\"msg\":{\"t\":\"rename\",\"slot\":5,\"name\":\"e\\u0301\\ud83d\\ude00ab\",\"req\":9}}");
+  waitFor(p, [&] { return nameOf(5) == "??ab"; }, 300);
+  CHECK(nameOf(5) == "??ab");
+  // A message that arrives as Unicode text (macOS, Windows) is read as UTF-8 too.
+  e->handleForTest(juce::String::fromUTF8("{\"id\":5,\"msg\":{\"t\":\"rename\",\"slot\":6,\"name\":\"ABCDEFGHIJ\xC3\xA9XYZ\",\"req\":10}}"));
+  waitFor(p, [&] { return nameOf(6) == "ABCDEFGHIJ?X"; }, 300);
+  CHECK(nameOf(6) == "ABCDEFGHIJ?X");
+  // The name reaches the page's view and the host's program name as sent by the core.
+  CHECK(p.getProgramName(3) == "ABCDEFGHIJ?X");
+}
+
+TEST_CASE("§5.5 export: the reply names the file chosen; the dialog's start folder", "[plugin][F13]") {
+  const juce::File dir = juce::File::createTempFile("vjp8-export");
+  REQUIRE(dir.createDirectory());
+  // a chosen name other than the suggested one, with non-ASCII characters
+  const juce::File chosen = dir.getChildFile(juce::String::fromUTF8("qa-b\xC3\xA4nk.vjp8bank"));
+  const juce::String r = Editor::writeExport(chosen, "{\"bank\":1}");
+  const juce::var reply = juce::JSON::parse(r);
+  CHECK(static_cast<bool>(reply["ok"]));
+  CHECK(reply["name"].toString() == juce::String::fromUTF8("qa-b\xC3\xA4nk.vjp8bank"));
+  CHECK(chosen.loadFileAsString() == "{\"bank\":1}");
+  // Cancel; a file that cannot be written (its folder is missing): the path
+  CHECK(Editor::writeExport(juce::File(), "x") == "{\"ok\":false}");
+  const juce::File bad = dir.getChildFile("missing").getChildFile("x.vjp8");
+  CHECK(juce::JSON::parse(Editor::writeExport(bad, "x"))["error"].toString() == bad.getFullPathName());
+  // Documents when it exists, otherwise the home folder
+  CHECK(Editor::exportFolder(dir, juce::File("/")) == dir);
+  CHECK(Editor::exportFolder(dir.getChildFile("Documents"), dir) == dir);
+  dir.deleteRecursively();
 }

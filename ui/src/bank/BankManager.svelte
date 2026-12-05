@@ -90,12 +90,12 @@
     if (r) await doExport(r.name, r.text);
   }
   async function doExport(name: string, text: string) {
-    const res: unknown = await host().saveExport(name, text);
-    if (res === true) {
-      showNotice(`Exported ${shorten(name)}`);
+    const res = await host().saveExport(name, text);
+    if (res && 'name' in res) {
+      showNotice(`Exported ${shorten(res.name)}`);  // the file written: on the desktop, the one chosen
       void send({ t: 'exportDone' });
-    } else if (typeof res === 'string' && res.startsWith('error:')) {
-      showNotice(`Could not write ${res.slice(6)}`);
+    } else if (res && 'error' in res) {
+      showNotice(`Could not write ${res.error}`);
     }
   }
 
