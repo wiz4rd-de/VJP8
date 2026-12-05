@@ -151,7 +151,7 @@ VCOs run from `prepare()` regardless of gates. Before a voice has played its fir
 - Drag distances are CSS pixels of the pointer movement, independent of the canvas scale. A mouse-down on a slider, knob, switch or button is panel input even without movement (the glossary counts the mouse-down).
 - Typed entry sends the text to the core, which parses it with the same code that formats the values (`core/panel/format.cpp`), so typed values and tooltips agree; a non-number reverts. Balance accepts `L n`, `U n`, `CENTER` or a number on the 0.0–10.0 scale.
 - The tooltip follows the value while the pointer rests on a control. Buttons show their ARIA name, the disabled PANEL MODE LOWER shows `Not available in WHOLE`, and SPLIT's tooltip names Shift+click.
-- Panel updates reach the UI through the view at up to 60 Hz (one polling loop; see D-0xx (behaviour)).
+- Panel updates reach the UI through the view at up to 60 Hz (one polling loop; see D-032).
 - Bank-manager rows are dragged with the pointer (not HTML drag and drop), by the slot cell.
 - The overlays are laid out as two columns: the patch list beside the presets, edit-buffer target, buttons and notice line; Settings' fields beside the device section.
 
