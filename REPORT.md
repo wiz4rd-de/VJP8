@@ -239,7 +239,7 @@ What could not be exercised by hand:
   - WASM and web: the Catch2 suite under WASM (91 cases, 19,183 assertions), Vitest 18/18, svelte-check, Playwright 106 passed / 6 skipped (Chromium + WebKit on Linux, AC-SC1 against the Linux baselines), WASM benchmark 16.77 % (447.2 µs), limit 60 %.
   - Licence check and the free release tag `v0.1.0`.
   - Release packages (artifacts): vjp8-macOS (17.4 MB), vjp8-Windows (8.1 MB), vjp8-Ubuntu (8.3 MB), vjp8-Web (0.2 MB). Signing and notarisation were skipped (no secrets).
-- This report is committed to `develop` after run 3, which starts one more CI run on PR #11; the report changes no code.
+- Committing this report to `develop` after run 3 started run 4 (47505936848), a documentation-only run; it was cancelled at the owner's request to save Actions minutes. The next commit (this report's update and `docs/USER_GUIDE.md`, no code) runs CI once more on PR #11; the release workflow needs a successful run on the merged head. Merging PR #11 is the owner's decision.
 
 ## 8. Local environment differences
 
