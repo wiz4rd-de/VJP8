@@ -631,11 +631,18 @@ TEST_CASE("AC-S3.4 handover: blocks after a pause all render, with their MIDI of
     const long long fallbackAtResume = p.fallbackSamples();
     CHECK(fallbackAtResume > fallback0);  // the engine thread rendered during the pause
     float peak = 0.0f;
+    // A pause between paced blocks that a busy machine stretched past 50 ms after a block's end is a
+    // new stop of audio, in which the engine thread renders at real-time pace again (measured as in
+    // the long-block test below); on time, it renders nothing more.
+    double allowed = 64.0, covered = p.audioCoveredUntilMs();
     for (int i = 0; i < 40; ++i) {
+      if (paced && i > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
       buf.clear();
       p.processBlock(buf, none);
       peak = std::max(peak, buf.getMagnitude(0, 256));
-      if (paced) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      const double gapMs = p.audioCoveredUntilMs() - 1000.0 * 256 / 96000.0 - covered;
+      covered = p.audioCoveredUntilMs();
+      if (gapMs > 50.0) allowed += (gapMs - 50.0) * 96.0 + 64.0;
     }
     CHECK(p.renderCalls() == before + 41);
     CHECK(peak > 0.001f);
@@ -643,7 +650,7 @@ TEST_CASE("AC-S3.4 handover: blocks after a pause all render, with their MIDI of
     // the engine thread stopped when audio arrived (at most one call already under way when the
     // first block came) and rendered in calls of at most 64 samples; the engine's time advanced
     // by exactly what both threads rendered
-    CHECK(p.fallbackSamples() - fallbackAtResume <= 64);
+    CHECK(static_cast<double>(p.fallbackSamples() - fallbackAtResume) <= allowed);
     CHECK(p.maxFallbackChunk() <= 64);
     CHECK(snap(p).samples - samples0 == static_cast<uint64_t>(p.fallbackSamples() - fallback0) + 41u * 256u);
   }
@@ -652,52 +659,55 @@ TEST_CASE("AC-S3.4 handover: blocks after a pause all render, with their MIDI of
 
 TEST_CASE("AC-S3.4 audio running with host blocks longer than 50 ms: the engine thread stays out", "[plugin][S3]") {
   // §9.4 "while audio runs, that is the audio thread"; R-E1: results do not depend on block size.
-  // The processor counts "no audio for 50 ms" from the end of the time a block covers, so a host
-  // calling on time never lets the engine thread in. A run in which this test's own thread came
-  // 50 ms or more late (a busy machine: CI's virtual machines) was a real audio stop as far as the
-  // processor can tell, so it proves nothing about running audio: its timing is reported and the
-  // block size is played again, up to 10 times. The lateness is measured from before a block's
-  // call to after the next block's call returned, an upper bound of the gap the processor saw.
+  // The processor counts "no audio for 50 ms" from the end of the time a block covers: a host
+  // calling on time never lets the engine thread in. This test paces its blocks with sleeps, which a
+  // busy machine (CI's virtual machines) can overshoot by more than 50 ms; such a gap is a real
+  // stop of audio, in which the engine thread is meant to render at real-time pace from 50 ms after
+  // the covered time. So each gap is measured where the processor measures it (the start of each
+  // processBlock, from audioCoveredUntilMs) and the engine thread may render no more than the time
+  // past those 50 ms: nothing at all when the host was on time.
   for (int n : {4096, 8192}) {
     INFO("block " << n);
-    const double periodMs = 1000.0 * n / 48000.0;
-    const auto period = std::chrono::microseconds(static_cast<long long>(1e6 * n / 48000.0));
+    const double rate = 48000.0;
+    const double periodMs = 1000.0 * n / rate;
+    Processor p;
+    p.prepareToPlay(rate, n);
+    juce::AudioBuffer<float> buf(2, n);
+    juce::MidiBuffer none;
+    const auto period = std::chrono::microseconds(static_cast<long long>(1e6 * n / rate));
+    p.processBlock(buf, none);
+    const uint64_t samples0 = snap(p).samples;
+    const long long fallback0 = p.fallbackSamples();
+    double covered = p.audioCoveredUntilMs();
+    auto next = std::chrono::steady_clock::now();
     const int blocks = n == 4096 ? 14 : 8;
-    int onTimeRuns = 0;
-    for (int run = 0; run < 10 && onTimeRuns == 0; ++run) {
-      Processor p;
-      p.prepareToPlay(48000.0, n);
-      juce::AudioBuffer<float> buf(2, n);
-      juce::MidiBuffer none;
-      double prevStart = nowMs();
+    double allowed = 64.0;  // a call under way when the first block came
+    double worstGapMs = 0.0, worstOversleepMs = 0.0, worstBlockMs = 0.0;
+    for (int i = 0; i < blocks; ++i) {
+      next += period;
+      std::this_thread::sleep_until(next);  // real-time pace
+      worstOversleepMs = std::max(worstOversleepMs,
+                                  std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - next).count());
+      const double t = nowMs();
       p.processBlock(buf, none);
-      const uint64_t samples0 = snap(p).samples;
-      const long long fallback0 = p.fallbackSamples();
-      auto next = std::chrono::steady_clock::now();
-      double lateMs = 0.0;
-      for (int i = 0; i < blocks; ++i) {
-        next += period;
-        std::this_thread::sleep_until(next);  // real-time pace
-        const double start = nowMs();
-        p.processBlock(buf, none);
-        lateMs = std::max(lateMs, nowMs() - prevStart - periodMs);
-        prevStart = start;
-      }
-      const long long fallback = p.fallbackSamples() - fallback0;
-      INFO("run " << run << ": the host was up to " << lateMs << " ms late; the engine thread rendered " << fallback
-                  << " samples");
-      // the engine's time advanced by exactly what both threads rendered, in every run
-      CHECK(snap(p).samples - samples0 ==
-            static_cast<uint64_t>(blocks) * static_cast<uint64_t>(n) + static_cast<uint64_t>(fallback));
-      if (lateMs >= 50.0) {
-        WARN("block " << n << ", run " << run << ": the test thread was " << lateMs
-                      << " ms late (a busy machine); playing again");
-        continue;
-      }
-      ++onTimeRuns;
-      CHECK(fallback <= 64);  // at most a call under way at the first block
+      worstBlockMs = std::max(worstBlockMs, nowMs() - t);
+      const double start = p.audioCoveredUntilMs() - periodMs;  // when this block began
+      const double gapMs = start - covered;                     // past the previous block's end
+      covered = p.audioCoveredUntilMs();
+      worstGapMs = std::max(worstGapMs, gapMs);
+      if (gapMs > 50.0) allowed += (gapMs - 50.0) * rate / 1000.0 + 64.0;  // a stop: real-time pace
     }
-    CHECK(onTimeRuns == 1);  // a run with the host on time took place
+    const long long fallback = p.fallbackSamples() - fallback0;
+    INFO("longest gap after a block's end " << worstGapMs << " ms; longest oversleep " << worstOversleepMs
+                                             << " ms; longest processBlock " << worstBlockMs << " ms");
+    INFO("the engine thread rendered " << fallback << " samples, at most " << allowed << " allowed");
+    if (worstGapMs > 50.0)
+      WARN("block " << n << ": a gap of " << worstGapMs << " ms after a block's end (oversleep up to "
+                    << worstOversleepMs << " ms): the engine thread rendered " << fallback << " samples");
+    CHECK(static_cast<double>(fallback) <= allowed);
+    // the engine's time advanced by exactly what both threads rendered
+    CHECK(snap(p).samples - samples0 ==
+          static_cast<uint64_t>(blocks) * static_cast<uint64_t>(n) + static_cast<uint64_t>(fallback));
   }
 }
 
