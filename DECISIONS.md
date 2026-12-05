@@ -275,3 +275,7 @@ The owner's review of the spec against the service-note schematics (docs/sn-revi
 ## D-045 R-E16 primitives (R-E16, AC-E16.1, AC-E16.2)
 
 The pot stage (`law::potPullUp`, `law::potBase`, `law::potLoaded`) and the control stage (`law::ota`) are pure functions in `core/jp/laws.h`; the resistor values (SCH) and the threshold 0.12 (D) are constants. Nothing uses them yet. They are written so that x = 1 gives exactly 1.0 and the control stage gives exactly 1.0 at u = 1, which keeps every full-scale value bit-identical when they are wired in.
+
+## D-046 Voltage bytes; envelope times through the pull-up pot (R-E16, R-E1, R-E10, AC-E10.1)
+
+The engine converts each patch byte to its voltage byte (`law::volt`) at the control step and smooths that, the hardware's order (pot, ADC, DAC, RC). The six envelope-time bytes use the 4.7 kOhm pull-up curve: byte 128 is 313.6 ms attack and 500.7 ms decay or release (71.9 and 101.8 ms before). End points are unchanged. Tooltips go through the same function. AC-E1.3 goldens regenerated (native = WASM).

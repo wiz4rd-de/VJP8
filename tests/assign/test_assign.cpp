@@ -128,7 +128,7 @@ TEST_CASE("AC-A2.2 POLY 2 damped release", "[assign][A2]") {
   r.seconds(0.3);
   for (int n : {60, 64, 67}) r.keyOff(n);
   r.seconds(0.05);
-  // natural release until then (TR about 0.98 s)
+  // natural release until then (TR about 1.9 s)
   for (int v = 0; v < 3; ++v) {
     CHECK(r.eng->voices[v].env[1].stage == Env::Release);
     CHECK(r.eng->voices[v].env[1].e > 0.5);
@@ -153,7 +153,7 @@ TEST_CASE("AC-A2.2 POLY 2 damped release", "[assign][A2]") {
 TEST_CASE("AC-A2.3 UNISON", "[assign][A2]") {
   Rig r(48000.0);
   r.cmdPerf(PerfId::Assign, AM_UNISON);
-  r.setB(B_ENV2_A, 128);  // a 72 ms attack and sustain 0.5 make a retrigger visible
+  r.setB(B_ENV2_A, 128);  // a 314 ms attack and sustain 0.5 make a retrigger visible
   r.setB(B_ENV2_S, 128);
   const int keys[9] = {60, 62, 64, 65, 67, 69, 71, 72, 74};
   auto counts = [&](Rig& x, int from, int to) {

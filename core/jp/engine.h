@@ -123,7 +123,7 @@ struct Voice {
 
 struct HalfDsp {
   Patch ctl = {};                 // the half's patch as taken at the last control boundary
-  double smooth[kNumBytes] = {};  // smoothed bytes Bns
+  double smooth[kNumBytes] = {};  // smoothed voltage bytes Vns (R-E16)
   double lfoPhase = 0.0;
   double lfo = 0.0;               // LFO value of the current control step
   double lfoRandom = 0.0;         // held random value

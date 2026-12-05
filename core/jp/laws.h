@@ -1,12 +1,14 @@
 // The engine's control laws (SPEC §7.1): how a patch byte or performance byte becomes the engine
 // quantity it controls. The engine computes its control values through these functions, so the
 // tooltip values (R-P4, core/panel/format.cpp) can be checked against the engine's own mapping
-// (AC-P4.1). The argument is the byte as a double (the engine passes the smoothed byte); each
-// function keeps the exact arithmetic the engine used inline, so renders are bit-identical.
+// (AC-P4.1). The argument of every law is the voltage byte as a double (the engine passes the
+// smoothed voltage byte Vns, R-E16); callers that start from a stored byte go through law::volt.
+// Each function keeps the exact arithmetic the engine used inline.
 #pragma once
 
 #include "jp/constants.h"
 #include "jp/mathfn.h"
+#include "vjp8/types.h"
 
 namespace vjp8::law {
 
@@ -29,6 +31,16 @@ inline double potLoaded(double x, double baseOhm, double loadOhm) {  // resistor
 }
 // Control stage: the OTA's control current behind a transistor threshold.
 inline double ota(double u) { return u > k::kOtaThreshold ? (u - k::kOtaThreshold) / (1.0 - k::kOtaThreshold) : 0.0; }
+
+// Voltage byte Vn = 255 u(Bn/255) of patch byte `field` (R-E16). A plain pot returns the byte itself, bit for bit.
+inline double volt(int field, double byte) {
+  switch (field) {
+    case B_ENV1_A: case B_ENV1_D: case B_ENV1_R:
+    case B_ENV2_A: case B_ENV2_D: case B_ENV2_R:
+      return 255.0 * potPullUp(byte / 255.0, k::kPotEnvTimePullUpOhm);
+    default: return byte;
+  }
+}
 
 // ---------------------------------------------------------------- LFO (R-E11)
 inline double lfoRateHz(double b) { return k::kLfoMinHz * fm::pow(k::kLfoRatio, b / 255.0); }  // before ldev

@@ -108,8 +108,8 @@ void checkTime(long samples, double fs, double want) {
 
 TEST_CASE("AC-E10.1 attack, decay and release times", "[engine][E10]") {
   const int bytes[3] = {0, 128, 255};
-  const double attack[3] = {0.001, 0.0719, 5.0};
-  const double decay[3] = {0.001, 0.1018, 10.0};
+  const double attack[3] = {0.001, 0.3136, 5.0};
+  const double decay[3] = {0.001, 0.5007, 10.0};
   const double fs = 48000.0;
   for (int envIdx = 0; envIdx < 2; ++envIdx) {
     for (int i = 0; i < 3; ++i) {
@@ -147,7 +147,7 @@ TEST_CASE("AC-E10.2 attack shape and retrigger from the current level", "[engine
   r.setB(B_ENV2_A, 191);
   r.seconds(1.0);
   const Env& e = r.eng->voices[0].env[1];
-  const double ta = law::envAttackSec(191.0);
+  const double ta = law::envAttackSec(law::volt(B_ENV2_A, 191.0));
   const double tau = ta / std::log(3.0);
   r.toBoundary();
   r.eng->noteOn(0, 24, 1.0);
@@ -195,7 +195,7 @@ TEST_CASE("AC-E10.3 envelope key follow", "[engine][E10]") {
         samplesUntil(r, e, [](double x) { return x >= 1.0; }, static_cast<long>(fs));
         const long td = samplesUntil(r, e, [](double x) { return x <= 0.0067; }, static_cast<long>(5 * fs));
         INFO("env " << envIdx + 1 << " kf " << kf << " note " << notes[i]);
-        CHECK(td / fs == Catch::Approx(law::envDecaySec(128.0) * mul[i]).epsilon(0.03));
+        CHECK(td / fs == Catch::Approx(law::envDecaySec(law::volt(B_ENV1_D, 128.0)) * mul[i]).epsilon(0.03));
       }
     }
   }
