@@ -1,5 +1,5 @@
 // Page states (§5.7), the start card (F-1), the local web server (AC-B2), the bundle (AC-SC3).
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MIDI_MOCK, MIDI_REJECT, api, control, start } from './helpers';
@@ -157,10 +157,8 @@ test('AC-SC3 the bundle has no raster images', async () => {
   }
 });
 
-// §8, §5.4: a corrupt saved state is reset with rE; its 2 s start when the panel lights, so a user who
-// clicks the card late still sees it (D-032).
-test('§8 web: a reset state shows rE for 2 s after a late gesture', async ({ page }) => {
-  // write a corrupt blob from another page of the same origin, with no VJP8 page running to overwrite it
+// Writes a corrupt state from another page of the same origin, with no VJP8 page running to overwrite it.
+async function corruptState(page: Page) {
   await page.goto('/vjp8.js');
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
     const req = indexedDB.open('vjp8', 1);
@@ -173,18 +171,57 @@ test('§8 web: a reset state shows rE for 2 s after a late gesture', async ({ pa
     };
     req.onerror = () => reject(req.error);
   }));
+}
+const digits = (page: Page) => page.evaluate(() =>
+  [0, 1, 2, 3].map((i) => document.querySelector(`[data-digit="${i}"]`)!.getAttribute('data-char') || '_').join(''));
+// After the gesture: rE appears and stays for about 2 s from when the panel lights, then the slot shows.
+async function expectReset(page: Page, lightTimeout = 500) {
+  await expect.poll(() => digits(page), { timeout: lightTimeout }).toBe('__rE');
+  await page.waitForTimeout(1300);
+  expect(await digits(page)).toBe('__rE');
+  await expect.poll(() => digits(page), { timeout: 2000 }).toBe('__11');  // first-run state, slot 11
+}
+
+// §8, §5.4: a corrupt saved state is reset with rE; its 2 s start when the panel lights, so a user who
+// clicks the card late still sees it (D-032).
+test('§8 web: a reset state shows rE for 2 s after a late gesture', async ({ page }) => {
+  await corruptState(page);
   await page.goto('/');
   await expect(page.getByText(CARD)).toBeVisible();
   await page.waitForTimeout(2600);
-  const digits = () => page.evaluate(() =>
-    [0, 1, 2, 3].map((i) => document.querySelector(`[data-digit="${i}"]`)!.getAttribute('data-char') || '_').join(''));
-  expect(await digits()).toBe('____');  // blank behind the card
+  expect(await digits(page)).toBe('____');  // blank behind the card
   await page.mouse.click(3, 3);
   await expect(page.getByText(CARD)).toBeHidden();
-  await expect.poll(digits, { timeout: 500 }).toBe('__rE');
-  await page.waitForTimeout(1300);
-  expect(await digits()).toBe('__rE');
-  await expect.poll(digits, { timeout: 2000 }).toBe('__11');  // first-run state, slot 11
+  await expectReset(page);
+});
+
+// Nothing is saved before the gesture, so leaving or reloading behind the card keeps the stored state
+// and the reset is still shown on the next start (D-032).
+test('§8 web: a reload behind the card keeps the corrupt state; the next start shows rE', async ({ page }) => {
+  await corruptState(page);
+  await page.goto('/');
+  await expect(page.getByText(CARD)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!(window as any).__vjp8Test?.view())).toBe(true);
+  await page.waitForTimeout(1300);  // past the 1 s save timer
+  await page.reload();               // visibilitychange, pagehide and beforeunload, no gesture
+  await expect(page.getByText(CARD)).toBeVisible();
+  await page.mouse.click(3, 3);
+  await expect(page.getByText(CARD)).toBeHidden();
+  await expectReset(page);
+});
+
+// The core's time starts when the panel lights, also when the audio context never starts (D-032).
+test('§8 web: with a hanging audio context start, rE still shows for 2 s once the panel lights', async ({ page }) => {
+  await corruptState(page);
+  await page.addInitScript(() => {
+    AudioContext.prototype.resume = () => new Promise<void>(() => {});  // never settles
+  });
+  await page.goto('/');
+  await expect(page.getByText(CARD)).toBeVisible();
+  await page.mouse.click(3, 3);
+  await expect(page.getByText(CARD)).toBeHidden();
+  await expect(page.getByText('No audio output available.')).toBeVisible({ timeout: 4000 });  // ~2 s wait
+  await expectReset(page, 1000);
 });
 
 // Behind the card no control moves and no file loads (D-032).

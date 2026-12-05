@@ -86,21 +86,26 @@ export class WebHost implements Host {
     }
     m._vjp8_init(this.ctx ? this.ctx.sampleRate : 48000, 1);
     // Loading renders one control step, so the first view already shows the loaded state (R-S3).
-    // Then the core stands still until the gesture: its time (the 2 s of a display message such as
-    // rE, the LFOs) starts when the panel lights.
+    // Then the core stands still until the panel lights: its time (the 2 s of a display message such
+    // as rE, the LFOs) starts then. Nothing is saved before the gesture: nothing can change, and a
+    // reset state (rE) must not overwrite the stored one before the user has seen it.
     await this.loadState();
     this.pollLoop();
+    if (__VJP8_TEST__) this.exposeTest();
+    return null;
+  }
+
+  // Saving (F-15), from the gesture on: 1 s after the last change, at least every 5 s, and a final
+  // save. The final save's transaction starts inside the handler, on the open connection; WebKit
+  // drops a transaction started in pagehide during a reload, so beforeunload saves as well (it never
+  // asks to stay on the page).
+  private startSaving() {
     setInterval(() => this.saveTick(), 200);
-    // The final save (F-15): the write transaction starts inside the handler, on the open connection.
-    // WebKit drops a transaction started in pagehide during a reload, so beforeunload saves as well
-    // (it never asks to stay on the page).
     addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') void this.save();
     });
     addEventListener('pagehide', () => void this.save());
     addEventListener('beforeunload', () => void this.save());
-    if (__VJP8_TEST__) this.exposeTest();
-    return null;
   }
 
   // The first gesture: start audio (or run without it) and request Web MIDI. Called synchronously
@@ -110,8 +115,11 @@ export class WebHost implements Host {
     const ctx = this.ctx;
     const resumed = ctx ? ctx.resume() : null;
     void this.startMidi();
-    // The core runs without audio whenever no audio callback has rendered for 50 ms (§9.4).
-    setInterval(() => m._vjp8_fallback_tick(performance.now()), 10);
+    this.startSaving();
+    // The core's time starts when the panel lights (when this resolves), also after a slow or failed
+    // context start; from then it runs without audio whenever no audio callback has rendered for
+    // 50 ms (§9.4).
+    const runCore = () => setInterval(() => m._vjp8_fallback_tick(performance.now()), 10);
     return (async () => {
       let running = false;
       if (ctx && resumed) {
@@ -122,6 +130,7 @@ export class WebHost implements Host {
           running = false;
         }
       }
+      runCore();
       if (!ctx || !running) {
         this.noAudio = true;  // "No audio output available." Everything else works (§5.7)
         return;
