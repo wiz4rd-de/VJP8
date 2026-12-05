@@ -279,3 +279,7 @@ The pot stage (`law::potPullUp`, `law::potBase`, `law::potLoaded`) and the contr
 ## D-046 Voltage bytes; envelope times through the pull-up pot (R-E16, R-E1, R-E10, AC-E10.1)
 
 The engine converts each patch byte to its voltage byte (`law::volt`) at the control step and smooths that, the hardware's order (pot, ADC, DAC, RC). The six envelope-time bytes use the 4.7 kOhm pull-up curve: byte 128 is 313.6 ms attack and 500.7 ms decay or release (71.9 and 101.8 ms before). End points are unchanged. Tooltips go through the same function. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-047 VCO LFO MOD through its pot network and the control stage (R-E4, R-E16, AC-E4.5)
+
+`law::volt` gives B2 the loaded-pot curve (560 Ohm under the pot, 4.7 kOhm wiper to ground) and `law::vcoLfoModOct` passes the result through `law::ota`. Bytes 0-27 give no vibrato, byte 38 (slider 1.5) ±32.3 cents, byte 255 ±1200 cents as before. AC-E1.3 goldens regenerated (native = WASM).

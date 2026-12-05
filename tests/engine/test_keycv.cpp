@@ -337,6 +337,39 @@ TEST_CASE("AC-E4.3 pitch modulation, bend and master tune", "[engine][E4]") {
   }
 }
 
+TEST_CASE("AC-E4.5 VCO LFO MOD law", "[engine][E4]") {
+  const int bytes[4] = {0, 27, 38, 128};
+  const double wants[4] = {0.0, 0.0, 32.25, 298.26};
+  for (int i = 0; i < 4; ++i) {
+    Rig r(48000.0);
+    r.setB(B_VCO_LFO, bytes[i]);
+    r.setW(W_LFO_WAVE, 2);
+    r.setB(B_LFO_RATE, 0);  // a slow square: about 10 s per half
+    r.play(0, 60);
+    r.seconds(1.0);
+    // VCO-2 over the same second as VCO-1.
+    Vco& b = r.eng->voices[0].vco[1];
+    auto vco2 = [&](double c0, uint64_t s0) {
+      return cents((b.cycles - c0) / (static_cast<double>(r.eng->sampleCounter() - s0) / r.fs), refPitch(24));
+    };
+    double b0 = b.cycles;
+    uint64_t s0 = r.eng->sampleCounter();
+    const double up = cents(meanFreq(r, 0, 0, 1.0), refPitch(24));
+    const double up2 = vco2(b0, s0);
+    r.seconds(9.0);
+    b0 = b.cycles;
+    s0 = r.eng->sampleCounter();
+    const double down = cents(meanFreq(r, 0, 0, 1.0), refPitch(24));
+    const double down2 = vco2(b0, s0);
+    const double want = wants[i];
+    INFO("byte " << bytes[i] << " up " << up << " down " << down << " up2 " << up2 << " down2 " << down2);
+    CHECK(std::fabs(up - want) <= 1.0);
+    CHECK(std::fabs(down + want) <= 1.0);
+    CHECK(std::fabs(up2 - want) <= 1.0);
+    CHECK(std::fabs(down2 + want) <= 1.0);
+  }
+}
+
 TEST_CASE("AC-E4.4 LOW FREQ VCO-2 as a cross-mod source", "[engine][E4]") {
   for (int note : {36, 96}) {
     Rig r(48000.0);
