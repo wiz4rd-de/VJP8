@@ -37,6 +37,8 @@ TEST_CASE("AC-P4.1 core: value and engine texts for bytes 0, 128 and 255", "[for
   CHECK(valueText(patchCtl(B_VCO2_FINE), 128) == "0.0");
   CHECK(valueText(Ctl::Tune, 0) == "-50.0");
   CHECK(engineText(patchCtl(B_VCF_FREQ), 102) == "442 Hz");
+  CHECK(engineText(patchCtl(B_ENV1_A), 128) == "314 ms");
+  CHECK(engineText(patchCtl(B_ENV2_D), 128) == "501 ms");
   CHECK(engineText(patchCtl(B_LFO_RATE), 0) == "0.0500 Hz");
   CHECK(engineText(patchCtl(B_LFO_RATE), 255) == "40.0 Hz");
   CHECK(engineText(patchCtl(B_HPF), 0) == "8.00 Hz");
@@ -99,7 +101,7 @@ TEST_CASE("AC-P4.1 core: every tooltip engine value equals the engine's", "[form
     for (int b : {0, 128, 255}) {
       const Ctl ctl = static_cast<Ctl>(c);
       const std::string t = engineText(ctl, b);
-      const double x = b;
+      const double x = law::volt(c, b);
       bool ok = false;
       switch (ctl) {
         case Ctl::Volume: ok = showsDb(t, law::volumeGain(x)); break;

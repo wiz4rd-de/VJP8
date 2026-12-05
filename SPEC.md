@@ -491,7 +491,7 @@ The sound-engine rules define what VJP8 sounds like; the engine tests in §13.1 
 
 - The engine runs at the host sample rate; supported and tested host rates are 44.1–192 kHz (below 44.1 kHz it runs, with every filter corner clamped to 0.45 × its rate, untested). The voice path (R-E4 to R-E9) runs at 2× or 4× oversampling (Settings) with a half-band decimator of ≥ 100 dB stop-band attenuation; the output stage runs at the host rate.
 - LFOs, delay and pad gains, the lever, key-CV lags and all modulation sums are computed at each control step and linearly interpolated per sample. Envelopes are computed per host-rate sample. Values computed per control step or per host-rate sample are linearly interpolated to the oversampled rate where the voice path uses them. Cross-modulation and sync are computed per oversampled sample.
-- **Control-voltage smoothing.** The hardware refreshes each patch voltage through a sample-and-hold with an RC filter. Every patch byte is used through a one-pole low-pass on its value, computed per control step: τ = 150 ms for B0 (LFO rate; SCH: 15 kΩ, 10 µF) and τ = 10 ms for all other bytes (SCH: 1 kΩ, 10 µF on most lines; D for the envelope time bytes). B6 (VCO-2 range) and all switch fields are not smoothed. A slot selection therefore moves each voltage over about 10 ms.
+- **Control-voltage smoothing.** The hardware refreshes each patch voltage through a sample-and-hold with an RC filter. Every patch byte is used through a one-pole low-pass on its voltage byte (R-E16), computed per control step: τ = 150 ms for B0 (LFO rate; SCH: 15 kΩ, 10 µF) and τ = 10 ms for all other bytes (SCH: 1 kΩ, 10 µF on most lines; D for the envelope time bytes). B6 (VCO-2 range) and all switch fields are not smoothed. A slot selection therefore moves each voltage over about 10 ms.
 - All incoming events (MIDI, commands) take effect at the first control boundary at or after their absolute sample position, so results do not depend on host block size.
 - Latency is the decimator's group delay; `latencySamples()` reports it and the plugin calls `setLatencySamples`. Changing the oversampling acts like `prepare` (voices stop, state kept) and updates the reported latency.
 - Web: an AudioWorklet runs the same `vjp8_core` compiled to WASM at the context's rate; no resampler.
@@ -586,13 +586,13 @@ fc = 36.80 · 2^( 8.966·F/255 + 6.0·(E/255)·esel + 3.0·(L/255)·lfo·g_delay
 - `trem = 1 − d × g_delay × (1 − lfo)/2`, d = 0, 0.3, 0.6, 1.0 for W10 = 0…3 (OM: three progressively deeper levels; values D).
 - vel = 1, or `(velocity/127)^0.5` with Velocity → VCA on, using the note-on velocity of the key the voice is playing (for an arpeggio step, the velocity of the listed key).
 
-**R-E10 Envelopes.** Two per voice. Sustain S = byte/255. Times from the smoothed bytes, x = byte/255:
+**R-E10 Envelopes.** Two per voice. Sustain S = byte/255. Times from the smoothed voltage bytes (R-E16; the A, D and R pots have the 4.7 kΩ pull-up), u = Vns/255:
 
 | | Attack | Decay | Release |
 | --- | --- | --- | --- |
-| T(x) | `0.001 × 5000^x` s (1 ms…5 s) | `0.001 × 10000^x` s (1 ms…10 s) | `0.001 × 10000^x` s |
+| T(x) | `0.001 × 5000^u` s (1 ms…5 s) | `0.001 × 10000^u` s (1 ms…10 s) | `0.001 × 10000^u` s |
 
-(End points SN; the exponential law is D.)
+(End points SN. The exponential law is SCH: the IR3R01 time inputs are fed through a posistor-compensated exponential converter. With the pull-up, slider 5 gives 314 ms attack and 501 ms decay.)
 
 - **Shape** (per sample): attack charges toward 1.5 with τA = TA / ln 3 and ends when the level reaches 1.0 (D, the IR3R01 model of VJN6); decay `e' = (S − e)/τD`, τD = TD/5; release `e' = −e/τR`, τR = TR/5 (D: a slider time is five time constants).
 - **Key follow** (W11 for ENV-1, W13 for ENV-2): TA, TD and TR are multiplied by `1 / (1 + (clamp(nk, 36, 132) − 36)/60)`: 1.0 at the lowest key, 0.5 at the highest (OM: shorter with higher pitch; SCH: the modulating duty is linear in the key voltage; the amount is D).
@@ -1067,7 +1067,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E8.3 | RES 255, cutoff bytes 0, 102, 191, both slopes, a saw burst of amplitude 1.0 for 20/fc then silence at the VCF input | The ringing after the burst: the VCF output minus its moving average over 1/fc (this removes the slow tail of R-E8) | Its peak level 105/fc after the burst is at least 60 dB below its level 5/fc after the burst; with the test resonance switch at k = 4.5 it keeps oscillating instead (peak above −40 dB re 1.0 at 400/fc) at a frequency between 0.85 fc and 1.05 fc |
 | AC-E8.4 | White noise at −60 dBFS at the VCF input, B10 = 191, RES 255, both slopes | Gain at 100 Hz, VCF input → output | `0.4533 × (1 + 0.23 × 3.8)/(1 + 3.8)` = 0.177 ± 3 % for −24 dB and for −12 dB |
 | AC-E9.1 | Test patch with VCO-1 square | VCA LEVEL 0, 128, 255; VCA LFO MOD 0–3 with a square LFO, delay 0; Velocity → VCA on with velocities 1, 64, 127 | Gains 0, 0.502, 1 ± 1 %; during the LFO's negative half the gain is 1, 0.7, 0.4, 0 ± 1 % and during the positive half 1; velocity gains (v/127)^0.5 ± 1 % |
-| AC-E10.1 | Sustain 128; A, D, R bytes 0, 128, 255; both envelopes | Times (attack 0 → 1; decay 1 → S + 0.0067(1 − S); release from level Lv to 0.0067 Lv) | A 1 ms / 71.9 ms / 5 s; D and R 1 ms / 101.8 ms / 10 s; ± 3 % or ± 2 host samples, whichever is larger |
+| AC-E10.1 | Sustain 128; A, D, R bytes 0, 128, 255; both envelopes | Times (attack 0 → 1; decay 1 → S + 0.0067(1 − S); release from level Lv to 0.0067 Lv) | A 1 ms / 313.6 ms / 5 s; D and R 1 ms / 500.7 ms / 10 s; ± 3 % or ± 2 host samples, whichever is larger |
 | AC-E10.2 | Attack byte 191 | Shape; gate-off at level 0.5 then gate-on | Matches 1.5(1 − e^(−t/τ)) within 1 % until 1.0; the new attack starts from the current level |
 | AC-E10.3 | Key follow on for each envelope; D = 128; notes 36, 66, 96 | Decay time | × 1.0, 0.667, 0.5 ± 3 %; with key follow off × 1.0 for all |
 | AC-E10.4 | ENV-1 polarity inverted | e1s read | −e1 exactly; ENV-2 unaffected |

@@ -87,7 +87,7 @@ void Engine::reset(bool restartCounter) {
     HalfDsp& hd = halves[h];
     const Patch& p = *in_->patch[h];
     hd.ctl = p;
-    for (int i = 0; i < kNumBytes; ++i) hd.smooth[i] = p.b[i];
+    for (int i = 0; i < kNumBytes; ++i) hd.smooth[i] = law::volt(i, p.b[i]);
     hd.lfoPhase = 0.0;
     hd.lfoRandom = hd.lfoGen.uniform();  // the first draw at prepare() (R-E11)
     hd.delayTime = 0.0;
@@ -282,7 +282,7 @@ void Engine::controlStep() {
       double a = aDefault;
       if (i == B_LFO_RATE) a = aLfoRate;
       else if (i >= B_ENV1_A && i != B_ENV1_S && i != B_ENV2_S) a = aEnvTime;
-      hd.smooth[i] += (p.b[i] - hd.smooth[i]) * a + dcOff_;
+      hd.smooth[i] += (law::volt(i, p.b[i]) - hd.smooth[i]) * a + dcOff_;
     }
     // LFO (R-E11): the value of this step, then the phase advances to the next step.
     const int wave = p.sw(W_LFO_WAVE);

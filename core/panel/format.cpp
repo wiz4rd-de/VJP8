@@ -127,13 +127,14 @@ std::string engineText(Ctl c, int b) {
     case Ctl::Count: return "";
     default: break;
   }
+  const double pv = law::volt(static_cast<int>(c), v);
   switch (static_cast<int>(c)) {
-    case B_LFO_RATE: return hz(law::lfoRateHz(v));
-    case B_LFO_DELAY: return seconds(law::lfoDelaySec(v));
-    case B_VCO_LFO: return swingCents(1200.0 * law::vcoLfoModOct(v));
-    case B_VCO_ENV: return "+" + oct(law::vcoEnvModOct(v));
-    case B_PWM: return pct(law::pwmDuty(v));
-    case B_XMOD: return swingOct(law::xmodOct(v));
+    case B_LFO_RATE: return hz(law::lfoRateHz(pv));
+    case B_LFO_DELAY: return seconds(law::lfoDelaySec(pv));
+    case B_VCO_LFO: return swingCents(1200.0 * law::vcoLfoModOct(pv));
+    case B_VCO_ENV: return "+" + oct(law::vcoEnvModOct(pv));
+    case B_PWM: return pct(law::pwmDuty(pv));
+    case B_XMOD: return swingOct(law::xmodOct(pv));
     case B_VCO2_RANGE: {
       const int s = roundInt(b * 36.0 / 255.0) - 12;
       if (s == -12) return "16'";
@@ -144,25 +145,25 @@ std::string engineText(Ctl c, int b) {
     }
     case B_VCO2_FINE: return signedFixed(fineCents(b), 1) + " cents";
     case B_MIX: {
-      const double m = law::mixVco2(v);
+      const double m = law::mixVco2(pv);
       return "VCO-1 " + std::to_string(roundInt((1.0 - m) * 100.0)) + " % \xC2\xB7 VCO-2 " +
              std::to_string(roundInt(m * 100.0)) + " %";
     }
-    case B_HPF: return hz(law::hpfHz(v));
-    case B_VCF_FREQ: return hz(law::vcfFreqHz(v));
-    case B_VCF_RES: return fixed(law::resK(v), 2);
-    case B_VCF_ENV: return oct(law::vcfEnvOct(v));
-    case B_VCF_LFO: return swingOct(law::vcfLfoOct(v));
-    case B_VCF_KF: return pct(law::vcfKeyFollow(v));
-    case B_VCA_LEVEL: return db(law::vcaLevelGain(v));
+    case B_HPF: return hz(law::hpfHz(pv));
+    case B_VCF_FREQ: return hz(law::vcfFreqHz(pv));
+    case B_VCF_RES: return fixed(law::resK(pv), 2);
+    case B_VCF_ENV: return oct(law::vcfEnvOct(pv));
+    case B_VCF_LFO: return swingOct(law::vcfLfoOct(pv));
+    case B_VCF_KF: return pct(law::vcfKeyFollow(pv));
+    case B_VCA_LEVEL: return db(law::vcaLevelGain(pv));
     case B_ENV1_A:
-    case B_ENV2_A: return seconds(law::envAttackSec(v));
+    case B_ENV2_A: return seconds(law::envAttackSec(pv));
     case B_ENV1_D:
     case B_ENV1_R:
     case B_ENV2_D:
-    case B_ENV2_R: return seconds(law::envDecaySec(v));
+    case B_ENV2_R: return seconds(law::envDecaySec(pv));
     case B_ENV1_S:
-    case B_ENV2_S: return pct(law::envSustain(v));
+    case B_ENV2_S: return pct(law::envSustain(pv));
     default: return "";
   }
 }
