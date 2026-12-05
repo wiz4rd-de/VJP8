@@ -67,6 +67,8 @@ class Processor : public juce::AudioProcessor,
   int hostWritesPosted() const { return hostWrites_.load(); }
   // Test builds: samples the engine thread rendered, and its largest render() call.
   long long fallbackSamples() const { return fallbackSamples_.load(); }
+  // Test builds: the end of the time the last processBlock covers (§9.4 counts 50 ms from it).
+  double audioCoveredUntilMs() const { return lastAudioMs_.load(); }
   int maxFallbackChunk() const { return maxFallbackChunk_.load(); }
 
  private:

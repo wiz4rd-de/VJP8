@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cstring>
 #include <thread>
+#if !defined(_WIN32)
+#include <time.h>
+#endif
 #if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
 #include <immintrin.h>
 #endif
@@ -14,6 +17,19 @@ namespace vjp8plugin {
 
 namespace {
 double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
+// The time the calling thread has spent on a CPU (ms), for the render load (AC-PL3): it leaves out
+// the time the OS ran other threads, which on a busy or throttled machine can be longer than the
+// render itself. Windows has no fine-grained equivalent (GetThreadTimes counts in scheduler ticks of
+// about 15.6 ms), so there it is the wall clock.
+double threadCpuMs() {
+#if defined(_WIN32)
+  return nowMs();
+#else
+  timespec ts{};
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+  return 1000.0 * static_cast<double>(ts.tv_sec) + 1e-6 * static_cast<double>(ts.tv_nsec);
+#endif
+}
 constexpr int kFallbackChunk = 64;  // samples per engine-thread render() call
 constexpr double kSpinMs = 2.0;     // processBlock spins this long for the engine thread before yielding
 // A CPU hint inside a busy-wait loop.
@@ -115,7 +131,7 @@ void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
   }
   const int inside = inRender_.fetch_add(1) + 1;
   if (inside > maxConcurrent_.load()) maxConcurrent_.store(inside);
-  const double renderStart = nowMs();  // the render load excludes the wait above
+  const double renderStart = threadCpuMs();  // the render load excludes the wait above
   for (const auto meta : midi) inst_->midi(meta.data, meta.numBytes, meta.samplePosition);
   const int maxBlock = static_cast<int>(scratchL_.size());
   for (int pos = 0; pos < n; pos += maxBlock) {
@@ -132,7 +148,7 @@ void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
   inRender_.fetch_sub(1);
   rendering_.store(false, std::memory_order_release);
   renderCalls_.fetch_add(1);
-  const double load = (nowMs() - renderStart) / (1000.0 * n / rate_.load());
+  const double load = (threadCpuMs() - renderStart) / (1000.0 * n / rate_.load());
   if (load > worstLoad_.load()) worstLoad_.store(load);
 }
 
@@ -148,11 +164,13 @@ void Processor::run() {
     const double elapsed = now - last;
     last = now;
     const uint32_t callbacks = audioCallbacks_.load();
-    if (!prepared_ || now - lastAudioMs_.load() < 50.0) {
+    const double stoppedAt = lastAudioMs_.load() + 50.0;  // audio counts as stopped from here
+    if (!prepared_ || now < stoppedAt) {
       debt = 0.0;
       continue;
     }
-    debt += elapsed * rate_.load() / 1000.0;
+    // real-time pace from the moment audio counts as stopped, not from this thread's previous wake
+    debt += std::min(elapsed, now - stoppedAt) * rate_.load() / 1000.0;
     if (debt > rate_.load()) debt = rate_.load();  // never more than 1 s behind
     const int maxBlock = std::min({maxBlock_.load(), kFallbackChunk, static_cast<int>(fallbackL_.size())});
     while (debt >= 1.0 && !threadShouldExit() && audioCallbacks_.load() == callbacks) {
