@@ -178,6 +178,59 @@ test('AC-F9.1 split learn from the panel', async ({ page }) => {
   await expect.poll(async () => (await view(page)).splitLearn).toBe(false);
 });
 
+// F-9 / §5.6: the split point typed in Settings. After Enter the field shows the value that was set
+// (clamped), never the previous one, so leaving the field later commits nothing stale. Esc reverts
+// a typed value and closes Settings (R-U1, R-U2; DECISIONS.md).
+test('F-9 the split point typed in Settings: Enter, leaving the field and Esc', async ({ page }) => {
+  await start(page);
+  await page.keyboard.press('Alt+Comma');
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  const field = settings.locator('#split');
+  const label = settings.locator('.split span');
+  const typeSplit = async (text: string) => {
+    await field.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type(text);
+  };
+  await typeSplit('20');
+  await page.keyboard.press('Enter');
+  await expect(label).toHaveText('C#2 (37)');  // out of range: clamped
+  await expect(field).toHaveValue('37');
+  await typeSplit('64');
+  await page.keyboard.press('Enter');
+  await expect(label).toHaveText('E4 (64)');
+  await expect(field).toHaveValue('64');
+  // a click outside closes Settings; the field's blur keeps 64
+  await page.mouse.click(30, 30);
+  await expect(settings).toBeHidden();
+  await page.waitForTimeout(200);
+  expect((await view(page)).perf.splitPoint).toBe(64);
+
+  // leaving the field commits a typed value (here by Close)
+  await page.keyboard.press('Alt+Comma');
+  await expect(field).toHaveValue('64');
+  await typeSplit('70');
+  await settings.getByRole('button', { name: 'Close' }).click();
+  await expect(settings).toBeHidden();
+  await expect.poll(async () => (await view(page)).perf.splitPoint).toBe(70);
+
+  // Esc in the field: the typed value is reverted and Settings closes
+  await page.keyboard.press('Alt+Comma');
+  await expect(field).toHaveValue('70');
+  await typeSplit('50');
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await page.waitForTimeout(200);
+  expect((await view(page)).perf.splitPoint).toBe(70);
+  await page.keyboard.press('Alt+Comma');
+  await expect(field).toHaveValue('70');
+  // a non-number reverts
+  await typeSplit('abc');
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveValue('70');
+  expect((await view(page)).perf.splitPoint).toBe(70);
+});
+
 test('AC-F11.1 arpeggio buttons', async ({ page }) => {
   await start(page);
   await control(page, 'arpRange2').click();

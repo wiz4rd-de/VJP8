@@ -21,7 +21,9 @@
   let vw = $state(window.innerWidth), vh = $state(window.innerHeight);
   let webState = $state<{ noAudio: boolean; saveFailed: boolean }>({ noAudio: false, saveFailed: false });
   let midiProxy = $state<{ available: boolean; inputs: { id: string; name: string; enabled: boolean }[] } | null>(null);
-  let afterOpen: ((b: BankManager) => void) | null = null;
+  // What to do once the bank manager is there (a drop, TAPE SAVE/LOAD). Reactive, so the effect below
+  // also runs when the bank manager is already open (the overlay itself does not change then).
+  let afterOpen = $state.raw<((b: BankManager) => void) | null>(null);
 
   // Scale (§5.1, §4.5 Zoom): uniform fit, clamped to 50-200 %; on the web a zoom percentage caps it.
   const zoom = $derived(store.view?.settings.zoom ?? 0);

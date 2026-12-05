@@ -12,14 +12,35 @@
   const v = $derived(store.view);
   const setting = (id: string, val: number) => send({ t: 'setting', id, v: val });
   const perf = (id: string, val: number) => send({ t: 'perf', id, v: val, panel: false });
+  // The split-point field (§5.6, F-9) follows the view while nothing typed is pending. Enter or leaving
+  // the field commits a typed value (clamped to 37-96) and shows the value sent: the view arrives
+  // later, so reading it here would show (and on the next blur commit) the old split point.
+  // Non-numbers and Esc revert (R-U1); Esc then closes Settings (R-U2).
   let split = $state('');
+  let typed = false;  // not reactive: the effect below must not run again when it is cleared
   $effect(() => {
-    if (v && document.activeElement?.id !== 'split') split = String(v.perf.splitPoint);
+    if (v && !typed) split = String(v.perf.splitPoint);
   });
-  function commitSplit() {
-    const n = Math.round(Number(split));
-    if (Number.isFinite(n) && split.trim() !== '') perf('splitPoint', Math.max(37, Math.min(96, n)));
+  function revertSplit() {
+    typed = false;
     split = String(v?.perf.splitPoint ?? 60);
+  }
+  function commitSplit() {
+    if (!typed) return;
+    const n = Math.round(Number(split));
+    if (!Number.isFinite(n) || split.trim() === '') return revertSplit();
+    const val = Math.max(37, Math.min(96, n));
+    typed = false;
+    split = String(val);
+    perf('splitPoint', val);
+  }
+  function splitKey(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      revertSplit();  // the window's handler then closes the overlay
+      return;
+    }
+    e.stopPropagation();
+    if (e.key === 'Enter') commitSplit();
   }
   // Long MIDI device names: one line, shortened in the middle, full name in a tooltip (§8).
   const shortName = (s: string) => ([...s].length > 32 ? [...s].slice(0, 15).join('') + '…' + [...s].slice(-15).join('') : s);
@@ -64,7 +85,7 @@
       <label for="split">Split point</label>
       <div class="split">
         <input id="split" type="text" inputmode="numeric" bind:value={split} onblur={commitSplit}
-          onkeydown={(e) => { e.stopPropagation(); if (e.key === 'Enter') commitSplit(); }} />
+          oninput={() => (typed = true)} onkeydown={splitKey} />
         <span>{noteName(v.perf.splitPoint)} ({v.perf.splitPoint})</span>
       </div>
       <label for="channel">MIDI receive channel</label>
