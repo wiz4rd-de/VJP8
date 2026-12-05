@@ -19,7 +19,7 @@
   <div class="cheek left"></div>
   <div class="cheek right"></div>
   {#each SECTIONS as s (s.id)}
-    <div class="box" class:row1={s.y === 50} style="left:{s.x}px; top:{s.y}px; width:{s.w}px; height:{s.h}px">
+    <div class="box" class:row1={s.y === 50} data-section={s.id} style="left:{s.x}px; top:{s.y}px; width:{s.w}px; height:{s.h}px">
       {#if s.y === 50}
         <div class="header">{s.legend}</div>
       {:else if s.legend}
@@ -30,7 +30,7 @@
   {#each SECTIONS as s (s.id)}
     {#each s.controls as c (c.id)}
       {#if c.id === 'lfoRate'}
-        <div class="lfo-leds" data-root="lfoRate" style="left:{c.x - 22}px; top:{c.y - 36}px" aria-hidden="true">
+        <div class="lfo-leds" data-root="lfoRate" style="left:{c.x}px; top:{c.y - 40}px" aria-hidden="true">
           <span><i class:on={store.led(LED.LFO_LOWER)}></i>LOWER</span>
           <span><i class:on={store.led(LED.LFO_UPPER)}></i>UPPER</span>
         </div>
@@ -56,9 +56,9 @@
       {:else if c.kind === 'pad'}
         <Pad {c} />
       {:else if c.kind === 'text'}
-        <div class="text-led" data-root={c.id} style="left:{c.x - 30}px; top:{c.y - 18}px" aria-hidden="true">
+        <div class="text-led" data-root={c.id} style="left:{c.x - 30}px; top:{c.y - 14}px" aria-hidden="true">
           <i class:on={c.led !== undefined && store.led(c.led)}></i>
-          <span>{c.legend}</span>
+          <span>{c.lines}</span>
         </div>
       {/if}
     {/each}
@@ -75,11 +75,12 @@
     letter-spacing: 0.06em; text-align: center; line-height: 20px; border-bottom: 2px solid var(--accent); }
   .group { position: absolute; top: 3px; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 600;
     letter-spacing: 0.05em; color: var(--legend); }
-  .lfo-leds { position: absolute; display: flex; gap: 6px; font-size: 8px; }
+  .lfo-leds { position: absolute; display: flex; gap: 4px; font-size: 7px; transform: translateX(-50%); }
   .lfo-leds span, .text-led { display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .lfo-leds i, .text-led i { width: 6px; height: 6px; border-radius: 50%; background: var(--led-off); display: block; }
   .lfo-leds i.on, .text-led i.on { background: var(--led-on); box-shadow: 0 0 4px var(--led-on); }
-  .text-led { position: absolute; width: 60px; font-size: 9px; font-weight: 600; text-align: center; }
+  .text-led { position: absolute; width: 60px; font-size: 9px; font-weight: 600; line-height: 9px; text-align: center; }
+  .text-led span { white-space: pre; }
   .text-button { position: absolute; width: 90px; height: 30px; background: var(--header); color: var(--legend);
     border: 1px solid var(--legend-dim); border-radius: 3px; font-size: 14px; font-weight: 600; letter-spacing: 0.05em; cursor: pointer; }
   .wordmark { position: absolute; font-family: 'Oswald', sans-serif; font-weight: 500; font-size: 40px; letter-spacing: 0.06em;

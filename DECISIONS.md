@@ -169,3 +169,13 @@ Baselines are kept per platform (`ui/tests/e2e/__screenshots__/<platform>/`). Th
 ## D-030 Web MIDI criteria in WebKit
 
 Safari has no Web MIDI (§9.2: "Safari 17+ with the computer keyboard only"). The Playwright tests that need MIDI input (AC-S3.3, AC-F14.1 through the page, the MIDI half of AC-B2) run in Chromium only; WebKit runs every other Playwright criterion. The core parts of these criteria run natively and under WASM.
+
+## D-0xx (layout) Spacing inside the panel boxes (§5.2, R-U1, §14 Visual details)
+
+- The §5.2 boxes, the control order and the fixed sizes (sliders 20 × 180 / 20 × 100, buttons 24 × 34 with LED, knobs 40 px) are unchanged. Inside each box the controls are packed left to right (`pack()` in `ui/src/layout.ts`): each neighbour pair is as far apart as their bodies and legends need, and the remaining width is shared out evenly between the gaps and the box edges. Widths come from measured Barlow Condensed 600 advance widths; `layout.ts` throws if a box cannot fit its controls with at least 2 px gaps.
+- In rows 1 and 3 every legend sits in one band above a common baseline, and the controls start at that baseline, so legends only meet legends and controls only meet controls. Legends are 9 px and wrap at 30 px (`KEY` / `FOLLOW`, `MEMORY` / `PROTECT`, `UPPER` / `ONLY`).
+- The tick scale 0–10 of every slider is drawn inside its 20 px track, one mark each side of the groove (the cap covers it). The numerals 0, 5 and 10 (7 px) stand left of the first slider of each run of adjacent sliders and serve the run.
+- A switch whose legend only lists its positions (INT/EXT, VCO-1 / BOTH / VCO-2, LFO / MANUAL / ENV-1, NORMAL / LOW FREQ, ENV-1 / ENV-2) shows the position labels and no legend above it; its ARIA name keeps the legend. The SLOPE positions read `−12` / `dB/OCT` and `−24` / `dB/OCT` on two lines.
+- Rotary selectors are a 32 px dial with the four positions on an arc above it (−45°, −15°, 15°, 45°), each an 11 × 10 px click target. VCO-1 RANGE shows `16'` `8'` `4'` `2'`; the waveform selectors show waveform icons, and ENV-1 POLARITY shows the envelope shape upright and inverted. The full position names stay in `aria-valuetext`, and hovering a position shows its name in the tooltip.
+- The LFO MODULATION pad is 48 × 48 px; the BENDER lever is 120 × 46 px.
+- `tests/e2e/layout.spec.ts` checks in Chromium and WebKit, in WHOLE, SPLIT and SPLIT with panel LOWER, at 100 % and 50 %, that no interactive area or text of one control meets another's, that a click at the centre of each interactive area reaches its own control, and that all text stays inside its box. It also clicks every switch and rotary position with the mouse.

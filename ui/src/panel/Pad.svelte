@@ -2,7 +2,7 @@
   // The LFO MODULATION pad (§5.2, R-E12): held from mouse-down until mouse-up anywhere, window
   // blur or editor close; with keyboard focus, Enter holds it while Enter is down.
   import { send } from '../bridge';
-  import type { Control } from '../layout';
+  import { GEO, type Control } from '../layout';
   import { store } from '../store.svelte';
   import { tip } from './controls.svelte';
 
@@ -44,8 +44,8 @@
 
 <svelte:window onpointerup={() => { if (mouse) { mouse = false; void send({ t: 'pad', src: 0, on: false }); } }} onblur={release} />
 
-<div class="pad" data-root={c.id} style="left:{c.x - 36}px; top:{c.y - 30}px">
-  <div class="legend">{c.legend}</div>
+<div class="pad" data-root={c.id} style="left:{c.x - 24}px; top:{c.y}px">
+  <div class="legend" style="bottom:{48 + GEO.legendGap}px">{c.lines}</div>
   <div class="surface" class:held={store.view?.pad} role="button" tabindex="0" aria-label={c.aria}
     aria-pressed={store.view?.pad ? 'true' : 'false'} data-control="pad"
     onpointerdown={down} onkeydown={key} onkeyup={keyup}
@@ -53,9 +53,10 @@
 </div>
 
 <style>
-  .pad { position: absolute; width: 72px; display: flex; flex-direction: column; align-items: center;  pointer-events: none; }
-  .legend { font-size: 10px; font-weight: 600; height: 22px; text-align: center; line-height: 10px; }
-  .surface { width: 56px; height: 56px; border-radius: 6px; background: #3a3836; cursor: pointer; pointer-events: auto;
+  .pad { position: absolute; width: 48px; height: 48px; pointer-events: none; }
+  .legend { position: absolute; left: 50%; transform: translateX(-50%); font-size: 9px; font-weight: 600; line-height: 9px;
+    text-align: center; white-space: pre; }
+  .surface { width: 48px; height: 48px; border-radius: 6px; background: #3a3836; cursor: pointer; pointer-events: auto;
     box-shadow: inset 0 -3px 0 rgba(0,0,0,0.4); }
   .surface.held { background: #57524c; }
 </style>

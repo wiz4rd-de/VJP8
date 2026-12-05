@@ -11,46 +11,57 @@ async function setField(page: Page, f: number, v: number) {
   await api(page).send({ t: 'field', f, v });
   await expect.poll(() => panelByte(page, f)).toBe(v);
 }
-async function drag(page: Page, id: string, dx: number, dy: number, mods: ('Control' | 'Meta')[] = []) {
+async function drag(page: Page, id: string, dx: number, dy: number, fine = false) {
   const c = await center(page, id);
   await page.mouse.move(c.x, c.y);
-  for (const m of mods) await page.keyboard.down(m);
+  if (fine) await page.keyboard.down('ControlOrMeta');
   await page.mouse.down();
   const steps = 10;
   for (let i = 1; i <= steps; i++) await page.mouse.move(c.x + (dx * i) / steps, c.y + (dy * i) / steps);
   await page.mouse.up();
-  for (const m of mods) await page.keyboard.up(m);
+  if (fine) await page.keyboard.up('ControlOrMeta');
 }
+// A real click at the centre of a switch or rotary position.
+async function clickPosition(page: Page, id: string, i: number) {
+  const b = (await page.locator(`[data-control="${id}"] .hit, [data-control="${id}"] .pos`).nth(i).boundingBox())!;
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+}
+const lever = async (page: Page) => (await api(page).view()).lever as number;
 
 test.describe('AC-U1.1 sliders, knobs, switches and the lever', () => {
-  test('drag, fine drag, wheel, shift-wheel, typed entry', async ({ page }) => {
-    await start(page);
-    await setField(page, 10, 100);
-    await drag(page, 'vcfFreq', 0, -20);
-    await expect.poll(() => panelByte(page, 10)).toBe(120);  // +20
-    await drag(page, 'vcfFreq', 0, -20, [process.platform === 'darwin' ? 'Meta' : 'Control']);
-    await expect.poll(() => panelByte(page, 10)).toBe(125);  // +5
-    const c = await center(page, 'vcfFreq');
-    await page.mouse.move(c.x, c.y);
-    await page.mouse.wheel(0, -100);
-    await expect.poll(() => panelByte(page, 10)).toBe(126);  // +1
-    await page.keyboard.down('Shift');
-    await page.mouse.wheel(0, -100);
-    await page.keyboard.up('Shift');
-    await expect.poll(() => panelByte(page, 10)).toBe(136);  // +10
-    // typing 12 clamps to 255; typing abc reverts
-    await control(page, 'vcfFreq').dblclick();
-    await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.type('12');
-    await page.keyboard.press('Enter');
-    await expect.poll(() => panelByte(page, 10)).toBe(255);
-    await control(page, 'vcfFreq').dblclick();
-    await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.type('abc');
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(100);
-    expect(await panelByte(page, 10)).toBe(255);
-  });
+  // The same gestures on a slider (VCF CUTOFF FREQ) and on a plain knob (SOURCE MIX).
+  for (const [id, f] of [['vcfFreq', 10], ['mix', 8]] as const) {
+    test(`drag, fine drag, wheel, shift-wheel, typed entry on ${id}`, async ({ page }) => {
+      await start(page);
+      await setField(page, f, 100);
+      await drag(page, id, 0, -20);
+      await expect.poll(() => panelByte(page, f)).toBe(120);  // +20
+      await drag(page, id, 0, -20, true);
+      await expect.poll(() => panelByte(page, f)).toBe(125);  // +5
+      const c = await center(page, id);
+      await page.mouse.move(c.x, c.y);
+      await page.mouse.wheel(0, -100);
+      await expect.poll(() => panelByte(page, f)).toBe(126);  // +1
+      await page.keyboard.down('Shift');
+      await page.mouse.wheel(0, -100);
+      await expect.poll(() => panelByte(page, f)).toBe(136);  // +10
+      await page.mouse.wheel(-100, 0);  // Shift+wheel reported on the X axis
+      await expect.poll(() => panelByte(page, f)).toBe(146);  // +10
+      await page.keyboard.up('Shift');
+      // typing 12 clamps to 255; typing abc reverts
+      await control(page, id).dblclick();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type('12');
+      await page.keyboard.press('Enter');
+      await expect.poll(() => panelByte(page, f)).toBe(255);
+      await control(page, id).dblclick();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type('abc');
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(100);
+      expect(await panelByte(page, f)).toBe(255);
+    });
+  }
 
   test('VCO-2 RANGE typed 7 and dragged 10 px; FINE typed 10', async ({ page }) => {
     await start(page);
@@ -69,24 +80,29 @@ test.describe('AC-U1.1 sliders, knobs, switches and the lever', () => {
     expect((await api(page).view()).upper.v[7]).toBe('+9.8');
   });
 
-  test('switch position click; lever drag and release outside; focused slider keys', async ({ page }) => {
+  test('switch and rotary position clicks; lever drag and release outside; focused slider keys', async ({ page }) => {
     await start(page);
-    // VCO-1 WAVEFORM rotary: click the SQUARE position; slope switch: click the lower position
-    await page.locator('[data-control="vco1Wave"] .pos').nth(3).dispatchEvent('pointerdown', { button: 0 });
+    // real mouse clicks: VCO-1 RANGE 2' and WAVEFORM SQUARE (the positions the review found covered),
+    // the SLOPE switch's top position (every position of every switch and rotary: layout.spec.ts)
+    await clickPosition(page, 'vco1Range', 3);
+    await expect.poll(() => panelByte(page, 27)).toBe(3);
+    await clickPosition(page, 'vco1Wave', 3);
     await expect.poll(() => panelByte(page, 28)).toBe(3);
-    const slope = (await page.locator('[data-control="vcfSlope"] .hit').nth(0).boundingBox())!;
-    await page.mouse.click(slope.x + 5, slope.y + slope.height / 2);
+    await clickPosition(page, 'vcfSlope', 1);
+    await expect.poll(() => panelByte(page, 32)).toBe(1);  // -24 dB (bottom)
+    await clickPosition(page, 'vcfSlope', 0);
     await expect.poll(() => panelByte(page, 32)).toBe(0);  // -12 dB (top)
-    // lever: drag 30 px -> +0.5, released outside the window -> 0
+    // lever: drag 30 px -> +0.5, then out of the window and released there -> 0
     const lv = await center(page, 'lever');
     await page.mouse.move(lv.x, lv.y);
     await page.mouse.down();
     await page.mouse.move(lv.x + 15, lv.y);
     await page.mouse.move(lv.x + 30, lv.y);
-    await expect.poll(async () => (await api(page).view()).lever).toBeCloseTo(0.5, 2);
-    await page.mouse.move(1819, 649);
+    await expect.poll(() => lever(page)).toBeCloseTo(0.5, 2);
+    await page.mouse.move(lv.x + 30, -40);  // above the viewport
+    await expect.poll(() => lever(page)).toBeCloseTo(0.5, 2);  // still held
     await page.mouse.up();
-    await expect.poll(async () => (await api(page).view()).lever).toBe(0);
+    await expect.poll(() => lever(page)).toBe(0);
     // a focused slider: Up, Shift+Up, End
     await setField(page, 11, 50);
     await control(page, 'vcfRes').focus();
@@ -96,6 +112,22 @@ test.describe('AC-U1.1 sliders, knobs, switches and the lever', () => {
     await expect.poll(() => panelByte(page, 11)).toBe(61);
     await page.keyboard.press('End');
     await expect.poll(() => panelByte(page, 11)).toBe(255);
+  });
+
+  test('the lever held by an arrow key springs back on blur of the lever and of the window', async ({ page }) => {
+    await start(page);
+    await control(page, 'lever').focus();
+    await page.keyboard.down('ArrowRight');
+    await expect.poll(() => lever(page)).toBe(1);
+    await control(page, 'vcfRes').focus();  // the lever loses focus, the key still down
+    await expect.poll(() => lever(page)).toBe(0);
+    await page.keyboard.up('ArrowRight');
+    await control(page, 'lever').focus();
+    await page.keyboard.down('ArrowLeft');
+    await expect.poll(() => lever(page)).toBe(-1);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));  // the window loses focus
+    await expect.poll(() => lever(page)).toBe(0);
+    await page.keyboard.up('ArrowLeft');
   });
 });
 
