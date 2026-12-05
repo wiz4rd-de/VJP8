@@ -32,6 +32,8 @@ class Assigner {
 
   void noteOn(KeyRef key, int velocity);
   void noteOff(KeyRef key);
+  // Note-offs for every key of one source that is down (closing the editor releases its keys).
+  void releaseSource(uint16_t src);
 
   // F-8 step 1 on all pools: gates off, lists cleared, keys down become stale.
   void clearAll();

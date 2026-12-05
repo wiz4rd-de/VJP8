@@ -2,6 +2,8 @@
 // desktop editor (JUCE WebBrowserComponent).
 export interface Host {
   readonly platform: 'web' | 'desktop';
+  // Desktop: true in the standalone app, which has the device selector (§5.6).
+  readonly standalone?: boolean;
   // Sends one UI message (src/bridge.h handleUiMessage) and returns the reply, if any.
   send(msg: Record<string, unknown>): Promise<Record<string, unknown> | null>;
   // Registers the callback for bank-manager notices.

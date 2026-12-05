@@ -184,6 +184,7 @@ double Engine::deviationCents(const Vco& v, double volts, int kn) const {
 }
 
 void Engine::computunePass() {
+  ++tunePasses_;
   for (Voice& v : voices)
     for (Vco& o : v.vco) {
       const double va = vdacFor(o, 24), vb = vdacFor(o, 84);

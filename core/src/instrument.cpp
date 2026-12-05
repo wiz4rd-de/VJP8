@@ -103,6 +103,7 @@ struct Instrument::Impl {
     s.samples = core.engine.sampleCounter();
     s.loadSeq = appliedLoad;
     s.latency = core.engine.latencySamples();
+    s.tunePasses = core.engine.computunePasses();
     snaps.publish();
     publishedGen = core.modelGen;
     lastPublish = s.samples;

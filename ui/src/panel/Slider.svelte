@@ -1,6 +1,6 @@
 <script lang="ts">
   import { GEO, type Control } from '../layout';
-  import { byteOf, flushNow, sendTyped, setByte, textOf, tip, tooltipFor } from './controls.svelte';
+  import { byteOf, flushNow, gesture, sendTyped, setByte, textOf, tip, tooltipFor } from './controls.svelte';
 
   let { c }: { c: Control } = $props();
   const height = $derived(c.short ? 100 : 180);
@@ -18,6 +18,7 @@
     startByte = byte;
     fine = e.ctrlKey || e.metaKey;
     local = byte;
+    gesture(c.binding!, true);
     setByte(c.binding!, byte);  // a mouse-down is panel input, also without movement
     e.preventDefault();
   }
@@ -39,6 +40,7 @@
   function up() {
     if (local === null) return;
     flushNow();
+    gesture(c.binding!, false);
     local = null;
   }
   function wheel(e: WheelEvent) {

@@ -19,7 +19,7 @@ export function desktopHost(): Host | null {
   let seq = 0;
   const replies = new Map<number, (r: Record<string, unknown> | null) => void>();
   let noticeCb: (n: { notice: number; req: number }) => void = () => {};
-  let status = '';
+  let status = $state('');  // reactive: the Settings status line updates while open
   backend.addEventListener('vjp8View', (p) => store.apply(String(p)));
   backend.addEventListener('vjp8Notice', (p) => {
     for (const n of JSON.parse(String(p)) as { notice: number; req: number }[]) noticeCb(n);
@@ -40,6 +40,7 @@ export function desktopHost(): Host | null {
   void call({ t: 'connect' });  // the native side answers with the complete state (R-S3)
   return {
     platform: 'desktop',
+    standalone: (juce.initialisationData.vjp8Standalone as unknown[] | undefined)?.[0] === true,
     send: call,
     onNotice: (cb) => (noticeCb = cb),
     openFile: async () => (await call({ t: 'openFile' })) as unknown as string | null,

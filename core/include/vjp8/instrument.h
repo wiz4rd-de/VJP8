@@ -51,6 +51,7 @@ enum class CmdType : uint8_t {
   LoadBank,     // a: payload index (a Bank); c: request id
   FileError,    // a file could not be read or was malformed: Er
   ExportDone,   // an export succeeded: the DATA CHECK LED
+  ReleaseUi,    // the editor closed: computer-keyboard notes, the pad, the Space pedal and the lever are released
 };
 
 struct Command {

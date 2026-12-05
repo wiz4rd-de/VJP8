@@ -77,7 +77,7 @@
       <input id="protect" type="checkbox" checked={v.perf.memProtect === 1}
         onchange={(e) => perf('memProtect', e.currentTarget.checked ? 1 : 0)} />
     </div>
-    <div class="devices">
+    {#if host().platform === 'web' || host().standalone}<div class="devices">
       <h3>Devices</h3>
       {#if host().platform === 'desktop'}
         <button onclick={() => host().openDevices()}>Audio/MIDI devices…</button>
@@ -93,7 +93,7 @@
           <p>No MIDI inputs.</p>
         {/each}
       {/if}
-    </div>
+    </div>{/if}
     <div class="status" role="status">{status}</div>
   {/if}
   <button class="close" onclick={onclose}>Close</button>

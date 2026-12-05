@@ -28,4 +28,19 @@ if(NOT EMSCRIPTEN)
   add_test(NAME licence
     COMMAND "${Python3_EXECUTABLE}" -m unittest discover -s "${PROJECT_SOURCE_DIR}/tests/licence" -v
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(licence PROPERTIES ENVIRONMENT "VJP8_BUILD_DIR=${PROJECT_BINARY_DIR}")
+endif()
+
+# Plugin-side tests with the real AudioProcessor (AC-PL2, AC-PL3, AC-S1.1, AC-S2.1, AC-S3.1, ...).
+if(VJP8_BUILD_PLUGIN AND NOT EMSCRIPTEN)
+  add_library(vjp8_catch2_nomain STATIC "${PROJECT_SOURCE_DIR}/third_party/catch2/catch_amalgamated.cpp")
+  target_include_directories(vjp8_catch2_nomain PUBLIC "${PROJECT_SOURCE_DIR}/third_party/catch2")
+  target_compile_definitions(vjp8_catch2_nomain PUBLIC CATCH_AMALGAMATED_CUSTOM_MAIN)
+  target_compile_features(vjp8_catch2_nomain PUBLIC cxx_std_17)
+  add_executable(vjp8_plugin_tests "${CMAKE_CURRENT_SOURCE_DIR}/plugin/test_plugin.cpp"
+                                   "${CMAKE_CURRENT_SOURCE_DIR}/plugin/main.cpp")
+  target_link_libraries(vjp8_plugin_tests PRIVATE VJP8 vjp8_catch2_nomain)
+  target_compile_definitions(vjp8_plugin_tests PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 VJP8_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+  add_test(NAME plugin COMMAND vjp8_plugin_tests)
+  set_tests_properties(plugin PROPERTIES TIMEOUT 900)
 endif()

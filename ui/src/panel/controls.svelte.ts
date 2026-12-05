@@ -55,6 +55,13 @@ export function flushNow() {
   if (scheduled) flush();
 }
 
+// Drags report begin and end gestures to the host (R-S3; the desktop editor maps them to the host
+// parameter, the web page ignores them).
+export function gesture(b: Binding, on: boolean) {
+  if (b.k === 'byte' || b.k === 'switch') void send({ t: 'gesture', f: b.f, on });
+  else void send({ t: 'gesture', key: b.key, on });
+}
+
 export function sendTyped(b: Binding, text: string) {
   if (b.k === 'byte') void send({ t: 'typed', ctl: b.f, text });
   else if (b.k === 'perf') void send({ t: 'typed', ctl: b.key, text });

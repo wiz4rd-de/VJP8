@@ -134,6 +134,11 @@ void Assigner::noteOn(KeyRef key, int velocity) {
   keys_[numKeys_++] = e;
 }
 
+void Assigner::releaseSource(uint16_t src) {
+  for (int i = numKeys_ - 1; i >= 0; --i)
+    if (i < numKeys_ && keys_[i].key.src == src) noteOff(keys_[i].key);
+}
+
 void Assigner::noteOff(KeyRef key) {
   KeyEntry* e = findKey(key);
   if (!e) return;  // never taken, or below 24: ignored
