@@ -34,8 +34,9 @@ cp "$root/docs/LICENSES.md" "$stage/LICENSES.md"
 zip="$root/dist/$name.zip"
 rm -f "$zip"
 if [ "$platform" = "macOS" ]; then
-  # ditto keeps the bundles' symlinks, permissions and code signatures intact.
-  ditto -c -k --keepParent "$stage" "$zip"
+  # ditto keeps the bundles' symlinks, permissions and code signatures intact (extended attributes go
+  # to __MACOSX/, as with the Finder's Compress).
+  ditto -c -k --sequesterRsrc --keepParent "$stage" "$zip"
 elif command -v zip >/dev/null 2>&1; then
   (cd "$build/package" && zip -qry "$zip" "$name")
 elif command -v 7z >/dev/null 2>&1; then
