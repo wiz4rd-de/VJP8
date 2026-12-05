@@ -1,7 +1,6 @@
 #include "vjp8/instrument.h"
 
 #include <atomic>
-#include <mutex>
 
 #include "files/state.h"
 #include "src/core.h"
@@ -17,6 +16,26 @@ std::atomic<long> gTestLockCount{0};  // every lock the core takes (AC-E15.2)
 #endif
 
 namespace {
+// The reader-side lock of the state calls: a spinlock on an atomic flag, because the Wasm Workers
+// build has no std::mutex. Only reader threads (UI, host state calls) contend for it, never the
+// engine thread, and each holds it for a copy of the snapshot.
+class SpinLock {
+ public:
+  void lock() {
+    while (flag_.test_and_set(std::memory_order_acquire)) {
+    }
+  }
+  void unlock() { flag_.clear(std::memory_order_release); }
+
+ private:
+  std::atomic_flag flag_ = ATOMIC_FLAG_INIT;
+};
+struct Guard {
+  explicit Guard(SpinLock& l) : l_(l) { l_.lock(); }
+  ~Guard() { l_.unlock(); }
+  SpinLock& l_;
+};
+
 // Single-writer single-reader triple buffer: the writer never waits, the reader always gets
 // the newest complete value.
 template <class T>
@@ -64,7 +83,7 @@ struct Instrument::Impl {
 
   // Reader side (saveState, loadState, snapshot), serialised by readerMutex; never waits for the
   // engine thread.
-  mutable std::mutex readerMutex;
+  mutable SpinLock readerMutex;
   mutable bool haveFront = false;
   Model loaded;
   uint64_t loadedSeq = 0;
@@ -133,14 +152,14 @@ int Instrument::latencySamples() const { return impl_->latency.load(std::memory_
 
 void Instrument::snapshot(Snapshot& out) const {
   VJP8_COUNT_LOCK();
-  std::lock_guard<std::mutex> lock(impl_->readerMutex);
+  Guard lock(impl_->readerMutex);
   impl_->snaps.fetch();
   out = impl_->snaps.front();
 }
 
 void Instrument::saveState(StateBlob& b) const {
   VJP8_COUNT_LOCK();
-  std::lock_guard<std::mutex> lock(impl_->readerMutex);
+  Guard lock(impl_->readerMutex);
   impl_->snaps.fetch();
   const Snapshot& s = impl_->snaps.front();
   // The more recent of the last loaded state and the state at the end of the last render().
@@ -150,7 +169,7 @@ void Instrument::saveState(StateBlob& b) const {
 
 bool Instrument::loadState(const StateBlob& b) {
   VJP8_COUNT_LOCK();
-  std::lock_guard<std::mutex> lock(impl_->readerMutex);
+  Guard lock(impl_->readerMutex);
   impl_->snaps.fetch();
   const Snapshot& s = impl_->snaps.front();
   const Model& current = impl_->loadedSeq > s.loadSeq ? impl_->loaded : s.model;
