@@ -1,0 +1,46 @@
+// The editor (SPEC §5, §9.4 UI bridge): the UI bundle in a WebBrowserComponent; without WebView2 or
+// WebKitGTK a plain label (§5.7). The engine, MIDI, automation and state keep working either way.
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_extra/juce_gui_extra.h>
+
+#include <memory>
+
+#include "src/bridge.h"
+
+namespace vjp8plugin {
+
+class Processor;
+
+class Editor : public juce::AudioProcessorEditor, private juce::Timer {
+ public:
+  explicit Editor(Processor& p);
+  ~Editor() override;
+  void resized() override;
+  void paint(juce::Graphics& g) override;
+
+  // Test hook: handles one UI message as the web view would send it, returns the reply JSON.
+  juce::String handleForTest(const juce::String& json) { return handle(json); }
+  bool usesWebView() const { return web_ != nullptr; }
+
+ private:
+  void timerCallback() override;
+  juce::String handle(const juce::String& json);
+  void emit(const juce::Identifier& id, const juce::String& payload);
+  std::optional<juce::WebBrowserComponent::Resource> resource(const juce::String& url);
+  int fitWidth() const;
+
+  Processor& proc_;
+  std::unique_ptr<juce::WebBrowserComponent> web_;
+  std::unique_ptr<juce::Label> fallback_;
+  vjp8::ViewEncoder encoder_;
+  bool complete_ = true;
+  bool userResizing_ = false;
+  int lastZoom_ = -1;
+  std::unique_ptr<juce::FileChooser> chooser_;
+  std::map<int, juce::RangedAudioParameter*> gestures_;
+  juce::String lastStatus_;
+};
+
+}  // namespace vjp8plugin

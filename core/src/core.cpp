@@ -254,6 +254,13 @@ void Core::applyCommand(const Command& c) {
       }
       break;
     case CmdType::FileError: showMessage(Msg::Er); break;
+    case CmdType::ReleaseUi:
+      assigner.releaseSource(kSrcKeyboard);
+      for (int bit = 0; bit < 3; ++bit) setPadSource(bit, false);  // mouse, Enter, key 3
+      assigner.pedal(0, false);                                    // Space
+      leverDrag = false;
+      engine.setLever(0.0);
+      break;
     case CmdType::ExportDone:
       panel.dataCheck = true;
       panel.dataCheckStart = engine.sampleCounter();

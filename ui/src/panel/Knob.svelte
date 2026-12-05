@@ -1,6 +1,6 @@
 <script lang="ts">
   import { GEO, type Control } from '../layout';
-  import { byteOf, flushNow, rangeByte, rangePos, sendTyped, setByte, textOf, tip, tooltipFor } from './controls.svelte';
+  import { byteOf, flushNow, gesture, rangeByte, rangePos, sendTyped, setByte, textOf, tip, tooltipFor } from './controls.svelte';
 
   let { c }: { c: Control } = $props();
   const detented = $derived(c.detents === 37);
@@ -23,6 +23,7 @@
     startVal = val(byte);
     fine = e.ctrlKey || e.metaKey;
     local = byte;
+    gesture(c.binding!, true);
     setByte(c.binding!, byte);
     e.preventDefault();
   }
@@ -45,6 +46,7 @@
   function up() {
     if (local === null) return;
     flushNow();
+    gesture(c.binding!, false);
     local = null;
   }
   function wheel(e: WheelEvent) {
