@@ -1,0 +1,358 @@
+# VJP8 build report
+
+**Status (2026-12-05, `develop` at 387ae8e plus this report):** every slice is merged into `develop`, the full local suite passes, step 5 (manual testing) is complete, and pull request #11 (`develop` → `main`, "VJP8 0.1.0") is open and unmerged. Its CI run 47503861755 passed every job on macOS, Windows, Ubuntu and WASM, so every CI-only criterion below passed in CI. No criterion is reported as passed unless it ran.
+
+## 1. What was built
+
+- **`vjp8_core`** is a C++17 static library with no JUCE dependency. It contains:
+  - The sound engine: two halves of four voices, each half with its own LFO, noise source and edit buffer.
+  - Per voice: two VCOs with polyBLEP/BLAMP band-limiting, sync and cross-mod, then mixer, HPF, a 4-stage ZDF VCF with AC-coupled resonance and −12/−24 dB outputs, VCA and two envelopes. Oversampling is 2× or 4× with half-band decimators.
+  - Computune, voice variation, portamento, the LFO delay, pad and bender, and the output stage.
+  - Voice assignment (POLY 1/2, UNISON, SOLO, Hold, arpeggio INT/EXT) and MIDI receive.
+  - Panel logic: display, LEDs, WRITE, presets, split learn, TUNE and messages.
+  - The bank and NFC-normalised names, the `.vjp8` and `.vjp8bank` readers and their canonical writer, a state blob with CRC32, and the default bank.
+  - Own deterministic math functions, so builds are bit-identical across native and WASM.
+- **Plugin and standalone (JUCE 9.0.6):**
+  - VST3 and AU on macOS; VST3 on Windows and Linux.
+  - 98 host parameters and 64 programs.
+  - Any-thread state calls, and an engine thread that keeps the panel running when no audio runs.
+  - The standalone keeps its own `state.bin` and `bank.vjp8bank`.
+  - The editor is a `WebBrowserComponent` serving the embedded UI bundle. The §5.7 fallback label shows when no web view is available.
+- **UI** (Svelte 5 + TypeScript, one bundle for all builds): the front panel, bank manager, Settings, tooltips and typed entry, the computer-keyboard map, shortcuts, and accessibility (modal overlays, focus order, contrast).
+- **Web:** the core runs under Emscripten in a Wasm Audio Worklet, with a main-thread fallback when no audio runs. The page has a start card, IndexedDB persistence and Web MIDI (with the §10 test double).
+- **Tools:**
+  - Native and WASM benchmarks.
+  - `tools/capture` for the hardware comparison of §15.4.
+  - The licence and branding checks.
+  - Packaging and smoke scripts.
+  - The two CI workflows of §15.1, with the exact triggers given there.
+
+## 2. How to run
+
+README.md has the full commands. These are the same lines `ci.yml` runs (AC-B1):
+
+```sh
+git clone --recurse-submodules https://github.com/wiz4rd-de/VJP8.git && cd VJP8
+npm ci --prefix ui && npm run build --prefix ui
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVJP8_BUILD_PLUGIN=ON -DVJP8_BUILD_TESTS=ON
+cmake --build build --config Release --parallel 4
+tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure
+tools/ci/run_with_display.sh tools/pluginval.sh build VST3   # and: tools/pluginval.sh build AU (macOS)
+tools/wasm_tests.sh                                          # Catch2 suite under emcc/Node
+web/build.sh && npm run build --prefix ui && npm run web     # web page on http://localhost:5173
+npm test --prefix ui; npm run check --prefix ui; tools/ci/run_with_display.sh npm run e2e --prefix ui
+tools/bench/run_native.sh build; tools/bench/run_wasm.sh     # add --enforce for the CI limits
+```
+
+After the build, the bundles are in `build/plugin/VJP8_artefacts/Release/` (`Standalone/`, `VST3/`, `AU/`).
+
+## 3. Test results (local, macOS arm64)
+
+The full local suite ran from a fresh clone of `develop` at f7cea02 using the README commands; logs are in `scratchpad/logs/`. After that, PRs #9 and #10 changed only the UI, plugin, README and scripts. `core/` is unchanged since f7cea02. Each of those PRs ran the affected suites on its branch before merging.
+
+| Suite | Result |
+| --- | --- |
+| Core, Catch2 native (`ctest core`) | 91/91 test cases (100 %), f7cea02 |
+| Core, Catch2 under WASM (Node 26) | 91/91 test cases, 19,183 assertions (100 %), f7cea02. The tests run with identical expectations. |
+| Licence, branding and README checks (`ctest licence`, Python) | 7/7 |
+| Plugin, Catch2 with the real `AudioProcessor` (`ctest plugin`) | 18/18 at f7cea02. 20/20 on `fix/step5b` (PR #10 added 2). |
+| pluginval 1.0.4, strictness 5 | VST3: SUCCESS. AU: SUCCESS. |
+| Vitest | 18/18 (4 files) |
+| svelte-check | 0 errors, 0 warnings (319 files) |
+| Playwright, Chromium + WebKit | 106 passed, 6 skipped, 0 failed, on `fix/step5b` (PR #10). The clean clone of f7cea02 gave 94 passed, 6 skipped, run twice with no flakes. |
+| Packaging and smoke tests | The macOS and Web zips were built. `smoke_web.sh` passed on macOS. `smoke_linux.sh` passed in Ubuntu 24.04 under Docker. |
+
+The 6 Playwright skips are all in WebKit:
+- AC-S3.3 and AC-F14.1: Safari has no Web MIDI (§9.2, D-030).
+- The 4 AC-SC1 screenshot tests: AC-SC1 is defined for Chromium only.
+
+### Benchmarks (§9.1, AC-N1.1)
+
+Setup: WHOLE, UNISON, 8 voices, 2×, 48 kHz, 10 s; median of 5 runs.
+
+| Build | % of real time | µs per 128-sample block |
+| --- | --- | --- |
+| Native, macOS arm64, Apple clang 21 (f7cea02) | 5.19 % (runs 5.45/5.18/5.19/5.17/5.23) | 138.4 |
+| WASM, Node 26 (f7cea02) | 5.74 % | 153.1 |
+| Native, before the slice-7 optimisation (D-034) | 8.6 % | 230 |
+| Linux x86-64, GCC 13, emulated in Docker (informal) | 8.36 % | 222.9 |
+| **CI**, GitHub `ubuntu-24.04`, native (limit < 20 %), run 47503861755 | 10.56 % | 281.6 |
+| **CI**, GitHub `ubuntu-24.04`, WASM in Node 22 (limit < 60 %), run 47503861755 | 16.77 % | 447.2 |
+
+## 4. Acceptance criteria (SPEC §13)
+
+**Where criteria run.** The build machine is macOS arm64 (D-001). By §13 that makes the macOS criteria local: the macOS build, AU, and pluginval for both formats on macOS. The Linux-only parts move to CI:
+- the Ubuntu build;
+- VST3 under xvfb;
+- the Linux side of AC-E1.3;
+- AC-SC1 against the Linux baselines;
+- AC-B1 on Ubuntu.
+
+The Windows build, the cross-OS comparison of AC-E1.3 and the AC-N1.1 thresholds are CI-only by §13 itself.
+
+What the table's labels mean:
+- **"native + WASM"** means the same Catch2 test ran natively and under WASM.
+- **"PW"** means Playwright in Chromium and WebKit on macOS.
+- **"Passed locally"** refers to the runs in §3.
+
+CI re-runs every local criterion on Ubuntu, and the Catch2 and plugin criteria also on Windows and as a macOS universal build; all of them passed in CI run 47503861755 and are not repeated in each row.
+
+| ID | Where | Test (ID in the test name) | Status |
+| --- | --- | --- | --- |
+| AC-E1.1 | Local, native + WASM | `tests/engine/test_rates.cpp` | Passed locally |
+| AC-E1.2 | Local, native + WASM | `tests/engine/test_rates.cpp` | Passed locally |
+| AC-E1.3 | Local: macOS native = WASM, bit for bit. CI: Linux and Windows against the same goldens (cross-OS). | `tests/golden/test_goldens.cpp`, goldens in `tests/golden/e13_renders.txt` | Local part: passed. Cross-OS: passed in CI run 47503861755 (Ubuntu and Windows match the committed goldens). |
+| AC-E1.4 | Local, native + WASM (core); plugin test (latency reported to the host) | `tests/engine/test_halves.cpp`, `tests/plugin/test_plugin.cpp` | Passed locally |
+| AC-E2.1, AC-E2.2 | Local, native + WASM | `tests/engine/test_levels.cpp` | Passed locally |
+| AC-E3.1, AC-E3.2, AC-E3.3, AC-E3.5 | Local, native + WASM | `tests/engine/test_keycv.cpp` | Passed locally |
+| AC-E3.4 | Local, native + WASM | `tests/engine/test_keycv.cpp`, `tests/panel/test_flows.cpp` | Passed locally |
+| AC-E4.1 | Local, native + WASM | `tests/engine/test_vco.cpp` | Passed locally |
+| AC-E4.2, AC-E4.3, AC-E4.4 | Local, native + WASM | `tests/engine/test_keycv.cpp` | Passed locally |
+| AC-E5.1, AC-E5.4 | Local, native + WASM | `tests/engine/test_vco.cpp` | Passed locally |
+| AC-E5.2, AC-E5.3 | Local, native + WASM | `tests/engine/test_keycv.cpp` | Passed locally |
+| AC-E6.1 | Local, native + WASM | `tests/engine/test_vco.cpp` | Passed locally |
+| AC-E7.1 | Local, native + WASM | `tests/engine/test_filters.cpp` | Passed locally |
+| AC-E8.1 – AC-E8.4 | Local, native + WASM | `tests/engine/test_filters.cpp` | Passed locally |
+| AC-E9.1 | Local, native + WASM | `tests/engine/test_vca_env.cpp`, `tests/engine/test_halves.cpp` (velocity part) | Passed locally |
+| AC-E10.1 – AC-E10.4 | Local, native + WASM | `tests/engine/test_vca_env.cpp` | Passed locally |
+| AC-E11.1 – AC-E11.3 | Local, native + WASM | `tests/engine/test_halves.cpp` | Passed locally |
+| AC-E12.1 | Local, native + WASM | `tests/engine/test_halves.cpp` | Passed locally |
+| AC-E13.1, AC-E13.2 | Local, native + WASM | `tests/engine/test_halves.cpp` | Passed locally |
+| AC-E14.1 | Local, native + WASM | `tests/engine/test_halves.cpp` | Passed locally |
+| AC-E15.1 | Local, native + WASM | `tests/engine/test_halves.cpp` | Passed locally |
+| AC-E15.2, AC-E15.3 | Local, native + WASM | `tests/engine/test_realtime.cpp` | Passed locally (for the lock and log coverage of AC-E15.2, see D-025) |
+| AC-A1.1 – AC-A4.3 (9) | Local, native + WASM | `tests/assign/test_assign.cpp` | Passed locally |
+| AC-M1.1 – AC-M1.3 | Local, native + WASM | `tests/assign/test_midi.cpp` | Passed locally |
+| AC-M2.1 | Local, native + WASM; PW in Chromium (never sends MIDI) | `tests/assign/test_midi.cpp`, `ui/tests/e2e/pages.spec.ts` | Passed locally |
+| AC-P1.1 | Local, PW | `ui/tests/e2e/controls.spec.ts` | Passed locally |
+| AC-P2.1 | Local, native + WASM | `tests/panel/test_flows.cpp` | Passed locally |
+| AC-P3.1 | Local, native + WASM | `tests/panel/test_panel_matrix.cpp`, golden `tests/golden/panel_matrix.txt` | Passed locally |
+| AC-P3.2 | Local, native + WASM; PW | `tests/panel/test_flows.cpp`, `ui/tests/e2e/flows.spec.ts` | Passed locally |
+| AC-P4.1 | Local, native + WASM; plugin test (host strings); PW | `tests/panel/test_format_bridge.cpp`, `tests/plugin/test_plugin.cpp`, `ui/tests/e2e/controls.spec.ts` | Passed locally |
+| AC-P6.1 | Local, native + WASM | `tests/panel/test_flows.cpp` | Passed locally |
+| AC-F1.1 | Local: plugin test (standalone); PW (web) | `tests/plugin/test_plugin.cpp`, `ui/tests/e2e/pages.spec.ts` | Passed locally |
+| AC-F3.1, AC-F4.1, AC-F5.1, AC-F6.1, AC-F6.2, AC-F8.1, AC-F9.1, AC-F11.1, AC-F12.1 | Local, native + WASM; PW | `tests/panel/test_flows.cpp`, `ui/tests/e2e/flows.spec.ts` | Passed locally |
+| AC-F4.2 | Local, native + WASM | `tests/panel/test_flows.cpp` | Passed locally |
+| AC-F13.1 | Local, native + WASM; plugin test; PW | `tests/panel/test_files_state.cpp`, `tests/plugin/test_plugin.cpp`, `ui/tests/e2e/bank.spec.ts` | Passed locally |
+| AC-F14.1 | Local, native + WASM; PW in Chromium only (D-030) | `tests/panel/test_flows.cpp`, `ui/tests/e2e/flows.spec.ts` | Passed locally. Skipped in WebKit (no Web MIDI). |
+| AC-F15.1 | Local: plugin test (standalone); PW (web) | `tests/plugin/test_plugin.cpp`, `ui/tests/e2e/persistence.spec.ts` | Passed locally |
+| AC-D1.1, AC-D1.2, AC-D3.1, AC-D4.2, AC-D6.1 | Local, native + WASM | `tests/panel/test_files_state.cpp` | Passed locally |
+| AC-D4.1 | Local, native + WASM; PW (the `Er` of the real load path) | `tests/panel/test_files_state.cpp`, `tests/panel/test_format_bridge.cpp`, `ui/tests/e2e/bank.spec.ts` | Passed locally |
+| AC-D7.1 | Local, native + WASM | `tests/panel/test_flows.cpp` | Passed locally |
+| AC-PL1 | Local: VST3 and AU on macOS. CI: VST3 on Windows and Linux (xvfb), VST3 and AU in the macOS universal build. | `tools/pluginval.sh` (strictness 5). Step names in `ci.yml` carry "AC-PL1"; this is not a ctest test. | macOS VST3 and AU: passed locally. Windows and Linux VST3, and the macOS universal VST3 + AU: passed in CI run 47503861755. |
+| AC-PL2, AC-PL3, AC-S2.1, AC-S3.1 | Local, plugin test | `tests/plugin/test_plugin.cpp` | Passed locally |
+| AC-S1.1 | Local, plugin test (real `AudioProcessor`) and native + WASM core part | `tests/plugin/test_plugin.cpp`, `tests/panel/test_flows.cpp` | Passed locally |
+| AC-S3.2 | Local, native + WASM; PW | `tests/panel/test_format_bridge.cpp`, `ui/tests/e2e/persistence.spec.ts` | Passed locally |
+| AC-S3.3 | Local, PW in Chromium only (D-030) | `ui/tests/e2e/persistence.spec.ts` | Passed locally. Skipped in WebKit (no Web MIDI). |
+| AC-S3.4 | Local: plugin test (standalone, plugin, handover); PW (web, failed audio context) | `tests/plugin/test_plugin.cpp`, `ui/tests/e2e/persistence.spec.ts` | Passed locally |
+| AC-K1.1 | Local, Vitest | `ui/src/keyboard.test.ts` | Passed locally |
+| AC-K2.1 | Local, Vitest; PW (real blur and text focus) | `ui/src/keyboard.test.ts`, `ui/tests/e2e/flows.spec.ts` | Passed locally |
+| AC-K2.2 | Local: Vitest (key map), native + WASM (build default), plugin test (first open) | `ui/src/keyboard.test.ts`, `tests/panel/test_format_bridge.cpp`, `tests/plugin/test_plugin.cpp` | Passed locally |
+| AC-U1.1 | Local, PW; native + WASM (typed-entry parsing) | `ui/tests/e2e/controls.spec.ts`, `ui/tests/e2e/layout.spec.ts`, `tests/panel/test_format_bridge.cpp` | Passed locally |
+| AC-U2.1 | Local, PW | `ui/tests/e2e/flows.spec.ts` | Passed locally |
+| AC-U3.1 | Local, PW (axe-core, Tab order); Vitest (contrast) | `ui/tests/e2e/a11y.spec.ts`, `ui/src/theme.test.ts` | Passed locally |
+| AC-U4.1 | Local, PW | `ui/tests/e2e/controls.spec.ts` | Passed locally |
+| AC-SC1 | Chromium only, by definition. Local: macOS against the darwin baselines. CI: Linux against the Linux baselines (made in Docker, D-029). | `ui/tests/e2e/screens.spec.ts` | macOS Chromium: passed locally. Linux: passed in CI run 47503861755. |
+| AC-SC2, AC-SC3 | Local, PW | `ui/tests/e2e/pages.spec.ts` | Passed locally |
+| AC-L1.1 | Local; CI `licence` job | `tests/licence/test_licence_check.py` | Passed locally and in CI run 47503861755. |
+| AC-L4.1 / L5.1 | Local | `tests/licence/test_licences_doc.py`, `tests/licence/test_branding.py` (sources and built metadata) | Passed locally |
+| AC-B1 | Local: macOS and emcc, from a fresh clone of f7cea02, plus `test_readme.py` (README lines = `ci.yml` lines). CI: Windows and Ubuntu. | `tests/licence/test_readme.py` | macOS + emcc: passed locally. Windows and Ubuntu: passed in CI run 47503861755 (the README lines are the ci.yml lines). |
+| AC-B2 | Local, PW (Chromium + WebKit; the mocked Web MIDI part in Chromium only) | `ui/tests/e2e/pages.spec.ts` | Passed locally (port: see §5) |
+| AC-N1.1 | Numbers: local. Thresholds: CI only. | `tools/bench/` (prints `AC-N1.1`; `--enforce` checks the limits) | Numbers reported in §3. Thresholds: passed in CI run 47503861755 (native 10.56 %, WASM 16.77 %). |
+
+## 5. Criteria or parts not run locally, with the reason
+
+- **CI-only, all passed in CI run 47503861755:**
+  - the Windows build and its ctest, pluginval and package;
+  - the Ubuntu build, its ctest, VST3 pluginval under xvfb and the native benchmark threshold;
+  - the macOS universal build, VST3 and AU pluginval;
+  - the cross-OS AC-E1.3 comparison;
+  - AC-SC1 against the Linux baselines;
+  - the Linux Playwright run;
+  - the WASM suite under Node 22;
+  - the AC-N1.1 thresholds;
+  - AC-B1 on Windows and Ubuntu.
+- **WebKit:** Safari has no Web MIDI (D-030), so these parts run in Chromium only:
+  - AC-S3.3;
+  - AC-F14.1 through the page;
+  - the Web MIDI half of AC-B2.
+
+  Their core parts run natively and under WASM. AC-SC1 is defined for Chromium only, so its four tests are skipped in WebKit.
+- **AC-PL1 and AC-N1.1** have no ctest test with the ID in its name. They are script steps: `tools/pluginval.sh`, and `tools/bench` printing `AC-N1.1`. Both are named with their ID in `ci.yml`.
+- **AC-B2 port:** the criterion asks for 5173. The local Playwright runs used `VJP8_PW_PORT` (5873 and 5973), because the manual `npm run web` session held 5173 at the time. CI uses the default 5173.
+- **AC-B1:** after the clean-clone run, PRs #9 and #10 changed the README and the scripts. No second full clean-clone run is recorded; the branch runs and `test_readme.py` covered those changes.
+
+## 6. Process
+
+**Slices and reviews.** Slices 0–7 followed PLAN.md (§14 order). Each slice was built on its own branch from `develop`, passed the full local suite, was reviewed by `spec-reviewer`, and was merged by a PR into `develop` (PRs #1–#8). `stuck-slice-fixer` was never needed. Slices 0–4 were coded by the coordinating session itself. From slice 5 on, coding went to general-purpose subagents (Opus) in git worktrees. The coordinator read each diff, ran the gates and merged. The user-defined senior-engineer and QA agents were not used.
+
+| Slice | PR | Review rounds | Blocking findings per round | Notes |
+| --- | --- | --- | --- | --- |
+| 0 scaffold | #1 | 2 | 3, 0 | AC-L4.1/L5.1 tests, signing steps, CI pinning |
+| 1 voice | #2 | 2 | 4, 0 | retrigger and resonance-switch coverage, resonance law from constants |
+| 2 key CV | #3 | 2 | 1, 0 | observable TUNE pass and retrigger, all voices and keys |
+| 3 performance | #4 | 3 | 4, 1, 0 | counter kept through settings resets; denormal offset sign; stronger tests |
+| 4 panel | #5 | 2 | 4, 0 | host reports per parameter, stronger tests |
+| 5 UI and web | #6 | 3 | 12, 2, 0 | See below the table. |
+| 6 plugin | #7 | 4 | 6, 1, 1, 1 | See below the table. |
+| 7 bench | #8 | 1 | 1 | The README's Windows commands differed from CI, and the AC-B1 test was too weak. The fix was not re-reviewed. |
+
+Slice 5 findings:
+- Round 1: overlapping controls; the start-card click passed through; Space on buttons; edit plus reload within 1 s lost; the `L` mark in WHOLE; state loaded only after the gesture; five tests too weak (AC-U3.1, P4.1, U1.1, P1.1, U2.1, K2.1).
+- Round 2: a flash of first-run values before the saved state; `rE` lost behind the card.
+
+Slice 6 findings:
+- Round 1: editor size; MIDI dropped at the engine-thread handover; the WebKitGTK fallback label; a dead devices button; the AC-PL2 test; standalone criteria not tested in the standalone.
+- Rounds 2 and 3: silence at the handover; the engine thread running ahead of host blocks longer than 50 ms.
+- Round 4: the editor showed zeros before the complete view. The coordinator verified the round-4 fix with a test that fails without it; there was no fifth review round.
+
+**Step 5 (manual testing).** Every bug found here was fixed in PRs #9 and #10, with regression tests that fail before the fix.
+
+1. **Full suite and benchmarks** from a fresh clone of f7cea02 (§3).
+2. **Web, in real Chrome** (Claude in Chrome on `npm run web`):
+   - All §6 flows.
+   - Then a matrix: WHOLE, SPLIT and DUAL × the four assign modes (12 cells); the arpeggio in every mode and range per key mode, with pitch checked through the analyser; WRITE, protect, split, TUNE, bank and reload per key mode.
+   - A no-audio pass over F-1…F-12.
+   - All passed, with a clean console, apart from three bugs: the split-point field committed a stale value; a drop into an open bank manager was ignored; a click in the letterbox did not close an overlay.
+3. **Linux Standalone** (Ubuntu arm64 in Docker, Xvfb, driven with xdotool, no audio device): every flow that could be exercised passed. Five bugs:
+   - the Settings dropdowns were unreadable on WebKitGTK;
+   - a non-ASCII rename became `??`;
+   - focus was lost after a file dialog;
+   - the export notice used the suggested name;
+   - the export dialog failed when `~/Documents` was missing.
+4. **README fixes** from the clean-clone run (D-039).
+
+What could not be exercised by hand:
+- F-14 (no MIDI device).
+- Sound judged by ear: audio was checked only through analyser RMS and pitch.
+- The web page's file picker and downloads (F-13 load and export; the automated tests cover them).
+- The macOS Standalone visually: screen capture was refused, so only non-visual checks were possible.
+
+## 7. Pull request into `main` and CI
+
+- **PR #11**, `develop` → `main`, "VJP8 0.1.0": open and unmerged. Merging it runs `release.yml`, which publishes v0.1.0; that is the owner's decision.
+- **CI run 1** (47494593627): licence, tag and WASM/web passed; all three desktop jobs failed. Round 1 (PR #12, D-041): the Windows build lacked the WebView2 SDK (now fetched from nuget.org with a checksum at the first configure); the Linux plugin tests lacked the plugin's GTK/WebKitGTK include directories; a timing test misread a late runner on macOS; scripts kept LF for Git Bash; AC-PL1 and AC-N1.1 became ctest entries with their IDs.
+- **CI run 2** (47499567194): Ubuntu passed; macOS and Windows failed on timing tests that counted the runner's late wake-ups as engine lateness. Round 2 (PR #13, D-042): the tests measure gaps as the processor does; the engine thread's catch-up after a stop now counts from the 50 ms point (a real fix: it over-rendered by up to one wake interval); AC-PL3 measures render time as thread CPU time on macOS and Linux.
+- **CI run 3** (47503861755): **every job passed.**
+  - Desktop macOS (universal), Windows (MSVC), Ubuntu 24.04: ctest core, licence and plugin 3/3; pluginval VST3 (and AU on macOS) at strictness 5; packages built.
+  - Ubuntu: native benchmark 10.56 % of real time (281.6 µs per 128-sample block), limit 20 %.
+  - WASM and web: the Catch2 suite under WASM (91 cases, 19,183 assertions), Vitest 18/18, svelte-check, Playwright 106 passed / 6 skipped (Chromium + WebKit on Linux, AC-SC1 against the Linux baselines), WASM benchmark 16.77 % (447.2 µs), limit 60 %.
+  - Licence check and the free release tag `v0.1.0`.
+  - Release packages (artifacts): vjp8-macOS (17.4 MB), vjp8-Windows (8.1 MB), vjp8-Ubuntu (8.3 MB), vjp8-Web (0.2 MB). Signing and notarisation were skipped (no secrets).
+- This report is committed to `develop` after run 3, which starts one more CI run on PR #11; the report changes no code.
+
+## 8. Local environment differences
+
+- **Machine:** macOS 26 on arm64, not the Linux x64 that §13 assumes (D-001). Local builds are arm64 only; the universal binary is built only in CI.
+- **Node:** 26.13.0 locally, where §13 and CI use Node 22. A request to fetch Node 22 was denied and was not worked around (D-006). `tools/wasm_tests.sh` accepts `VJP8_NODE`.
+- **Toolchain:**
+  - CMake 4.4.5
+  - Apple clang 21.0.0 (Xcode 26.5)
+  - Emscripten 6.0.13 (CI pins the same)
+  - Playwright 1.65.2 (Chromium 159.0.8154.6, WebKit 27.2)
+  - pluginval 1.0.4
+  - JUCE 9.0.6
+  - Catch2 3.9.1
+- **Docker for Linux:**
+  - the Linux AC-SC1 baselines, in Playwright's `v1.65.2-noble` amd64 image;
+  - a Linux x86-64 GCC 13 check of the goldens and the benchmark (emulated);
+  - `smoke_linux.sh` in Ubuntu 24.04;
+  - the manual Linux Standalone run (arm64, Xvfb, xdotool);
+  - a Linux Playwright run during slice 5 (84 passed, 6 skipped).
+
+  None of these stands in for the CI-only criteria.
+
+## 9. Retuned D constants and spec conflicts
+
+- **Retuned D constants:** none. The only change to `core/jp/constants.h` corrected the provenance tags in two comments for the noise constants; the values are unchanged.
+- **Spec conflicts:** none was recorded in DECISIONS.md. Spec gaps were filled under the KICKOFF rule, as listed below.
+
+## 10. Decisions (DECISIONS.md D-001 … D-040)
+
+**Deviations of note:**
+- The build environment is macOS, so criteria moved between the local and CI lists (D-001).
+- Node 26 was used locally (D-006).
+- `-sENVIRONMENT=web,worker`: Emscripten 6.0.13 rejects the `audioworklet` value that §15.2 names (D-026).
+- The AC-E1.3 goldens are FNV-1a hashes rather than audio files (D-025).
+- AC-E15.2 counts allocations, the core's one lock, and writes to stdout/stderr, instead of interposing `pthread`/`printf` (D-025).
+- The Web MIDI criteria run in Chromium only (D-030).
+- `Command` is 40 bytes, not the recommended 32 (D-015).
+- AC-E3.3 runs the tuning part of `prepare()`, not a full `prepare()` (D-017).
+- The standalone's JUCE Options menu is hidden (D-033).
+- A JUCE Linux UTF-8 workaround is done in the page; JUCE is not patched (D-040).
+
+**Build, CI, tooling**
+- D-001: the macOS arm64 build environment, and which criteria it moves.
+- D-002: Catch2 is vendored, and the licence check also scans it.
+- D-004: own CMake layout instead of Pamplejuce.
+- D-005: CI jobs; the release job takes the PR head's last successful run.
+- D-006: Node 26 locally.
+- D-035: release zips and the smoke tests.
+- D-036: `tools/capture`.
+- D-037: README = `ci.yml` lines; the AC-B1 and AC-N1.1 tests.
+- D-039: README notes from the clean-clone run.
+
+**Engine and numerics**
+- D-003: own exp2, log2, sin/cos and tanh for bit-identical results.
+- D-007: 2-point polyBLEP/BLAMP with one oversampled sample of delay; about −78 dB worst alias against the required −70 dB.
+- D-008: Kaiser half-band FIRs of 143 and 27 taps, > 100 dB; latency 36 or 39 samples.
+- D-009: ZDF filter with Newton–Raphson on the feedback tanh; the 3.4 Hz coupling as a TPT one-pole.
+- D-010: control-rate snapshot and linear ramps.
+- D-011: cross-mod source and sync details.
+- D-018: before its first note a voice sits at Kn 24.
+- D-021: oversampling and variation resets keep the sample counter; CC5, CC7 and CC8 scaling.
+- D-034: rational [9/8] Padé tanh (max error 6.8e−6), bit-built exp2, filter reciprocals, voice-major order. The exp2 change moved 3 golden hashes, regenerated with that intended change; native, WASM and Linux agree.
+
+**Tests and measurement**
+- D-012: FFT segment lengths at the oversampled rate.
+- D-013: test-signal choices.
+- D-014: the test-build interface.
+- D-016: tolerances.
+- D-017: pitch measurement from phase accumulation; the AC-E3.3 procedure.
+- D-025: goldens as hashes; real-time checks.
+- D-029: per-platform screenshot baselines, Linux ones made in Docker; the LFO LEDs masked.
+- D-030: the WebKit Web MIDI skips.
+
+**Assignment, panel, files and state**
+- D-015: command and MIDI queues, the `at` field, a 16 KB state blob.
+- D-019: keys and sources, POLY ties, UNISON and SOLO, Hold, pad, lever, event order.
+- D-020: arpeggio details.
+- D-022: panel details (WRITE blink, EDITED dots, transients across `prepare()`).
+- D-023: NFC tables, strict JSON reader, canonical layout, default-bank generation.
+- D-024: snapshots through triple buffers, `loadState`/`saveState`, host-parameter change events.
+
+**UI and web**
+- D-026: the web build (flags, shared-memory instrument, main-thread fallback, Web MIDI ports, test-build analyser).
+- D-027: switch orientation, drag units, typed entry, tooltips.
+- D-028: value formats.
+- D-031: packed panel layout with no overlaps, checked by `layout.spec.ts`.
+- D-032: web start (state before the card, core frozen until the gesture), saving, modal overlays, keys, keyboard-play defaults.
+- D-038: Esc in the overlay text fields.
+- D-040: the scrim covers the letterbox; the dropdowns are drawn by the page; ASCII-escaped JSON from the desktop page; focus after file dialogs; export names.
+
+**Plugin and standalone**
+- D-033: host writes through the parameter listener; drag gestures; the no-audio engine thread (50 ms rule, renders of at most 64 samples, audio thread takes over at once); standalone `state.bin`; the editor bridge; web-view detection on Linux; window sizing; pluginval setup.
+
+## 11. Known gaps and risks
+
+- **Windows** was built, tested and packaged only in CI (run 47503861755); the WebView2 editor and the Windows focus path were never used interactively.
+- **Ubuntu x64** native ran in CI and in Docker; it was not used interactively on real hardware.
+- **AU:** validated on macOS arm64 locally and as a universal build in CI.
+- **The focus fix after file dialogs (D-040)** was tested only on Linux. The macOS (first responder) and Windows (WebView2 `MoveFocus`) paths are untested.
+- **JUCE Linux UTF-8:** the page escapes non-ASCII text because JUCE's WebKitGTK bridge reads UTF-8 as Latin-1 (D-040). This depends on JUCE's current behaviour. JUCE is unpatched, and other JUCE message paths were not audited.
+- **`release.yml`** runs only when PR #11 is merged, so the publish job itself has never run. Its smoke scripts did run locally (`smoke_web` on macOS, `smoke_linux` in Docker).
+- **Signing and notarisation** are skipped without secrets, so the packages are unsigned (§15.4).
+- **pluginval** is downloaded at run time (network, `curl`, `unzip`).
+- **The macOS Standalone** was not inspected visually. No output was judged by ear. F-14 has not been tried with a real MIDI device.
+- **Chrome profile:** manual testing changed the saved state of the Chrome profile at `localhost:5173` (slots 21/22, preset H).
+- **§15.4 human follow-ups** remain for a person to do:
+  - all hardware measurements (`tools/capture` is ready);
+  - real devices and browsers: Safari, Web MIDI devices, audio devices in the standalone, Firefox;
+  - signing credentials;
+  - public hosting with COOP/COEP;
+  - a trade-dress and name review, and replacing the bundle ID `com.marcofunk.vjp8` with an owned reverse domain.
+
+## 12. Open questions for the owner
+
+1. **Merging PR #11 publishes release v0.1.0.** That is your decision; the build will not merge it.
+2. **Default branch:** the repository's default branch was switched to `develop` "for now". Should it move back to `main` after the first release?
