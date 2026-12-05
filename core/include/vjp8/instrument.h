@@ -41,7 +41,16 @@ enum class CmdType : uint8_t {
   PedalSource,  // a: source (0 = Space), c: 1 down / 0 up
   Midi,         // a: MIDI input port, b: byte count (<= 16), text: the bytes
   SelectSlot,   // a: half (0 Upper, 1 Lower, 2 the panel half), b: slot 0..63
-  RecallPreset, // a: preset 0..7
+  RecallPreset, // a: preset 0..7 (not panel input: program change, bank-manager double-click)
+  Button,       // a: panel Button (panel/panel.h); flags bit 0: Shift held
+  HostProgram,  // a: host program 0..63 (§4.8 Host programs)
+  CopySlot,     // a: from slot, b: to slot (bank-manager row drop); c: request id
+  SlotToEdit,   // a: slot (row dropped on the edit-buffer target)
+  Rename,       // a: slot, text: the normalised name; c: request id
+  LoadPatch,    // a: payload index (a Slot); c: request id
+  LoadBank,     // a: payload index (a Bank); c: request id
+  FileError,    // a file could not be read or was malformed: Er
+  ExportDone,   // an export succeeded: the DATA CHECK LED
 };
 
 struct Command {
@@ -58,7 +67,13 @@ struct Command {
 
 enum class EvType : uint8_t {
   None = 0,
+  HostParam,     // b: host parameter index 0..97 (§4.8 order), c: its value (byte, or choice index)
+  ProgramNames,  // a slot name changed: the host's program names need updating
+  Notice,        // a: Notice, c: request id of the command that caused it
 };
+
+// Results of bank-manager commands (§5.5 notices).
+enum class Notice : uint8_t { Done = 0, Protected = 1 };
 
 struct Event {
   EvType type = EvType::None;
@@ -81,6 +96,7 @@ struct StateBlob {
 
 class Core;
 class Engine;
+struct Snapshot;
 
 class Instrument {
  public:
@@ -97,6 +113,17 @@ class Instrument {
   int latencySamples() const;
   void saveState(StateBlob&) const;
   bool loadState(const StateBlob&);  // any thread (State calls)
+
+  // Extensions beyond §9.4 (any thread unless noted).
+  // The latest state published by the engine thread for a UI (src/snapshot.h); the reader side is
+  // serialised internally, so any thread may call it.
+  void snapshot(Snapshot& out) const;
+  // Bank-manager loads: the parsed file travels in a preallocated payload (false: none free).
+  bool postPatchLoad(const Slot& slot, int requestId);
+  bool postBankLoad(const Bank& bank, int requestId);
+  // First-run default of Computer keyboard play (§4.5: on in the standalone and web, off in the
+  // plugin). Call before the first loadState().
+  void setKeyboardPlayDefault(bool on);
 
 #ifdef VJP8_TEST_BUILD
   // Test-build interface (§9.4 Test builds).

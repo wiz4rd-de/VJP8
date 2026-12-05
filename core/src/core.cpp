@@ -37,7 +37,7 @@ inline int ccByte(int v) { return (510 * v + 127) / 254; }
 }  // namespace
 
 Core::Core() {
-  model = firstRunModel(initBank(), true);
+  model = firstRun();
   inputs.perf = &model.perf;
   inputs.settings = &model.settings;
   updateInputs();
@@ -50,6 +50,8 @@ void Core::updateInputs() {
       model.perf.keyMode == KM_WHOLE ? &model.half[kUpper].patch : &model.half[kLower].patch;
 }
 
+Model Core::firstRun() const { return firstRunModel(defaultBank(), kbdPlayDefault_); }
+
 void Core::prepare(double hostRate, int /*maxBlock*/) {
   hostRate_ = hostRate;
   updateInputs();
@@ -59,6 +61,11 @@ void Core::prepare(double hostRate, int /*maxBlock*/) {
   engine.setPadHeld(false);
   midiHead_ = midiTail_ = 0;
   for (MidiParser& p : parsers_) p.reset();
+  // Panel transients survive prepare(); their timers restart with the new sample counter.
+  panel.msgStart = panel.writeStart = panel.splitStart = panel.pendingStart = 0;
+  panel.tuneStart = panel.dataCheckStart = 0;
+  hostParams(reported_);
+  reportedNames_ = namesGen;
 }
 
 void Core::resetEngine() {
@@ -105,8 +112,10 @@ void Core::controlBoundary(CommandQueue& q) {
     applyCommand(head_);
   }
   updateInputs();
+  panelTick();
   assigner.controlStep(k::kControlStep / hostRate_);
   engine.controlStep();
+  reportChanges(false);
 }
 
 void Core::render(float* L, float* R, int n, CommandQueue& q) {
@@ -122,26 +131,54 @@ void Core::render(float* L, float* R, int n, CommandQueue& q) {
 }
 
 void Core::applyCommand(const Command& c) {
+  touch();
+  const bool fromPanel = c.source == Source::Panel;
   switch (c.type) {
-    case CmdType::PatchField: setPatchField(c.a == 2 ? panelHalf() : c.a, c.b, c.c, c.source); break;
-    case CmdType::Perf: setPerf(static_cast<PerfId>(c.a), c.c, c.source); break;
-    case CmdType::Setting: setSetting(static_cast<SettingId>(c.a), c.c); break;
-    case CmdType::Tune:
-      engine.computunePass();
-      engine.drawPostTuneOffsets();
+    case CmdType::PatchField: {
+      if (fromPanel) beginPanelInput(-1);
+      const int half = c.a == 2 ? panelHalf() : c.a;
+      setPatchField(half, c.b, c.c, c.source);
+      if (c.source == Source::Host && half >= 0 && half <= 1 && c.b >= 0 && c.b < kNumFields) {
+        int cur[kNumHostParams];
+        hostParams(cur);
+        const int idx = (half == kUpper ? 0 : kNumFields) + c.b;
+        reported_[idx] = cur[idx];  // a host write is not reported back to the host (R-S3)
+      }
       break;
+    }
+    case CmdType::Perf: {
+      const PerfId id = static_cast<PerfId>(c.a);
+      if (fromPanel) {
+        // PANEL MODE LOWER is disabled in WHOLE: no effect, not panel input (§5.2).
+        if (id == PerfId::PanelMode && c.c == PM_LOWER && model.perf.keyMode == KM_WHOLE) break;
+        beginPanelInput(-1);
+      }
+      setPerf(id, c.c, c.source);
+      const int hi = perfHostIndex(id);
+      if (c.source == Source::Host && hi >= 0) {
+        int cur[kNumHostParams];
+        hostParams(cur);
+        reported_[2 * kNumFields + hi] = cur[2 * kNumFields + hi];  // only the written parameter
+      }
+      break;
+    }
+    case CmdType::Setting: setSetting(static_cast<SettingId>(c.a), c.c); break;
+    case CmdType::Tune: panelButton(BTN_TUNE, false); break;
     case CmdType::Note: noteFromSource(static_cast<uint16_t>(c.a), c.b, c.c); break;
     case CmdType::Lever:
+      if (fromPanel && (c.flags & 1) && !leverDrag) beginPanelInput(-1);  // a mouse-down on the lever
       leverDrag = (c.flags & 1) != 0;
       engine.setLever(std::max(-1.0, std::min(1.0, c.c / 1e6)));
       break;
-    case CmdType::PadSource: setPadSource(c.a, c.c != 0); break;
+    case CmdType::PadSource:
+      if (fromPanel && c.c) beginPanelInput(-1);
+      setPadSource(c.a, c.c != 0);
+      break;
     case CmdType::PedalSource: assigner.pedal(0, c.c != 0); break;
     case CmdType::Midi: {
       uint8_t bytes[16];
       const int n = std::max(0, std::min(16, c.b));
       std::memcpy(bytes, c.text, static_cast<size_t>(n));
-      // Applied at this boundary: parse straight into handling.
       const int port = std::max(0, std::min(kMidiPorts - 1, c.a));
       for (int i = 0; i < n; ++i)
         parsers_[port].feed(bytes[i], [&](uint8_t st, uint8_t d1, uint8_t d2) { handleMidi(port, st, d1, d2); });
@@ -149,6 +186,78 @@ void Core::applyCommand(const Command& c) {
     }
     case CmdType::SelectSlot: selectSlot(c.a == 2 ? panelHalf() : c.a, c.b); break;
     case CmdType::RecallPreset: recallPreset(c.a); break;
+    case CmdType::Button: panelButton(c.a, (c.flags & 1) != 0); break;
+    case CmdType::HostProgram:
+      // Selecting the program that equals the panel half's current slot does nothing (§4.8).
+      if (c.a >= 0 && c.a < kNumSlots && c.a != model.half[panelHalf()].slot) selectSlot(panelHalf(), c.a);
+      break;
+    case CmdType::CopySlot:
+      if (model.perf.memProtect) {
+        showMessage(Msg::Pr);
+        notice(Notice::Protected, c.c);
+      } else if (c.a >= 0 && c.a < kNumSlots && c.b >= 0 && c.b < kNumSlots) {
+        model.bank.slots[c.b] = model.bank.slots[c.a];
+        ++namesGen;
+        notice(Notice::Done, c.c);
+      }
+      break;
+    case CmdType::SlotToEdit:
+      if (c.a >= 0 && c.a < kNumSlots) {
+        HalfBuffer& h = model.half[panelHalf()];
+        h.patch = model.bank.slots[c.a].patch;
+        h.name = model.bank.slots[c.a].name;
+        h.manual = true;
+        h.edited = false;
+      }
+      break;
+    case CmdType::Rename:
+      if (model.perf.memProtect) {
+        showMessage(Msg::Pr);
+        notice(Notice::Protected, c.c);
+      } else if (c.a >= 0 && c.a < kNumSlots) {
+        Name n;
+        std::memset(n.c, 0, sizeof n.c);
+        std::memcpy(n.c, c.text, kNameMax);
+        model.bank.slots[c.a].name = n;
+        for (HalfBuffer& h : model.half)
+          if (h.slot == c.a && !h.manual) h.name = n;
+        ++namesGen;
+        notice(Notice::Done, c.c);
+      }
+      break;
+    case CmdType::LoadPatch:
+      if (payloads_ && c.a >= 0 && c.a < kPayloads) {
+        HalfBuffer& h = model.half[panelHalf()];
+        h.patch = payloads_->items[c.a].slot.patch;
+        h.name = payloads_->items[c.a].slot.name;
+        h.manual = true;
+        h.edited = false;
+        payloads_->release(c.a);
+        panel.dataCheck = true;
+        panel.dataCheckStart = engine.sampleCounter();
+        notice(Notice::Done, c.c);
+      }
+      break;
+    case CmdType::LoadBank:
+      if (payloads_ && c.a >= 0 && c.a < kPayloads) {
+        if (model.perf.memProtect) {
+          showMessage(Msg::Pr);
+          notice(Notice::Protected, c.c);
+        } else {
+          model.bank = payloads_->items[c.a].bank;
+          ++namesGen;
+          panel.dataCheck = true;
+          panel.dataCheckStart = engine.sampleCounter();
+          notice(Notice::Done, c.c);
+        }
+        payloads_->release(c.a);
+      }
+      break;
+    case CmdType::FileError: showMessage(Msg::Er); break;
+    case CmdType::ExportDone:
+      panel.dataCheck = true;
+      panel.dataCheckStart = engine.sampleCounter();
+      break;
     case CmdType::None: break;
   }
 }
@@ -156,6 +265,7 @@ void Core::applyCommand(const Command& c) {
 // ------------------------------------------------------------------ MIDI
 
 void Core::handleMidi(int port, uint8_t status, uint8_t d1, uint8_t d2) {
+  touch();
   if (status >= 0xF8) {
     if (status == 0xF8) assigner.midiClock();
     else if (status == 0xFA) assigner.midiStart();
@@ -189,10 +299,10 @@ void Core::noteFromSource(uint16_t src, int note, int velocity) {
     return;
   }
   if (note < 24 || note > 127) return;
-  if (splitLearn && note >= 37 && note <= 96 && !assigner.isDown(key)) {
+  if (panel.splitLearn && note >= 37 && note <= 96 && !assigner.isDown(key)) {
     // F-9: the note sets the split point, does not sound, and ends split learn.
     model.perf.splitPoint = static_cast<uint8_t>(note);
-    splitLearn = false;
+    panel.splitLearn = false;
     return;
   }
   assigner.noteOn(key, velocity);
@@ -252,7 +362,10 @@ void Core::setPatchField(int half, int field, int value, Source /*src*/) {
 void Core::setKeyMode(int v) {
   if (v == model.perf.keyMode) return;
   model.perf.keyMode = static_cast<uint8_t>(v);
-  if (v == KM_WHOLE) model.perf.panelMode = PM_UPPER;  // F-8 step 2
+  if (v == KM_WHOLE && model.perf.panelMode != PM_UPPER) {
+    model.perf.panelMode = PM_UPPER;  // F-8 step 2
+    panel.pendingDigit = 0;           // a panel-mode change drops a pending digit (F-8 step 3)
+  }
   assigner.keyModeChanged();
   updateInputs();
 }
@@ -266,6 +379,7 @@ void Core::setPerf(PerfId id, int value, Source /*src*/) {
     case PerfId::PanelMode: {
       const uint8_t pm = std::min<uint8_t>(v, 1);
       if (f.keyMode == KM_WHOLE && pm == PM_LOWER) break;  // LOWER is not available in WHOLE
+      if (pm != f.panelMode) panel.pendingDigit = 0;     // F-8 step 3
       f.panelMode = pm;
       break;
     }
@@ -389,6 +503,7 @@ void Core::recallPreset(int index) {
   selectSlot(kUpper, std::max(1, std::min(64, static_cast<int>(p.upper))) - 1);
   model.perf.panelMode = PM_UPPER;
   model.lastPreset = static_cast<int8_t>(index);
+  panel.pendingDigit = 0;  // F-5
 }
 
 }  // namespace vjp8

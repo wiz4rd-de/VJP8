@@ -1,0 +1,8 @@
+{
+  "slot": 2,
+  "name": "BRASS",
+  "bytes": {"vco2_fine": 140, "mix": 128, "vcf_freq": 92, "vcf_res": 30, "vcf_env": 150, "vcf_kf": 128,
+            "env1_a": 70, "env1_d": 130, "env1_s": 120, "env1_r": 90,
+            "env2_a": 45, "env2_d": 110, "env2_s": 210, "env2_r": 95, "lfo_rate": 150, "lfo_delay": 120, "vco_lfo": 6},
+  "switches": {"vco1_wave": 1, "vco2_wave": 1, "vcf_slope": 1}
+}

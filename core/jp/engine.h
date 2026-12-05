@@ -205,7 +205,6 @@ class Engine {
   double hostRate_ = 48000.0;
   int os_ = 2;
   uint64_t counter_ = 0;     // absolute host-sample counter since prepare()
-  uint64_t stepIndex_ = 0;   // control steps since prepare()
   double lever_ = 0.0;
   double leverPrev_ = 0.0;
   double outGPrev_[3] = {1.0, 1.0, 1.0}, outGCur_[3] = {1.0, 1.0, 1.0};  // gU, gL, volume
