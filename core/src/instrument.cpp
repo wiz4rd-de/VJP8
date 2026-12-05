@@ -27,7 +27,12 @@ bool Instrument::post(const Command& c) { return impl_->commands.push(c); }
 
 bool Instrument::pollEvent(Event&) { return false; }
 
-void Instrument::midi(const uint8_t*, int, int) {}
+void Instrument::midi(const uint8_t* bytes, int len, int sampleOffset) {
+  // The wrapper's stream (host, or the standalone's MIDI inputs) is port 16; the web page posts
+  // its Web MIDI inputs as Midi commands with ports 0..15.
+  const uint64_t at = impl_->core.engine.sampleCounter() + static_cast<uint64_t>(sampleOffset < 0 ? 0 : sampleOffset);
+  impl_->core.midiIn(16, bytes, len, at);
+}
 
 void Instrument::render(float* L, float* R, int n) {
   if (n <= 0) return;

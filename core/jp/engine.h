@@ -140,11 +140,13 @@ class Engine {
  public:
   Engine();
 
-  // Allocates for every setting and both oversampling factors; then resets.
+  // Allocates for every setting and both oversampling factors; then resets. `in` must outlive the engine.
   void prepare(double hostRate, const EngineInputs& in);
   // prepare() without allocation: voices stop, generators reseed, deviations are
   // redrawn and computune runs its two passes (R-E14, F-1). State is kept.
-  void reset();
+  // restartCounter: prepare() starts the absolute sample counter at 0; a settings-triggered
+  // reset keeps it running, so queued events keep their positions (R-E1).
+  void reset(bool restartCounter = true);
 
   // Renders n host samples. The caller splits blocks at control boundaries:
   // controlStep() is called at every boundary before the samples that follow it.
@@ -199,7 +201,7 @@ class Engine {
   void vcoStep(Voice& v, const Patch& p, double ca, double e1s, double duty, int half, double& w1,
                double& w2);
 
-  EngineInputs in_;
+  const EngineInputs* in_ = nullptr;  // owned by the core; follows key-mode changes
   double hostRate_ = 48000.0;
   int os_ = 2;
   uint64_t counter_ = 0;     // absolute host-sample counter since prepare()
@@ -207,7 +209,7 @@ class Engine {
   double lever_ = 0.0;
   double leverPrev_ = 0.0;
   double outGPrev_[3] = {1.0, 1.0, 1.0}, outGCur_[3] = {1.0, 1.0, 1.0};  // gU, gL, volume
-  double dcOff_ = k::kDenormalOffset;  // +/- 1e-20 alternating per control step
+  double dcOff_ = k::kDenormalOffset;  // +/- 1e-20 by the parity of the absolute control step
   Decimator decU_, decL_;
   fm::XorShift32 varGen_, tuneGen_;
   bool prepared_ = false;
@@ -217,7 +219,10 @@ class Engine {
 
  public:
 #ifdef VJP8_TEST_BUILD
+  double denormalOffset() const { return dcOff_; }
   double preVolume[2] = {0.0, 0.0};  // left, right of the last host sample before master volume and clip
+  // Names the first state variable holding a subnormal value, or nullptr (AC-E15.1).
+  const char* findSubnormal() const;
 #endif
 };
 

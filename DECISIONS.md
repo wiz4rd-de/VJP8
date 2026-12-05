@@ -82,3 +82,29 @@ Gains and levels given as "± 1 %" are checked as 1 % of the target value, and a
 ## D-018 The key of a voice before its first note (R-E3, R-E5)
 
 VCOs run from `prepare()` regardless of gates. Before a voice has played its first note, its key number is Kn 24 (middle C, 3 V), so its VCOs run at their middle-C pitch from `prepare()`. This sets the VCO phases at the first note-on and is pinned by the AC-E1.3 goldens.
+
+## D-019 Voice assignment details (§7.2, F-8, F-10, F-11)
+
+- **Keys and sources.** A key is (source, note). Sources: each MIDI input port and channel (the wrapper's stream through `midi()` is port 16; the web page's Web MIDI inputs are ports 0–15, posted as `Midi` commands), the computer keyboard, and the host. Up to 256 keys can be down at once; a note-on beyond that is ignored. A key that no pool takes (a full POLY or UNISON pool) is still remembered as down, so a second note-on of the same key is ignored as a duplicate and its note-off does nothing.
+- **POLY step 2 ties.** Among the voices whose key is up, never-used voices come first (lowest index), then the voice with the earliest gate-on; gate-on order is counted per event, so two gate-ons at the same control boundary keep their order.
+- **UNISON.** Each voice plays its key with that key's velocity; only voices whose key changed, or whose gate was off, are re-gated. **SOLO.** The list holds up to 256 keys; the voice plays the lowest Kn, with the velocity of the key that gated it on.
+- **LFO delay triggers** are checked immediately before a gate-on in a pool that the arpeggio does not play (the WHOLE pool triggers both halves); for the arpeggio pool, when the note list becomes non-empty.
+- **Hold.** A pool's held state is recomputed after every change of the HOLD settings, the pedal or the key mode; a hold end processes the pool as R-A3 says. The pedal's two sources are Space (bit 0) and CC64 (bit 1). CC123 clears both without touching the HOLD settings.
+- **Pad sources** are the mouse and Enter on the pad (two sources), key 3 and CC1; g_pad starts rising at the first press of any of them.
+- **Lever.** The UI sends lever moves as `Lever` commands with a "dragging" flag; while it is set, MIDI pitch bend is ignored (R-U1).
+- **Event order at a control boundary:** MIDI messages due at the boundary first (in arrival order), then commands (in queue order), then the arpeggio clock, then the engine's control step.
+
+## D-020 Arpeggio details (R-A4, F-11)
+
+- The step that starts a list is played after all of that boundary's events, so a chord that arrives at one boundary is one list (C-E-G arriving together starts with C in UP, G an octave up in DOWN with range 2).
+- A step always ends the previous step first; this matters only when FA restarts external clocking in the middle of a step.
+- Steps are key-downs of an internal source whose key number is the step's Kn; RANDOM draws the note index, then the octave, each as floor((u + 1)/2 × n), capped at n − 1.
+- In DUAL the note list is one list for both pools; each step is a key-down in both pools.
+- Turning the arpeggio off gates off and clears the pools that were the arpeggio pool, before the mode changes; turning it on does the same for the new arpeggio pool.
+
+## D-021 Resets, the arpeggio clock source and performance CCs (R-E1, R-A4, R-M1)
+
+- A change of oversampling or Voice variation acts like `prepare()` but keeps the absolute sample counter running, so MIDI and timed commands already queued keep their positions. `prepare()` itself restarts the counter and clears the queues.
+- `prepare()` and these resets stop the voices and count every pad and hold-pedal source as released (a source that is still physically held sends its next change as usual).
+- Changing the arpeggio clock between INT and EXT ends the step in progress; EXT then plays its next step on the next F8, INT at the next control boundary.
+- CC5 (portamento time), CC7 (master volume) and CC8 (balance) use the byte scaling of patch control changes, round(v × 255/127), so CC8 = 64 gives balance 129.

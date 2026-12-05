@@ -35,6 +35,13 @@ enum class CmdType : uint8_t {
   Perf,         // a: PerfId, c: value
   Setting,      // a: SettingId, c: value
   Tune,         // one computune pass at the next control boundary (F-12)
+  Note,         // a: source (kSrcKeyboard, kSrcHost, or a MIDI port * 16 + channel), b: note, c: velocity (0 = off)
+  Lever,        // c: lever x 1e6 (-1e6..1e6); flags bit 0: the mouse is dragging it (pitch bend ignored)
+  PadSource,    // a: source bit (0 mouse, 1 Enter, 2 key 3), c: 1 held / 0 released
+  PedalSource,  // a: source (0 = Space), c: 1 down / 0 up
+  Midi,         // a: MIDI input port, b: byte count (<= 16), text: the bytes
+  SelectSlot,   // a: half (0 Upper, 1 Lower, 2 the panel half), b: slot 0..63
+  RecallPreset, // a: preset 0..7
 };
 
 struct Command {
@@ -61,6 +68,11 @@ struct Event {
 };
 
 constexpr size_t kStateBlobMax = 16384;
+
+// A mono host bus gets (left + right) / 2 (R-E13).
+inline void monoFromStereo(const float* L, const float* R, float* M, int n) {
+  for (int i = 0; i < n; ++i) M[i] = (L[i] + R[i]) * 0.5f;
+}
 
 struct StateBlob {
   uint32_t size = 0;
