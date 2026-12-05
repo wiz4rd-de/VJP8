@@ -1,0 +1,32 @@
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--body);
+  color: var(--legend);
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+}
+body.scroll {
+  overflow: auto;
+}
+#app {
+  width: 100%;
+  height: 100%;
+}
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: 2px solid var(--legend);
+  outline-offset: 1px;
+}
+button {
+  font-family: inherit;
+}
