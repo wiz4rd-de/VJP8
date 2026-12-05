@@ -1,0 +1,68 @@
+// The engine's control laws (SPEC §7.1): how a patch byte or performance byte becomes the engine
+// quantity it controls. The engine computes its control values through these functions, so the
+// tooltip values (R-P4, core/panel/format.cpp) can be checked against the engine's own mapping
+// (AC-P4.1). The argument is the byte as a double (the engine passes the smoothed byte); each
+// function keeps the exact arithmetic the engine used inline, so renders are bit-identical.
+#pragma once
+
+#include "jp/constants.h"
+#include "jp/mathfn.h"
+
+namespace vjp8::law {
+
+inline double clamp(double x, double lo, double hi) { return x < lo ? lo : (x > hi ? hi : x); }
+
+// ---------------------------------------------------------------- LFO (R-E11)
+inline double lfoRateHz(double b) { return k::kLfoMinHz * fm::pow(k::kLfoRatio, b / 255.0); }  // before ldev
+inline double lfoDelaySec(double b) { return k::kLfoDelayMax * b / 255.0; }
+
+// ---------------------------------------------------------------- VCO (R-E4, R-E5)
+inline double vcoLfoModOct(double b) { return k::kVcoLfoModOct * (b / 255.0); }  // peak, per unit LFO
+inline double vcoEnvModOct(double b) { return k::kVcoEnvModOct * (b / 255.0); }  // per unit ENV-1
+inline double xmodOct(double b) { return k::kXmodOct * (b / 255.0); }            // per unit VCO-2 output
+inline double pwmDutySpan(double b) { return k::kPwmDutySpan * (b / 255.0); }    // duty above the centre at cv = b/255
+inline double pwmDuty(double b) { return k::kPwmDutyCentre + pwmDutySpan(b); }   // MANUAL duty, no deviation
+inline double vco2RangeSemis(double b) { return fm::roundHalfUp(b * 36.0 / 255.0) - 12.0; }
+inline double fineCents(double b) { return clamp((b - 128.0) * k::kFineCents / 127.0, -k::kFineCents, k::kFineCents); }
+
+// ---------------------------------------------------------------- mixer, HPF (R-E6, R-E7)
+inline double mixVco2(double b) { return b / 255.0; }  // VCO-2 share m; VCO-1 gets 1 - m
+inline double hpfHz(double b) { return k::kHpfMinHz + k::kHpfSpanHz * (b / 255.0); }
+
+// ---------------------------------------------------------------- VCF (R-E8)
+inline double vcfFreqOct(double b) { return k::kVcfSpanOct * b / 255.0; }   // octaves above kVcfBaseHz
+inline double vcfFreqHz(double b) { return k::kVcfBaseHz * fm::exp2(vcfFreqOct(b)); }  // note 60, no modulation
+inline double resK(double b) {
+  const double r = clamp(b / 255.0, 0.0, 1.0);
+  return r > 0.0 ? k::kResMax * fm::pow(r, k::kResExponent) : 0.0;  // before kdev
+}
+inline double vcfEnvOct(double b) { return k::kVcfEnvOct * b / 255.0; }
+inline double vcfLfoOct(double b) { return k::kVcfLfoOct * (b / 255.0); }
+inline double vcfKeyFollow(double b) { return k::kVcfKeyFollowMax * (b / 255.0); }  // octaves per octave
+
+// ---------------------------------------------------------------- VCA, envelopes (R-E9, R-E10)
+inline double vcaLevelGain(double b) { return b / 255.0; }  // before kVcaConstant
+inline double envAttackSec(double b) { return k::kEnvAttackMin * fm::pow(k::kEnvAttackRatio, b / 255.0); }
+inline double envDecaySec(double b) { return k::kEnvDecayMin * fm::pow(k::kEnvDecayRatio, b / 255.0); }  // D and R
+inline double envSustain(double b) { return b / 255.0; }
+
+// ---------------------------------------------------------------- performance (R-E12, R-E13, R-A4, R-E3)
+inline double volumeGain(double b) { return (b / 255.0) * (b / 255.0); }
+inline double balanceLowerGain(double b) {  // in DUAL and SPLIT
+  const double g = (255.0 - b) / 127.0;
+  return g < 1.0 ? g : 1.0;
+}
+inline double balanceUpperGain(double b) {
+  const double g = b / 128.0;
+  return g < 1.0 ? g : 1.0;
+}
+inline double arpRateHz(double b) { return fm::pow(k::kArpRateRatio, b / 255.0); }  // steps/s
+inline double bendVcoCents(double b) { return k::kBendVcoMaxCents * (b / 255.0); }  // at full lever
+inline double bendVcfOct(double b) { return k::kVcfBendOct * (b / 255.0); }
+inline double padVcoOct(double b) { return k::kPadVcoOct * (b / 255.0); }  // peak, per unit LFO, pad fully up
+inline double padVcfOct(double b) { return k::kVcfPadOct * (b / 255.0); }
+inline double padRiseSec(double b) { return k::kPadRiseMax * b / 255.0; }
+inline bool portaBypassed(double b) { return b == 0.0; }
+inline double portaTauSec(double b) { return k::kPortaTauMin * fm::pow(k::kPortaTauRatio, b / 255.0); }
+
+}  // namespace vjp8::law

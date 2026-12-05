@@ -33,31 +33,13 @@ export type WebFailure = 'isolation' | 'worklet' | 'wasm' | null;
 const DB = 'vjp8';
 const STORE = 'state';
 
-function idb(): Promise<IDBDatabase> {
+function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') return reject(new Error('no IndexedDB'));
     const req = indexedDB.open(DB, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error ?? new Error('IndexedDB open failed'));
-  });
-}
-async function idbGet<T>(key: string): Promise<T | undefined> {
-  const db = await idb();
-  return new Promise((resolve, reject) => {
-    const r = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
-    r.onsuccess = () => resolve(r.result as T | undefined);
-    r.onerror = () => reject(r.error);
-  });
-}
-async function idbPut(key: string, value: unknown): Promise<void> {
-  const db = await idb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(value, key);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error('IndexedDB write failed'));
-    tx.onabort = () => reject(tx.error ?? new Error('IndexedDB write aborted'));
   });
 }
 
@@ -77,8 +59,13 @@ export class WebHost implements Host {
   private portIndex = new Map<string, number>();
   private enabledIds: string[] | null = null;
   private analyser: AnalyserNode | null = null;
+  private ctx: AudioContext | null = null;
+  private db: IDBDatabase | null = null;
 
-  // Checks the environment and loads the WASM core; returns the failure to show, if any.
+  // Checks the environment, loads the WASM core, creates the instrument and loads the saved state,
+  // all before the first gesture (F-1 step 3), so the panel behind the start card shows the saved
+  // positions (R-S3); the display stays blank and the LEDs off until the gesture (§5.7). Returns the
+  // failure to show, if any.
   async load(): Promise<WebFailure> {
     if (!window.crossOriginIsolated) return 'isolation';
     if (typeof AudioWorkletNode === 'undefined') return 'worklet';
@@ -89,53 +76,73 @@ export class WebHost implements Host {
     } catch {
       return 'wasm';
     }
+    const m = this.m;
+    // The context is created suspended, only for its sample rate; it is resumed by the gesture.
+    try {
+      if (__VJP8_TEST__ && new URLSearchParams(location.search).has('noaudio')) throw new Error('forced');
+      this.ctx = new AudioContext({ latencyHint: 'interactive' });
+    } catch {
+      this.ctx = null;
+    }
+    m._vjp8_init(this.ctx ? this.ctx.sampleRate : 48000, 1);
+    await this.loadState();
+    // The core runs without audio whenever no audio callback has rendered for 50 ms (§9.4); before
+    // the gesture that is what applies the loaded state.
+    setInterval(() => m._vjp8_fallback_tick(performance.now()), 10);
+    this.pollLoop();
+    setInterval(() => this.saveTick(), 200);
+    // The final save (F-15): the write transaction starts inside the handler, on the open connection.
+    // WebKit drops a transaction started in pagehide during a reload, so beforeunload saves as well
+    // (it never asks to stay on the page).
+    addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') void this.save();
+    });
+    addEventListener('pagehide', () => void this.save());
+    addEventListener('beforeunload', () => void this.save());
+    if (__VJP8_TEST__) this.exposeTest();
     return null;
   }
 
-  // The first gesture: start audio (or run without it), load the saved state, connect MIDI.
-  async start(): Promise<void> {
+  // The first gesture: start audio (or run without it) and request Web MIDI. Called synchronously
+  // from the gesture's event, so the context is resumed inside it.
+  start(): Promise<void> {
     const m = this.m!;
-    let ctx: AudioContext | null = null;
-    try {
-      if (__VJP8_TEST__ && new URLSearchParams(location.search).has('noaudio')) throw new Error('forced');
-      ctx = new AudioContext({ latencyHint: 'interactive' });
-      await Promise.race([ctx.resume(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 2000))]);
-      if (ctx.state !== 'running') throw new Error(ctx.state);
-    } catch {
-      ctx = null;
-      this.noAudio = true;  // "No audio output available." Everything else works (§5.7)
-    }
-    m._vjp8_init(ctx ? ctx.sampleRate : 48000, 1);
-    await this.loadState();
-    if (ctx) {
+    const ctx = this.ctx;
+    const resumed = ctx ? ctx.resume() : null;
+    void this.startMidi();
+    return (async () => {
+      let running = false;
+      if (ctx && resumed) {
+        try {
+          await Promise.race([resumed, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 2000))]);
+          running = ctx.state === 'running';
+        } catch {
+          running = false;
+        }
+      }
+      if (!ctx || !running) {
+        this.noAudio = true;  // "No audio output available." Everything else works (§5.7)
+        return;
+      }
       m.onVjp8Node = (node) => {
         if (!node) {
           this.noAudio = true;
           return;
         }
         if (__VJP8_TEST__) {
-          this.analyser = ctx!.createAnalyser();
+          this.analyser = ctx.createAnalyser();
           this.analyser.fftSize = 2048;
           node.connect(this.analyser);
-          this.analyser.connect(ctx!.destination);
+          this.analyser.connect(ctx.destination);
         } else {
-          node.connect(ctx!.destination);
+          node.connect(ctx.destination);
         }
       };
       m._vjp8_start_audio(m.emscriptenRegisterAudioObject(ctx));
-    }
-    // The core runs without audio whenever no audio callback has rendered for 50 ms (§9.4).
-    setInterval(() => m._vjp8_fallback_tick(performance.now()), 10);
-    this.pollLoop();
-    setInterval(() => this.saveTick(), 200);
-    addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') void this.save();
-    });
-    addEventListener('pagehide', () => void this.save());
-    void this.startMidi();
-    if (__VJP8_TEST__) this.exposeTest();
+    })();
   }
 
+  // One polling loop, at most 60 Hz (R-S3); a timer, so it also runs while the page is hidden.
   private pollLoop() {
     let complete = true;
     const tick = () => {
@@ -145,13 +152,11 @@ export class WebHost implements Host {
       const ev = JSON.parse(this.call(this.m!._vjp8_events())) as { notice: number; req: number }[];
       for (const e of ev) this.noticeCb(e);
     };
-    // Up to 60 Hz (R-S3); timers keep it going while the page is in the background too.
     const loop = () => {
       tick();
-      requestAnimationFrame(loop);
+      setTimeout(loop, 17);
     };
-    requestAnimationFrame(loop);
-    setInterval(tick, 50);
+    loop();
   }
 
   private call(ptr: number): string {
@@ -246,9 +251,10 @@ export class WebHost implements Host {
     const m = this.m!;
     let blob: Uint8Array | undefined;
     try {
-      const v = await idbGet<ArrayBuffer | Uint8Array>('current');
+      this.db = await this.connect();
+      const v = await this.get<ArrayBuffer | Uint8Array>('current');
       if (v) blob = v instanceof Uint8Array ? v : new Uint8Array(v);
-      const dev = await idbGet<string[]>('devices');
+      const dev = await this.get<string[]>('devices');
       if (Array.isArray(dev)) this.enabledIds = dev;
     } catch {
       this.saveFailed = true;  // no IndexedDB: keep running in memory
@@ -259,6 +265,54 @@ export class WebHost implements Host {
     m._vjp8_load_state(p, n);
     m._free(p);
     this.savedGen = -1;
+  }
+
+  // The one connection the page keeps open, so a write can start synchronously (F-15).
+  private async connect(): Promise<IDBDatabase> {
+    const db = await openDb();
+    db.onclose = () => {
+      if (this.db === db) this.db = null;
+    };
+    db.onversionchange = () => {
+      db.close();
+      if (this.db === db) this.db = null;
+    };
+    return db;
+  }
+
+  private get<T>(key: string): Promise<T | undefined> {
+    return new Promise((resolve, reject) => {
+      const r = this.db!.transaction(STORE, 'readonly').objectStore(STORE).get(key);
+      r.onsuccess = () => resolve(r.result as T | undefined);
+      r.onerror = () => reject(r.error);
+    });
+  }
+
+  // Starts the write at once on the open connection (no await before the transaction), commits it
+  // explicitly, and resolves when it has landed. A lost connection is reopened once.
+  private put(key: string, value: unknown): Promise<void> {
+    const write = (db: IDBDatabase) => {
+      const tx = db.transaction(STORE, 'readwrite');  // throws when the connection is closed
+      tx.objectStore(STORE).put(value, key);
+      const done = new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error ?? new Error('IndexedDB write failed'));
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB write aborted'));
+      });
+      tx.commit?.();
+      return done;
+    };
+    if (this.db) {
+      try {
+        return write(this.db);
+      } catch {
+        this.db = null;  // the connection was closed under us
+      }
+    }
+    return this.connect().then((db) => {
+      this.db = db;
+      return write(db);
+    });
   }
 
   private saveTick() {
@@ -274,19 +328,21 @@ export class WebHost implements Host {
     if (now - this.changeAt >= 1000 || now - this.firstUnsavedAt >= 5000) void this.save();
   }
 
-  async save() {
-    if (!this.m) return;
+  save(): Promise<void> {
+    if (!this.m) return Promise.resolve();
     const m = this.m;
     const gen = m._vjp8_model_gen();
     const p = m._vjp8_save_state();
     const blob = m.HEAPU8.slice(p, p + m._vjp8_state_size());
     this.firstUnsavedAt = 0;
-    try {
-      await idbPut('current', blob);
-      this.savedGen = gen;
-    } catch {
-      this.saveFailed = true;  // "Changes will not be saved in this browser."
-    }
+    return this.put('current', blob).then(
+      () => {
+        this.savedGen = gen;
+      },
+      () => {
+        this.saveFailed = true;  // "Changes will not be saved in this browser."
+      },
+    );
   }
 
   // ---------------------------------------------------------------- Web MIDI (§5.6, R-M1)
@@ -340,7 +396,7 @@ export class WebHost implements Host {
     if (!enabled) this.allNotesOff();
     this.refreshMidi();
     try {
-      await idbPut('devices', ids);
+      await this.put('devices', ids);
     } catch {
       this.saveFailed = true;
     }

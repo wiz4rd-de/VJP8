@@ -19,9 +19,8 @@
   const slotLabel = (s: number) => `${Math.floor(s / 8) + 1}${(s % 8) + 1}`;
   const marker = (s: number) => {
     if (!v) return '';
-    const u = v.upper.slot === s ? 'U' : '';
-    const l = v.perf.keyMode !== 2 && v.lower.slot === s ? 'L' : '';
-    return u + l === 'UL' ? 'UL' : u + l;
+    // the current slot of each half, in WHOLE too (the Lower slot is kept, F-8)
+    return (v.upper.slot === s ? 'U' : '') + (v.lower.slot === s ? 'L' : '');
   };
   const presetText = (p: number[]) =>
     v ? `${KEY_MODES[p[0]]} · L ${slotLabel(p[1] - 1)} ${v.names[p[1] - 1]} · U ${slotLabel(p[2] - 1)} ${v.names[p[2] - 1]}` : '';

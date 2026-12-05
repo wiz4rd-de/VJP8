@@ -1,4 +1,5 @@
 #include "jp/engine.h"
+#include "jp/laws.h"
 
 #include <algorithm>
 #include <cmath>
@@ -291,7 +292,7 @@ void Engine::controlStep() {
       case 2: hd.lfo = ph < 0.5 ? 1.0 : -1.0; break;
       default: hd.lfo = hd.lfoRandom; break;
     }
-    const double f = k::kLfoMinHz * fm::pow(k::kLfoRatio, hd.smooth[B_LFO_RATE] / 255.0) * hd.ldev;
+    const double f = law::lfoRateHz(hd.smooth[B_LFO_RATE]) * hd.ldev;
     hd.lfoPhase += f * stepSec;
     if (hd.lfoPhase >= 1.0) {
       hd.lfoPhase -= std::floor(hd.lfoPhase);
@@ -301,7 +302,7 @@ void Engine::controlStep() {
     if (p.b[B_LFO_DELAY] == 0 || !hd.delayTriggered) {
       hd.gDelay = 1.0;
     } else {
-      const double dt = k::kLfoDelayMax * hd.smooth[B_LFO_DELAY] / 255.0;
+      const double dt = law::lfoDelaySec(hd.smooth[B_LFO_DELAY]);
       const double t = hd.delayTime;
       hd.gDelay = t < dt ? 0.0 : std::min(1.0, (t - dt) / k::kLfoDelayFade);
     }
@@ -310,7 +311,7 @@ void Engine::controlStep() {
 
   // Pad (R-E12).
   if (padHeld) {
-    const double rise = k::kPadRiseMax * perf.modRise / 255.0;
+    const double rise = law::padRiseSec(perf.modRise);
     gPad = rise <= 0.0 ? 1.0 : std::min(1.0, padTime / rise);
     padTime += stepSec;
   } else {
@@ -323,10 +324,10 @@ void Engine::controlStep() {
   // Output stage gains (R-E13).
   double gU = 1.0, gL = 1.0;
   if (perf.keyMode != KM_WHOLE) {
-    gL = std::min(1.0, (255.0 - perf.balance) / 127.0);
-    gU = std::min(1.0, perf.balance / 128.0);
+    gL = law::balanceLowerGain(perf.balance);
+    gU = law::balanceUpperGain(perf.balance);
   }
-  const double vol = (perf.volume / 255.0) * (perf.volume / 255.0);
+  const double vol = law::volumeGain(perf.volume);
   for (int i = 0; i < 3; ++i) outGPrev_[i] = outGCur_[i];
   outGCur_[0] = gU;
   outGCur_[1] = gL;
@@ -345,7 +346,7 @@ void Engine::updateVoiceControl(int vi, double stepSec) {
   const int kn = std::max(-12, std::min(108, v.kn));
   const double vn = k::kKeyVoltBase + kn / 12.0;
   for (Vco& o : v.vco) o.vdac = vdacFor(o, kn);
-  const bool bypass = perf.portaTime == 0 || perf.portaMode == PORTA_OFF ||
+  const bool bypass = law::portaBypassed(perf.portaTime) || perf.portaMode == PORTA_OFF ||
                       (perf.portaMode == PORTA_UPPER_ONLY && vi >= kVoicesPerHalf) || v.firstPending ||
                       !v.started;
   v.firstPending = false;
@@ -353,7 +354,7 @@ void Engine::updateVoiceControl(int vi, double stepSec) {
     for (Vco& o : v.vco) o.vlag = o.vdac;
     v.vk = vn;
   } else {
-    const double tau = k::kPortaTauMin * fm::pow(k::kPortaTauRatio, perf.portaTime / 255.0);
+    const double tau = law::portaTauSec(perf.portaTime);
     const double a = 1.0 - fm::exp(-stepSec / tau);
     for (Vco& o : v.vco) o.vlag += (o.vdac - o.vlag) * a + dcOff_;
     v.vk += (vn - v.vk) * a + dcOff_;
@@ -364,9 +365,9 @@ void Engine::updateVoiceControl(int vi, double stepSec) {
   const double gd = hd.gDelay;
   const int dest = p.sw(W_MOD_DEST);
   const double d[2] = {dest <= 1 ? 1.0 : 0.0, dest >= 1 ? 1.0 : 0.0};
-  const double bendC = k::kBendVcoMaxCents * (perf.bendVco / 255.0) * lever;
-  const double padVco = perf.modVcoSw ? k::kPadVcoOct * (perf.modVco / 255.0) * lfo * gPad : 0.0;
-  const double tune = clampd((perf.tune - 128.0) * k::kFineCents / 127.0, -k::kFineCents, k::kFineCents);
+  const double bendC = law::bendVcoCents(perf.bendVco) * lever;
+  const double padVco = perf.modVcoSw ? law::padVcoOct(perf.modVco) * lfo * gPad : 0.0;
+  const double tune = law::fineCents(perf.tune);
 
   for (int o = 0; o < 2; ++o) {
     Vco& c = v.vco[o];
@@ -376,62 +377,59 @@ void Engine::updateVoiceControl(int vi, double stepSec) {
     if (o == 0) {
       r = p.sw(W_VCO1_RANGE) - 1.0;
     } else {
-      const double semis = fm::roundHalfUp(s[B_VCO2_RANGE] * 36.0 / 255.0);
-      r = (semis - 12.0) / 12.0;
+      r = law::vco2RangeSemis(s[B_VCO2_RANGE]) / 12.0;
     }
-    const double fine =
-        o == 1 ? clampd((s[B_VCO2_FINE] - 128.0) * k::kFineCents / 127.0, -k::kFineCents, k::kFineCents) : 0.0;
+    const double fine = o == 1 ? law::fineCents(s[B_VCO2_FINE]) : 0.0;
     const bool bendOn = o == 0 ? perf.bendVco1Sw != 0 : perf.bendVco2Sw != 0;
     const double bend = bendOn ? bendC : 0.0;
-    const double lfoTerm = d[o] * k::kVcoLfoModOct * (s[B_VCO_LFO] / 255.0) * lfo * gd;
+    const double lfoTerm = d[o] * law::vcoLfoModOct(s[B_VCO_LFO]) * lfo * gd;
     c.xPrev = c.xCur;
     c.xCur = base + r + (fine + tune + bend) / 1200.0 + lfoTerm + padVco;
     c.envPrev = c.envCur;
-    c.envCur = d[o] * k::kVcoEnvModOct * (s[B_VCO_ENV] / 255.0);
+    c.envCur = d[o] * law::vcoEnvModOct(s[B_VCO_ENV]);
   }
   v.xmodPrev = v.xmodCur;
-  v.xmodCur = k::kXmodOct * (s[B_XMOD] / 255.0);
+  v.xmodCur = law::xmodOct(s[B_XMOD]);
 
   // PWM (R-E5).
-  const double pw = s[B_PWM] / 255.0;
+  const double pwSpan = law::pwmDutySpan(s[B_PWM]);
   v.dutyPrev = v.dutyCur;
   v.pwmEnvPrev = v.pwmEnvCur;
   switch (p.sw(W_PWM_MODE)) {
     case 0:  // LFO, not delayed
-      v.dutyCur = k::kPwmDutyCentre + v.ddev + k::kPwmDutySpan * pw * (1.0 + lfo) * 0.5;
+      v.dutyCur = k::kPwmDutyCentre + v.ddev + pwSpan * (1.0 + lfo) * 0.5;
       v.pwmEnvCur = 0.0;
       break;
     case 1:  // MANUAL
-      v.dutyCur = k::kPwmDutyCentre + v.ddev + k::kPwmDutySpan * pw;
+      v.dutyCur = k::kPwmDutyCentre + v.ddev + pwSpan;
       v.pwmEnvCur = 0.0;
       break;
     default:  // ENV-1
       v.dutyCur = k::kPwmDutyCentre + v.ddev;
-      v.pwmEnvCur = k::kPwmDutySpan * pw;
+      v.pwmEnvCur = pwSpan;
       break;
   }
 
   v.mixPrev = v.mixCur;
-  v.mixCur = s[B_MIX] / 255.0;
+  v.mixCur = law::mixVco2(s[B_MIX]);
 
   const double fsOs = hostRate_ * os_;
-  const double fh = std::min(k::kHpfMinHz + k::kHpfSpanHz * (s[B_HPF] / 255.0), k::kCornerClampRatio * fsOs);
+  const double fh = std::min(law::hpfHz(s[B_HPF]), k::kCornerClampRatio * fsOs);
   v.hpfGPrev = v.hpfGCur;
   v.hpfGCur = fm::tan(fm::kPi * fh / fsOs);
 
   // Cutoff exponent without the envelope term (R-E8).
-  double ex = k::kVcfSpanOct * s[B_VCF_FREQ] / 255.0 + k::kVcfLfoOct * (s[B_VCF_LFO] / 255.0) * lfo * gd;
-  if (perf.modVcfSw) ex += k::kVcfPadOct * (perf.modVcf / 255.0) * lfo * gPad;
-  if (perf.bendVcfSw) ex += k::kVcfBendOct * (perf.bendVcf / 255.0) * lever;
-  ex += k::kVcfKeyFollowMax * (s[B_VCF_KF] / 255.0) * (v.nk - 60.0) / 12.0;
+  double ex = law::vcfFreqOct(s[B_VCF_FREQ]) + law::vcfLfoOct(s[B_VCF_LFO]) * lfo * gd;
+  if (perf.modVcfSw) ex += law::padVcfOct(perf.modVcf) * lfo * gPad;
+  if (perf.bendVcfSw) ex += law::bendVcfOct(perf.bendVcf) * lever;
+  ex += law::vcfKeyFollow(s[B_VCF_KF]) * (v.nk - 60.0) / 12.0;
   ex += v.cdev / 1200.0;
   v.fcExpPrev = v.fcExpCur;
   v.fcExpCur = ex;
   v.fcEnvPrev = v.fcEnvCur;
-  v.fcEnvCur = k::kVcfEnvOct * s[B_VCF_ENV] / 255.0;
+  v.fcEnvCur = law::vcfEnvOct(s[B_VCF_ENV]);
 
-  const double r = clampd(s[B_VCF_RES] / 255.0, 0.0, 1.0);
-  double kk = r > 0.0 ? k::kResMax * fm::pow(r, k::kResExponent) * v.kdev : 0.0;
+  double kk = law::resK(s[B_VCF_RES]) * v.kdev;
 #ifdef VJP8_TEST_BUILD
   if (v.resSwitch) kk = v.resSwitchK;
 #endif
@@ -441,7 +439,7 @@ void Engine::updateVoiceControl(int vi, double stepSec) {
 
   const double trem = 1.0 - k::kTremDepth[p.sw(W_VCA_LFO)] * gd * (1.0 - lfo) * 0.5;
   v.vcaPrev = v.vcaCur;
-  v.vcaCur = k::kVcaConstant * (s[B_VCA_LEVEL] / 255.0) * trem * v.gdev * v.vel;
+  v.vcaCur = k::kVcaConstant * law::vcaLevelGain(s[B_VCA_LEVEL]) * trem * v.gdev * v.vel;
 
   updateEnvCoefficients(v, p, hd);
 }
@@ -456,14 +454,14 @@ void Engine::updateEnvCoefficients(Voice& v, const Patch& p, const HalfDsp& hd) 
     const int base = i == 0 ? B_ENV1_A : B_ENV2_A;
     const bool kf = (i == 0 ? p.sw(W_ENV1_KF) : p.sw(W_ENV2_KF)) != 0;
     const double mul = (kf ? kfMul : 1.0) * e.timeDev;
-    const double ta = k::kEnvAttackMin * fm::pow(k::kEnvAttackRatio, s[base] / 255.0) * mul;
-    const double td = k::kEnvDecayMin * fm::pow(k::kEnvDecayRatio, s[base + 1] / 255.0) * mul;
-    double tr = k::kEnvDecayMin * fm::pow(k::kEnvDecayRatio, s[base + 3] / 255.0) * mul;
+    const double ta = law::envAttackSec(s[base]) * mul;
+    const double td = law::envDecaySec(s[base + 1]) * mul;
+    double tr = law::envDecaySec(s[base + 3]) * mul;
     if (v.damped) tr = k::kEnvDampedRelease;
     e.cA = 1.0 - fm::exp(-1.0 / ((ta / kLn3) * fs));
     e.cD = 1.0 - fm::exp(-1.0 / ((td / k::kEnvTimeConstants) * fs));
     e.cR = 1.0 - fm::exp(-1.0 / ((tr / k::kEnvTimeConstants) * fs));
-    e.sus = s[base + 2] / 255.0;
+    e.sus = law::envSustain(s[base + 2]);
   }
 }
 

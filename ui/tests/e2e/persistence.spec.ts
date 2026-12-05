@@ -37,7 +37,7 @@ test('AC-S3.2 and AC-F15.1 web: a reload shows the same state', async ({ page })
   await page.waitForTimeout(2200);                           // the message ends
   const before = await view(page);
   const shownBefore = await shown(page);
-  await page.reload();                                       // the page saves on pagehide
+  await page.reload();
   await start(page);
   await expect.poll(async () => (await view(page)).upper.slot).toBe(before.upper.slot);
   await page.waitForTimeout(300);
@@ -48,6 +48,28 @@ test('AC-S3.2 and AC-F15.1 web: a reload shows the same state', async ({ page })
   expect(after.leds.slice(2)).toBe(before.leds.slice(2));
   expect(await shown(page)).toEqual(shownBefore);
   expect(after.names[36]).toBe(before.upper.name);
+});
+
+// The final save on pagehide / visibilitychange (F-15): an edit and a WRITE, reloaded at once, well
+// inside the 1 s save timer, come back.
+test('AC-F15.1 web: a slider edit and a WRITE, reloaded at once', async ({ page }) => {
+  await start(page);
+  await protect(page, false);
+  await control(page, 'keySplit').click();
+  await control(page, 'vcfRes').focus();
+  await page.keyboard.press('Shift+ArrowUp');                // a slider edit
+  await control(page, 'write').click();
+  await control(page, 'patch6').click();
+  await control(page, 'patch6').click();                     // a WRITE to slot 66 (45)
+  await expect.poll(() => display(page)).toBe('__ok');
+  const before = await view(page);
+  expect(before.upper.b[11]).toBe(10);
+  expect(before.upper.slot).toBe(45);
+  await page.reload();                                       // no wait: only the final save can land it
+  await expect(page.getByText('Click or press any key to start VJP8')).toBeVisible();
+  await expect.poll(async () => (await view(page)).upper.slot).toBe(45);  // loaded before the gesture
+  const after = await view(page);
+  for (const k of ['upper', 'lower', 'perf', 'settings', 'names', 'presets'] as const) expect(after[k], k).toEqual(before[k]);
 });
 
 test('AC-F15.1 web: without IndexedDB VJP8 keeps running and shows the banner', async ({ page }) => {
@@ -84,39 +106,58 @@ test('AC-S3.4 web: with the audio context forced to fail, the panel still works'
   await start(page, '?noaudio=1');
   await expect(page.getByText('No audio output available.')).toBeVisible();
   await protect(page, false);
-  // Each update is timed inside the page: from the action's event to the changed DOM.
-  const timed = (sel: string, action: 'click' | 'key', attr: string, want: string) =>
-    page.evaluate(async ({ sel, action, attr, want }) => {
+  // Each update is timed inside the page: from the action's event until the DOM shows the display, the
+  // slider value and the LEDs it should.
+  type Want = { display?: string; res?: string; leds?: Record<string, boolean> };
+  const timed = (sel: string, action: 'click' | 'key', want: Want) =>
+    page.evaluate(async ({ sel, action, want }) => {
       const t0 = performance.now();
       const el = document.querySelector(sel) as HTMLElement;
       if (action === 'click') el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
       else el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-      const read = () => {
-        if (attr === 'display') {
-          return [0, 1, 2, 3].map((i) => document.querySelector(`[data-digit="${i}"]`)!.getAttribute('data-char') || '_').join('');
-        }
-        return document.querySelector('[data-control="vcfRes"]')!.getAttribute('aria-valuenow');
+      const ok = () => {
+        if (want.display !== undefined &&
+          [0, 1, 2, 3].map((i) => document.querySelector(`[data-digit="${i}"]`)!.getAttribute('data-char') || '_').join('') !== want.display)
+          return false;
+        if (want.res !== undefined && document.querySelector('[data-control="vcfRes"]')!.getAttribute('aria-valuenow') !== want.res)
+          return false;
+        for (const [id, on] of Object.entries(want.leds ?? {}))
+          if (document.querySelector(`[data-root="${id}"] .led`)!.classList.contains('on') !== on) return false;
+        return true;
       };
-      while (read() !== want) {
+      while (!ok()) {
         if (performance.now() - t0 > 2000) return -1;
         await new Promise((r) => setTimeout(r, 1));
       }
       return performance.now() - t0;
-    }, { sel, action, attr, want });
-  // a slot selected (the second digit), a slider moved, a WRITE completed: each within 100 ms
-  await control(page, 'patch1').click();
-  let t = await timed('[data-control="patch5"]', 'click', 'display', '__15');
-  expect(t).toBeGreaterThanOrEqual(0);
-  expect(t).toBeLessThan(100);
+    }, { sel, action, want });
+  const within100 = (t: number) => {
+    expect(t).toBeGreaterThanOrEqual(0);
+    expect(t).toBeLessThan(100);
+  };
+  // An LED that stays as given for 600 ms (longer than a WRITE blink period).
+  const steady = (id: string, on: boolean) =>
+    page.evaluate(async ({ id, on }) => {
+      for (let i = 0; i < 30; i++) {
+        if (document.querySelector(`[data-root="${id}"] .led`)!.classList.contains('on') !== on) return false;
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      return true;
+    }, { id, on });
+  // a slot selected: the first digit lights its LED; the second shows the slot and puts the LED out
+  within100(await timed('[data-control="patch1"]', 'click', { display: '__1-', leds: { patch1: true } }));
+  within100(await timed('[data-control="patch5"]', 'click', { display: '__15', leds: { patch1: false } }));
+  // a slider moved
   const res = Number(await control(page, 'vcfRes').getAttribute('aria-valuenow'));
-  t = await timed('[data-control="vcfRes"]', 'key', 'res', String(res + 1));
-  expect(t).toBeGreaterThanOrEqual(0);
-  expect(t).toBeLessThan(100);
+  within100(await timed('[data-control="vcfRes"]', 'key', { res: String(res + 1) }));
+  // a hold button: its LED
+  within100(await timed('[data-control="holdUpper"]', 'click', { leds: { holdUpper: true } }));
+  // a WRITE completed: ok, and the WRITE and PATCH NUMBER LEDs stop blinking and stay off
   await control(page, 'write').click();
   await control(page, 'patch1').click();
-  t = await timed('[data-control="patch5"]', 'click', 'display', '__ok');
-  expect(t).toBeGreaterThanOrEqual(0);
-  expect(t).toBeLessThan(100);
+  within100(await timed('[data-control="patch5"]', 'click', { display: '__ok', leds: { write: false, patch1: false } }));
+  expect(await steady('write', false)).toBe(true);
+  expect(await steady('patch1', false)).toBe(true);
   expect(await led(page, LED.WRITE)).toBe(false);
   await page.waitForTimeout(2100);
   expect(await display(page)).toBe('__15');  // ok clears after 2 s

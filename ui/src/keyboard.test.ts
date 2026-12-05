@@ -140,9 +140,12 @@ describe('AC-K2.1 keyboard behaviour', () => {
   });
 });
 
-describe('AC-K2.2 the plugin build starts with play off', () => {
+// AC-K2.2 is a plugin criterion: the plugin's default (play off, §4.5) is set by the core and tested
+// with the plugin build in slice 6. This is the map's part: started with play off, as the UI does
+// until the core's setting arrives, it plays nothing until M turns play on.
+describe('AC-K2.2 (the map part) play off until M', () => {
   it('plays nothing until M turns it on', () => {
-    const { out, map, down } = rig(false);  // the plugin's default (§4.5)
+    const { out, map, down } = rig(false);
     expect(down('KeyA')).toBe(false);
     expect(out).toEqual([]);
     down('KeyM');

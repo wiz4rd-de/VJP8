@@ -32,19 +32,45 @@ test('AC-U3.1 Tab order, focus ring and names', async ({ page, browserName }) =>
   // axe-core: no missing names on the panel
   const panel = await new AxeBuilder({ page }).withRules(NAME_RULES).analyze();
   expect(panel.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);
-  // both overlays: names, contrast, and reading order
-  for (const [btn, name] of [['bank', 'Bank manager'], ['settings', 'Settings']] as const) {
-    await control(page, btn).click();
+  // both overlays: focus moves in, Tab visits every control once in reading order with the ring and stays
+  // inside (aria-modal), names and contrast; Esc returns the focus to where it was
+  for (const [btn, name, shortcut] of [['bank', 'Bank manager', 'Alt+KeyB'], ['settings', 'Settings', 'Alt+Comma']] as const) {
+    await control(page, btn).focus();
+    await page.keyboard.press(shortcut);
     const dialog = page.getByRole('dialog', { name });
     await expect(dialog).toBeVisible();
+    // reading order is document order: every enabled, visible, tabbable element of the dialog
+    const order = await dialog.evaluate((d) =>
+      [...d.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]')]
+        .filter((e) => e.tabIndex >= 0 && !(e as HTMLButtonElement).disabled && e.getClientRects().length > 0)
+        .map((e, i) => (e.dataset.tabProbe = String(i))));
+    expect(order.length, name).toBeGreaterThan(5);
+    const visited: string[] = [];
+    for (let i = 0; i <= order.length; i++) {
+      const info = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement;
+        const cs = getComputedStyle(el);
+        return { probe: el.dataset.tabProbe ?? `outside:${el.tagName}`, width: cs.outlineWidth, style: cs.outlineStyle,
+          color: cs.outlineColor, label: el.getAttribute('aria-label') ?? el.textContent?.trim() ?? el.id };
+      });
+      visited.push(info.probe);
+      if (i < order.length) {
+        expect(info.style, `${name}: ${info.label}`).toBe('solid');
+        expect(info.width, `${name}: ${info.label}`).toBe('2px');
+        expect(info.color, `${name}: ${info.label}`).toBe('rgb(236, 232, 220)');  // --legend
+      }
+      await page.keyboard.press('Tab');
+    }
+    // every control once in order, then Tab wraps to the first: focus never leaves the overlay
+    expect(visited, name).toEqual([...order, order[0]]);
+    await page.keyboard.press('Shift+Tab');
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.tabProbe)).toBe(order[0]);
+    await page.keyboard.press('Shift+Tab');
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.tabProbe)).toBe(order.at(-1));
     const r = await new AxeBuilder({ page }).include('[role="dialog"]').withRules([...NAME_RULES, 'color-contrast']).analyze();
     expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`), name).toEqual([]);
-    // reading order: the focusable elements follow the document order
-    const order = await dialog.evaluate((d) => {
-      const els = [...d.querySelectorAll<HTMLElement>('button, input, select, [tabindex="0"]')];
-      return els.filter((e) => e.tabIndex >= 0).length;
-    });
-    expect(order).toBeGreaterThan(3);
     await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('data-control'))).toBe(btn);
   }
 });
