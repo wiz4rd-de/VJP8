@@ -20,6 +20,11 @@ constexpr int kPerfHost[static_cast<int>(PerfId::Count)] = {
     18, 19, 20, 21, -1, -1, -1, -1};         // ModVcfSw, ModRise, Balance, Tune, Volume, Channel, Omni, Protect
 }  // namespace
 
+int perfHostIndex(PerfId id) {
+  const int i = static_cast<int>(id);
+  return i >= 0 && i < static_cast<int>(PerfId::Count) ? kPerfHost[i] : -1;
+}
+
 void Core::showMessage(Msg m) {
   panel.msg = m;
   panel.msgStart = engine.sampleCounter();
@@ -189,7 +194,7 @@ PanelView Core::computeView() const {
   };
   if (!whole) slotPair(kLower, v.digit);
   slotPair(kUpper, v.digit + 2);
-  v.dp[0] = v.dp[1] = !whole && model.half[kLower].edited;
+  v.dp[0] = v.dp[1] = model.half[kLower].edited;  // EDITED shows in every state but a message (§5.3)
   v.dp[2] = v.dp[3] = model.half[kUpper].edited;
   if (panel.pendingDigit) {
     char* d = v.digit + (panelHalf() == kUpper ? 2 : 0);

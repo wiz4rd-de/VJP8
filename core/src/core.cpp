@@ -61,7 +61,9 @@ void Core::prepare(double hostRate, int /*maxBlock*/) {
   engine.setPadHeld(false);
   midiHead_ = midiTail_ = 0;
   for (MidiParser& p : parsers_) p.reset();
-  panel = PanelState{};
+  // Panel transients survive prepare(); their timers restart with the new sample counter.
+  panel.msgStart = panel.writeStart = panel.splitStart = panel.pendingStart = 0;
+  panel.tuneStart = panel.dataCheckStart = 0;
   hostParams(reported_);
   reportedNames_ = namesGen;
 }
@@ -152,10 +154,11 @@ void Core::applyCommand(const Command& c) {
         beginPanelInput(-1);
       }
       setPerf(id, c.c, c.source);
-      if (c.source == Source::Host) {
+      const int hi = perfHostIndex(id);
+      if (c.source == Source::Host && hi >= 0) {
         int cur[kNumHostParams];
         hostParams(cur);
-        for (int i = 2 * kNumFields; i < kNumHostParams; ++i) reported_[i] = cur[i];
+        reported_[2 * kNumFields + hi] = cur[2 * kNumFields + hi];  // only the written parameter
       }
       break;
     }

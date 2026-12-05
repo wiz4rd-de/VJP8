@@ -271,39 +271,55 @@ TEST_CASE("AC-F6.2 WRITE armed", "[panel][F6]") {
 
 TEST_CASE("AC-F8.1 key-mode and assign-mode changes", "[panel][F8]") {
   Fresh r;
-  r.cmdPerf(PerfId::KeyMode, KM_SPLIT);
-  r.cmdPerf(PerfId::PanelMode, PM_LOWER);
-  selectSlot(r, 8);  // Lower on slot 9
-  r.cmdPerf(PerfId::PanelMode, PM_UPPER);
-  r.cmdPerf(PerfId::HoldUpper, 1);
   r.cmdPerf(PerfId::ArpRate, 255);
-  r.btn(BTN_ARP_UP);
-  r.key(72);  // Upper, held key, sustained by HOLD UPPER after release
-  r.key(48);  // Lower: arpeggio list
-  r.key(50);
-  r.seconds(0.2);
-  REQUIRE(r.core->assigner.arpListLength() == 2);
+  r.btn(BTN_KEY_SPLIT);
+  r.btn(BTN_PANEL_LOWER);
+  r.btn(BTN_PATCH2);
+  r.btn(BTN_PATCH1);  // Lower on slot 9 (21)
+  REQUIRE(r.core->model.half[kLower].slot == 8);
+  r.btn(BTN_HOLD_UPPER);
+  r.btn(BTN_ARP_UP);  // arpeggio on the Lower pool; assign POLY 2
+  // Notes held, a Hold-sustained note, and the arpeggio running, before each change.
+  auto play = [&]() {
+    r.key(72);  // Upper: sustained by HOLD UPPER after release
+    r.render(64);
+    r.keyOff(72);
+    r.key(76);  // Upper: held
+    r.key(48);  // Lower: note list (SPLIT) / note list of the whole pool (WHOLE)
+    r.key(50);
+    r.seconds(0.2);
+    REQUIRE(r.core->assigner.arpListLength() >= 1);
+    REQUIRE(!r.gated().empty());
+  };
   auto checkCleared = [&](const char* what) {
     INFO(what);
     r.render(1);
-    CHECK(r.gated().empty());
-    CHECK(r.core->assigner.arpListLength() == 0);
-    CHECK(r.core->model.perf.holdUpper == 1);
-    CHECK(r.core->model.perf.arpMode == ARP_UP);
+    CHECK(r.gated().empty());                          // gates off, sustained notes released
+    CHECK(r.core->assigner.arpListLength() == 0);      // note list cleared
+    CHECK(r.core->model.perf.holdUpper == 1);          // hold kept
+    CHECK(r.core->model.perf.arpMode == ARP_UP);       // arpeggio setting kept
     r.seconds(0.3);
-    CHECK(r.gated().empty());  // held keys silent
+    CHECK(r.gated().empty());                          // held keys silent
+    for (int n : {76, 48, 50}) r.keyOff(n);            // their note-offs change nothing
+    r.render(64);
+    CHECK(r.gated().empty());
   };
+  play();
+  REQUIRE(r.core->model.perf.panelMode == PM_LOWER);
   r.btn(BTN_KEY_WHOLE);
-  checkCleared("WHOLE");
-  CHECK(r.core->model.perf.panelMode == PM_UPPER);
-  CHECK(r.display().substr(0, 2) == "__");  // the LOWER pair is blank
+  checkCleared("SPLIT -> WHOLE");
+  CHECK(r.core->model.perf.panelMode == PM_UPPER);  // WHOLE forces panel mode UPPER
+  CHECK(r.display().substr(0, 2) == "__");          // and blanks the LOWER pair
+  play();
   r.btn(BTN_KEY_SPLIT);
-  CHECK(r.core->model.half[kLower].slot == 8);  // still slot 9
+  checkCleared("WHOLE -> SPLIT");
+  CHECK(r.core->model.half[kLower].slot == 8);  // the Lower buffer is still slot 9
+  play();
   r.btn(BTN_KEY_WHOLE);
-  r.key(73);
-  r.seconds(0.1);
+  checkCleared("SPLIT -> WHOLE again");
+  play();
   r.btn(BTN_ASSIGN_POLY1);
-  checkCleared("assign");
+  checkCleared("assign mode");
   // UNISON: two keys held through a key-mode change, then a new key, then the two released.
   Fresh u;
   u.btn(BTN_ASSIGN_UNISON);
@@ -322,6 +338,35 @@ TEST_CASE("AC-F8.1 key-mode and assign-mode changes", "[panel][F8]") {
   u.render(1);
   CHECK(u.gated().size() == 8);
   for (int v : u.gated()) CHECK(u.eng->voices[v].kn == 31);
+}
+
+TEST_CASE("AC-S1.1 core: a host write reports only itself; other changes at the boundary are reported", "[panel][S1]") {
+  Fresh r;
+  Event e;
+  r.render(64);
+  while (r.inst->pollEvent(e)) {
+  }
+  r.toBoundary();
+  Command a;
+  a.type = CmdType::Button;
+  a.source = Source::Panel;
+  a.a = BTN_ASSIGN_UNISON;
+  r.inst->post(a);
+  Command h;
+  h.type = CmdType::Perf;
+  h.source = Source::Host;
+  h.a = static_cast<int>(PerfId::Balance);
+  h.c = 10;
+  r.inst->post(h);
+  r.render(64);
+  int assign = 0, balance = 0;
+  while (r.inst->pollEvent(e)) {
+    if (e.type != EvType::HostParam) continue;
+    if (e.b == 2 * kNumFields + 1) ++assign;   // f_assign
+    if (e.b == 2 * kNumFields + 20) ++balance; // f_balance
+  }
+  CHECK(assign == 1);
+  CHECK(balance == 0);
 }
 
 TEST_CASE("AC-F9.1 split learn", "[panel][F9]") {

@@ -170,6 +170,20 @@ TEST_CASE("AC-D6.1 first run", "[state][D6]") {
   CHECK(std::memcmp(&m.perf, &d, sizeof(Perf)) == 0);
   CHECK(m.perf.keyMode == KM_WHOLE);
   CHECK(m.perf.splitPoint == 60);
+  CHECK(m.perf.panelMode == PM_UPPER);
+  CHECK(m.perf.holdLower == 0);
+  CHECK(m.perf.holdUpper == 0);
+  CHECK(m.perf.arpMode == ARP_OFF);
+  CHECK(m.perf.arpClock == 0);
+  CHECK(m.perf.portaTime == 0);
+  CHECK(m.perf.bendVcf == 0);
+  CHECK(m.perf.bendVco1Sw == 1);
+  CHECK(m.perf.bendVco2Sw == 1);
+  CHECK(m.perf.bendVcfSw == 0);
+  CHECK(m.perf.modVcf == 0);
+  CHECK(m.perf.modVcoSw == 1);
+  CHECK(m.perf.modVcfSw == 0);
+  CHECK(m.perf.modRise == 0);
   CHECK(m.perf.assign == AM_POLY1);
   CHECK(m.perf.arpRange == 4);
   CHECK(m.perf.arpRate == 128);
@@ -206,21 +220,31 @@ TEST_CASE("AC-D3.1 canonical files round-trip", "[files][D3]") {
   CHECK(patchText.back() == '\n');
   CHECK(patchText.find('\r') == std::string::npos);
   CHECK(patchText.substr(0, 18) == "{\n  \"vjp8\": 1,\n  \"");
-  // A hand-written file with reordered keys: identical values in canonical form.
-  std::string hand = "{\"switches\":{\"env2_kf\":0,\"env1_pol\":1,\"env1_kf\":0,\"vca_lfo\":2,\"vcf_env_sel\":0,"
-                     "\"vcf_slope\":1,\"vco2_wave\":1,\"vco2_mode\":0,\"sync\":1,\"vco1_wave\":3,\"vco1_range\":2,"
-                     "\"pwm_mode\":1,\"mod_dest\":1,\"lfo_wave\":2},\"bytes\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,"
-                     "16,17,18,19,20,21,22,23,24],\"name\":\"HAND\",\"vjp8\":1}";
-  Slot h;
-  REQUIRE(readPatchFile(hand, h));
-  const std::string canon = writePatchFile(h);
-  Slot h2;
-  REQUIRE(readPatchFile(canon, h2));
-  CHECK(h2.patch == h.patch);
-  CHECK(h2.name == h.name);
-  CHECK(h.patch.b[23] == 24);
-  CHECK(h.patch.w[W_VCO1_WAVE] == 3);
-  CHECK(std::string(h.name.c) == "HAND");
+  // A hand-written bank with reordered keys at every level: identical values in canonical form.
+  std::unique_ptr<Bank> want(new Bank(defaultBank()));
+  want->slots[9] = slotOf("HAND", 42);
+  want->slots[9].patch.w[W_VCO1_WAVE] = 3;
+  want->presets[6] = Preset{KM_SPLIT, 17, 33};
+  std::string hand = "{\"presets\":[";
+  for (int i = 0; i < kNumPresets; ++i) {
+    const Preset& pr = want->presets[i];
+    hand += std::string(i ? "," : "") + "{\"upper\":" + std::to_string(pr.upper) + ",\"key_mode\":" + std::to_string(pr.keyMode) +
+            ",\"lower\":" + std::to_string(pr.lower) + "}";
+  }
+  hand += "],\"patches\":[";
+  for (int i = 0; i < kNumSlots; ++i) {
+    const Slot& sl = want->slots[i];
+    hand += std::string(i ? "," : "") + "{\"switches\":{";
+    for (int k = kNumSwitches - 1; k >= 0; --k)
+      hand += std::string(k == kNumSwitches - 1 ? "" : ",") + "\"" + kSwitchKeys[k] + "\":" + std::to_string(sl.patch.w[k]);
+    hand += "},\"bytes\":[";
+    for (int k = 0; k < kNumBytes; ++k) hand += std::string(k ? "," : "") + std::to_string(sl.patch.b[k]);
+    hand += std::string("],\"name\":\"") + sl.name.c + "\"}";
+  }
+  hand += "],\"vjp8\":1}";
+  std::unique_ptr<Bank> got(new Bank);
+  REQUIRE(readBankFile(hand, *got));
+  CHECK(writeBankFile(*got) == writeBankFile(*want));
 }
 
 TEST_CASE("AC-D4.1 malformed files and the reading rules", "[files][D4]") {
@@ -244,8 +268,8 @@ TEST_CASE("AC-D4.1 malformed files and the reading rules", "[files][D4]") {
     const auto a = t.find("    10,\n");  // the cutoff byte line: 23 bytes
     CHECK(bad(t.erase(a, std::strlen("    10,\n"))));
   }
-  CHECK(bad(std::string(good).replace(good.find("    10,\n"), 7, "    256")));  // a byte of 256
-  CHECK(bad(std::string(good).replace(good.find("    10,\n"), 7, "    1.5")));  // a float
+  CHECK(bad(std::string(good).replace(good.find("    10,\n"), 7, "    256,")));  // a byte of 256
+  CHECK(bad(std::string(good).replace(good.find("    10,\n"), 7, "    1.5,")));  // a float
   {
     std::string bank = writeBankFile(defaultBank());
     const auto a = bank.find("\"upper\": 2\n");

@@ -19,6 +19,10 @@ using EventQueue = MpmcQueue<Event, kEventQueueSize>;
 
 constexpr int kNumHostParams = 98;
 
+// The host-parameter index of a performance setting among the 22 performance parameters (§4.8),
+// -1 when it is not a host parameter.
+int perfHostIndex(PerfId id);
+
 // The bank VJP8 ships (§15.3).
 const Bank& defaultBank();
 

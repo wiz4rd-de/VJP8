@@ -115,6 +115,10 @@ std::map<std::string, std::function<void(Rig&)>> scenarios() {
     r.btn(BTN_PRESET_C);
     perf(r, PerfId::MemProtect, 1);
   };
+  s["message_over_pending"] = [](Rig& r) {
+    r.btn(BTN_PATCH3);
+    cmdType(r, CmdType::FileError);
+  };
   s["message_reset"] = [](Rig& r) {
     StateBlob b;
     b.size = 12;

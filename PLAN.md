@@ -34,7 +34,7 @@ Slices 3 and 4 of the first plan are one slice: most LFO-delay, pad, block-size 
 
 - Bank, edit buffers, EDITED/Manual, display and LED model with timers and blinking, display messages, WRITE, slot selection, patch presets, split learn, TUNE, memory protect, names (NFC normalisation), `.vjp8`/`.vjp8bank` reading and canonical writing, state blob with CRC32, UI view and command JSON shared by all builds, default bank generator, AC-E1.3 goldens.
 - IDs: R-P1, R-P2, R-P3, R-P4/R-P5 (value formatting in core), R-P6, R-S1, R-S2, R-D1, R-D3, R-D4, R-D6, F-2 … F-9, F-11, F-12, F-13 (core), F-14, §4.1–§4.7, §5.3, §5.4, §15.3.
-- ACs: AC-P2.1, AC-P3.1, AC-P3.2 (core), AC-P6.1, AC-F3.1, AC-F4.1, AC-F4.2, AC-F5.1, AC-F6.1, AC-F6.2, AC-F8.1, AC-F9.1, AC-F11.1, AC-F12.1, AC-E3.4, AC-F14.1, AC-D1.1, AC-D1.2, AC-D3.1, AC-D4.1, AC-D4.2, AC-D6.1, AC-D7.1, AC-E1.3, AC-E15.2, AC-E15.3 (they need notes, commands and key-mode changes).
+- ACs: AC-P2.1, AC-P3.1, AC-P3.2 (core), AC-P6.1, AC-F3.1, AC-F4.1, AC-F4.2, AC-F5.1, AC-F6.1, AC-F6.2, AC-F8.1, AC-F9.1, AC-F11.1, AC-F12.1, AC-E3.4, AC-F14.1, AC-D1.1, AC-D1.2, AC-D3.1, AC-D4.1 (the reader; the `Er` of the real load path is tested with the bridge in slice 5), AC-D4.2, AC-D6.1, AC-D7.1, AC-E1.3, AC-E15.2, AC-E15.3 (they need notes, commands and key-mode changes).
 
 ## Slice 5 — UI and web (`slice/5-ui`)
 

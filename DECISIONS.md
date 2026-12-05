@@ -112,7 +112,8 @@ VCOs run from `prepare()` regardless of gates. Before a voice has played its fir
 ## D-022 Panel details the spec leaves open (§5.2, §5.3)
 
 - While WRITE is armed, all eight PATCH NUMBER LEDs blink, also when a first digit is pending; the pending digit is shown on the display.
-- A blank display pair (the LOWER pair in WHOLE, both pairs except the message during a display message) shows no decimal points.
+- In WHOLE the LOWER pair is blank but its decimal points still show the Lower half's EDITED, as §5.3 says: "The decimal points show EDITED in every state except during a display message." During a message no decimal points show.
+- `prepare()` keeps the panel transients (a display message, WRITE armed, split learn, a pending digit, the TUNE and DATA CHECK LEDs); their timers restart with the new sample counter, so an `rE` shown by a state load still shows its 2 s.
 - TUNE (`CmdType::Tune` or the TUNE button), the TAPE MEMORY buttons and every other panel button are panel input on the core. The TAPE MEMORY buttons change nothing else in the core; the UI opens the bank manager and exports or opens the file dialog.
 - The PATCH PRESET LED condition is checked on every view: key mode and both current slots equal the preset, and neither half is Manual. Editing a half's patch does not turn it off.
 

@@ -13,6 +13,7 @@ These are compiled into, linked with or bundled in the released app, plugin or w
 | Svelte 5 | MIT | Compiled into the UI bundle |
 | Barlow Condensed | SIL Open Font License 1.1 | Bundled as woff2 in `ui/src/fonts/` |
 | Oswald | SIL Open Font License 1.1 | Bundled as woff2 in `ui/src/fonts/` |
+| Unicode Character Database 15.1 (normalisation data) | Unicode License v3 | Tables derived by `tools/gen_nfc_tables.py`, compiled into the core (`core/files/nfc_tables.h`) for NFC name normalisation |
 
 ## Build and test tools (not shipped)
 
