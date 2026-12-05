@@ -7,6 +7,12 @@ import { api, control, display, led, protect, start } from './helpers';
 const view = (page: Page) => api(page).view();
 const bank = (page: Page) => page.getByRole('dialog', { name: 'Bank manager' });
 const notice = (page: Page) => bank(page).getByRole('status');
+// The name the page asked the browser to save; WebKit on Linux replaces spaces in its suggested name.
+async function exportName(page: Page, d: { suggestedFilename(): string }) {
+  const requested = await page.evaluate(() => (window as any).__vjp8Test.lastExport());
+  expect([requested, requested.replace(/ /g, '_')]).toContain(d.suggestedFilename());
+  return requested;
+}
 
 function patchFile(name: string, cutoff: number): string {
   const bytes = [128, 0, 0, 0, 0, 0, 85, 128, 0, 0, cutoff, 0, 0, 0, 0, 255, 0, 0, 255, 0, 0, 0, 255, 0];
@@ -50,6 +56,7 @@ test('AC-F13.1 the bank manager and files', async ({ page }) => {
   // Load a .vjp8: the panel half's edit buffer, Manual, CLEAN; notice; DATA CHECK
   await chooseFile(page, () => bank(page).getByRole('button', { name: 'Load file…' }).click(), 'lead.vjp8', patchFile('LEAD', 77));
   await expect(notice(page)).toHaveText('Loaded lead.vjp8');
+  await expect.poll(async () => (await view(page)).upper.name).toBe('LEAD');  // the view follows the notice
   let v = await view(page);
   expect(v.upper.name).toBe('LEAD');
   expect(v.upper.b[10]).toBe(77);
@@ -61,7 +68,7 @@ test('AC-F13.1 the bank manager and files', async ({ page }) => {
   const dl = page.waitForEvent('download');
   await bank(page).getByRole('button', { name: 'Export bank' }).click();
   const d = await dl;
-  expect(d.suggestedFilename()).toBe('VJP8 bank.vjp8bank');
+  expect(await exportName(page, d)).toBe('VJP8 bank.vjp8bank');
   const bankText = fs.readFileSync(await d.path(), 'utf8');
   await expect(notice(page)).toHaveText('Exported VJP8 bank.vjp8bank');
   const changed = bankText.replace('"name": "BRASS"', '"name": "BRASSY"');
@@ -72,7 +79,7 @@ test('AC-F13.1 the bank manager and files', async ({ page }) => {
   await protect(page, false);
   await chooseFile(page, () => bank(page).getByRole('button', { name: 'Load file…' }).click(), 'mine.vjp8bank', changed);
   await expect(notice(page)).toHaveText('Loaded mine.vjp8bank');
-  expect((await view(page)).names[1]).toBe('BRASSY');
+  await expect.poll(async () => (await view(page)).names[1]).toBe('BRASSY');
   expect((await view(page)).upper.name).toBe('LEAD');  // edit buffers unchanged
 
   // Rename protected / not
@@ -106,7 +113,7 @@ test('AC-F13.1 the bank manager and files', async ({ page }) => {
   // Export patch
   const dl2 = page.waitForEvent('download');
   await bank(page).getByRole('button', { name: 'Export patch' }).click();
-  expect((await dl2).suggestedFilename()).toBe(`${(await view(page)).upper.name.replace(/[^A-Za-z0-9 _-]/g, '_') || 'patch'}.vjp8`);
+  expect(await exportName(page, await dl2)).toBe(`${(await view(page)).upper.name.replace(/[^A-Za-z0-9 _-]/g, '_') || 'patch'}.vjp8`);
 
   // A .wav: not a VJP8 file, Er
   await chooseFile(page, () => bank(page).getByRole('button', { name: 'Load file…' }).click(), 'sound.wav', 'RIFF....WAVE');
@@ -126,14 +133,14 @@ test('AC-F13.1 the bank manager and files', async ({ page }) => {
   await dropFiles(page, [{ name: 'first.vjp8', text: patchFile('FIRST', 11) }, { name: 'second.vjp8', text: patchFile('SECOND', 22) }]);
   await expect(bank(page)).toBeVisible();
   await expect(notice(page)).toHaveText('Loaded first.vjp8');
-  expect((await view(page)).upper.name).toBe('FIRST');
+  await expect.poll(async () => (await view(page)).upper.name).toBe('FIRST');
   await page.keyboard.press('Escape');
 
   // TAPE MEMORY with the bank manager closed: SAVE exports the bank, VERIFY opens, LOAD opens the dialog
   const dl3 = page.waitForEvent('download');
   await control(page, 'tapeSave').click();
   await expect(bank(page)).toBeVisible();
-  expect((await dl3).suggestedFilename()).toBe('VJP8 bank.vjp8bank');
+  expect(await exportName(page, await dl3)).toBe('VJP8 bank.vjp8bank');
   await page.keyboard.press('Escape');
   await control(page, 'tapeVerify').click();
   await expect(bank(page)).toBeVisible();

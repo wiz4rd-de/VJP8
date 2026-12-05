@@ -217,7 +217,10 @@ export class WebHost implements Host {
     return { status: String(r?.status ?? 'malformed'), req };
   }
 
+  lastExport = '';  // test builds read the requested download name
+
   async saveExport(name: string, text: string) {
+    this.lastExport = name;
     const blob = new Blob([text], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -360,6 +363,7 @@ export class WebHost implements Host {
       send: (msg: Record<string, unknown>) => this.send(msg),
       save: () => this.save(),
       view: () => JSON.parse(JSON.stringify(store.view)),
+      lastExport: () => this.lastExport,
     };
   }
 }

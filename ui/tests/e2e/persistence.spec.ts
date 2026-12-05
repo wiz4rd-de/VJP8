@@ -84,27 +84,39 @@ test('AC-S3.4 web: with the audio context forced to fail, the panel still works'
   await start(page, '?noaudio=1');
   await expect(page.getByText('No audio output available.')).toBeVisible();
   await protect(page, false);
-  const within100 = async (action: () => Promise<void>, check: () => Promise<boolean>) => {
-    const t0 = Date.now();
-    await action();
-    await expect.poll(check, { intervals: [5], timeout: 1000 }).toBe(true);
-    return Date.now() - t0;
-  };
-  // a slot selected, a slider moved, a WRITE completed
-  let t = await within100(async () => {
-    await control(page, 'patch1').click();
-    await control(page, 'patch5').click();
-  }, async () => (await display(page)) === '__15');
-  expect(t).toBeLessThan(400);  // two clicks round trip; each update arrives within 100 ms below
-  await control(page, 'vcfRes').focus();
-  const resBefore = await control(page, 'vcfRes').getAttribute('aria-valuenow');
-  t = await within100(() => page.keyboard.press('ArrowUp'),
-    async () => (await control(page, 'vcfRes').getAttribute('aria-valuenow')) === String(Number(resBefore) + 1));
-  expect(t).toBeLessThan(150);
+  // Each update is timed inside the page: from the action's event to the changed DOM.
+  const timed = (sel: string, action: 'click' | 'key', attr: string, want: string) =>
+    page.evaluate(async ({ sel, action, attr, want }) => {
+      const t0 = performance.now();
+      const el = document.querySelector(sel) as HTMLElement;
+      if (action === 'click') el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+      else el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+      const read = () => {
+        if (attr === 'display') {
+          return [0, 1, 2, 3].map((i) => document.querySelector(`[data-digit="${i}"]`)!.getAttribute('data-char') || '_').join('');
+        }
+        return document.querySelector('[data-control="vcfRes"]')!.getAttribute('aria-valuenow');
+      };
+      while (read() !== want) {
+        if (performance.now() - t0 > 2000) return -1;
+        await new Promise((r) => setTimeout(r, 1));
+      }
+      return performance.now() - t0;
+    }, { sel, action, attr, want });
+  // a slot selected (the second digit), a slider moved, a WRITE completed: each within 100 ms
+  await control(page, 'patch1').click();
+  let t = await timed('[data-control="patch5"]', 'click', 'display', '__15');
+  expect(t).toBeGreaterThanOrEqual(0);
+  expect(t).toBeLessThan(100);
+  const res = Number(await control(page, 'vcfRes').getAttribute('aria-valuenow'));
+  t = await timed('[data-control="vcfRes"]', 'key', 'res', String(res + 1));
+  expect(t).toBeGreaterThanOrEqual(0);
+  expect(t).toBeLessThan(100);
   await control(page, 'write').click();
   await control(page, 'patch1').click();
-  t = await within100(() => control(page, 'patch5').click(), async () => (await display(page)) === '__ok');
-  expect(t).toBeLessThan(150);
+  t = await timed('[data-control="patch5"]', 'click', 'display', '__ok');
+  expect(t).toBeGreaterThanOrEqual(0);
+  expect(t).toBeLessThan(100);
   expect(await led(page, LED.WRITE)).toBe(false);
   await page.waitForTimeout(2100);
   expect(await display(page)).toBe('__15');  // ok clears after 2 s
