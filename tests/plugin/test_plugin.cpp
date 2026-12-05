@@ -275,10 +275,12 @@ TEST_CASE("AC-P4.1 host strings equal the panel's values", "[plugin][P4]") {
       }
     // the nine performance Int parameters: balance and master tune as R-P4, the other seven on the
     // 0.0-10.0 scale
-    for (int k : {6, 8, 10, 11, 15, 16, 19}) {
+    const std::pair<int, Ctl> perfInts[] = {{6, Ctl::ArpRate}, {8, Ctl::Porta},   {10, Ctl::BendVco}, {11, Ctl::BendVcf},
+                                            {15, Ctl::ModVco}, {16, Ctl::ModVcf}, {19, Ctl::ModRise}};
+    for (const auto& [k, ctl] : perfInts) {
       auto* ip = dynamic_cast<juce::AudioParameterInt*>(all[76 + k]);
       REQUIRE(ip);
-      CHECK(hostText(ip, byte) == juce::String(valueText(patchCtl(B_VCF_FREQ), byte)));
+      CHECK(hostText(ip, byte) == juce::String(valueText(ctl, byte)));
     }
     CHECK(hostText(dynamic_cast<juce::AudioParameterInt*>(all[76 + 20]), byte) == juce::String(valueText(Ctl::Balance, byte)));
     CHECK(hostText(dynamic_cast<juce::AudioParameterInt*>(all[76 + 21]), byte) == juce::String(valueText(Ctl::Tune, byte)));
@@ -588,32 +590,43 @@ TEST_CASE("AC-S3.4 plugin: no processBlock; state calls; one render thread", "[p
   CHECK(p.maxConcurrentRenders() == 1);
 }
 
-TEST_CASE("AC-S3.4 handover: a block that meets the engine thread inside render() keeps its MIDI", "[plugin][S3]") {
-  // §9.4 "When audio callbacks resume they take over" and F-1 "MIDI and notes work": the block is
-  // silent, its note-on is delivered at the start of the next rendered block.
-  int collisions = 0;
-  for (int attempt = 0; attempt < 40 && collisions < 3; ++attempt) {
+TEST_CASE("AC-S3.4 handover: back-to-back blocks after a pause all render, with their MIDI offsets", "[plugin][S3]") {
+  // §9.4 "When audio callbacks resume they take over" and F-1 "MIDI and notes work": after more than
+  // 50 ms without processBlock the engine thread renders; blocks then arriving back to back (an
+  // offline bounce) wait for its current short render() call and are all rendered.
+  int caught = 0;
+  for (int trial = 0; trial < 30; ++trial) {
+    INFO("trial " << trial);
     Prepared x;
     Processor& p = x.p;
-    // no processBlock yet: the engine thread renders; catch it inside render()
-    const double t0 = nowMs();
-    while (p.rendersInProgress() == 0 && nowMs() - t0 < 500.0) std::this_thread::yield();
     juce::AudioBuffer<float> buf(2, 256);
-    buf.clear();
-    juce::MidiBuffer on;
-    on.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 17);
+    juce::MidiBuffer none;
+    for (int i = 0; i < 4; ++i) p.processBlock(buf, none);
+    std::this_thread::sleep_for(std::chrono::microseconds(60000 + (trial * 371) % 15000));
+    if (trial % 2 == 0) {  // half the trials: arrive while the engine thread is inside render()
+      const double t0 = nowMs();
+      while (p.rendersInProgress() == 0 && nowMs() - t0 < 200.0) std::this_thread::yield();
+      if (p.rendersInProgress() > 0) ++caught;
+    }
     const int before = p.renderCalls();
+    juce::MidiBuffer on;
+    on.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 100);
+    buf.clear();
     p.processBlock(buf, on);
-    if (p.renderCalls() != before) continue;  // the engine thread had finished: no collision
-    ++collisions;
-    CHECK(!(buf.getMagnitude(0, 256) > 0.0f));  // silent
-    CHECK(peakOf(p, 40) > 0.001f);  // the note sounds from the next rendered block
-    // and the engine thread has stopped: the next blocks all render
-    const int rendered = p.renderCalls();
-    peakOf(p, 10);
-    CHECK(p.renderCalls() == rendered + 10);
+    CHECK(p.renderCalls() == before + 1);                       // rendered, not skipped
+    CHECK(buf.getMagnitude(0, 0, 100) < 1e-6f);                 // silent before the note's offset
+    CHECK(buf.getMagnitude(0, 100, 156) > 0.0f);                // sounding from it
+    float peak = 0.0f;
+    for (int i = 0; i < 40; ++i) {
+      buf.clear();
+      p.processBlock(buf, none);
+      peak = std::max(peak, buf.getMagnitude(0, 256));
+    }
+    CHECK(p.renderCalls() == before + 41);
+    CHECK(peak > 0.001f);
+    CHECK(p.maxConcurrentRenders() == 1);
   }
-  CHECK(collisions >= 1);
+  CHECK(caught >= 1);
 }
 
 TEST_CASE("AC-E1.4 plugin: the latency reported to the host follows the oversampling", "[plugin][E1]") {
@@ -732,12 +745,17 @@ TEST_CASE("AC-F15.1 standalone: saved 1 s after a change, every 5 s, on quit; a 
     }
     CHECK(savedAt >= 4500.0);
     CHECK(savedAt <= 6000.0);
-    // quit within 1 s of an edit: the final save on destruction
+    // a slider edit and a WRITE to 35, then quit within 1 s: the final save on destruction
+    const double edited = nowMs();
     post(p, field(B_VCF_RES, 99));
-    dispatchUntil([&] { return snap(p).model.half[kUpper].patch.b[B_VCF_RES] == 99; }, 300);
+    for (int b : {BTN_WRITE, BTN_PATCH3, BTN_PATCH5}) post(p, button(b));
+    dispatchUntil([&] { return snap(p).model.half[kUpper].slot == 20; }, 300);
+    CHECK(nowMs() - edited < 1000.0);  // before the 1 s timer save
   }
   const Model m = readState(stateFile);
-  CHECK(m.half[kUpper].patch.b[B_VCF_RES] == 99);
+  CHECK(m.half[kUpper].patch.b[B_VCF_RES] == 99);    // the slider edit
+  CHECK(m.bank.slots[20].patch.b[B_VCF_RES] == 99);  // the WRITE to 35
+  CHECK(m.half[kUpper].slot == 20);
   CHECK(m.bank.slots[19].patch.b[B_VCF_RES] == 88);
   CHECK(env.file("bank.vjp8bank").loadFileAsString().toStdString() == writeBankFile(m.bank));
   // a failed write leaves the previous state.bin intact and shows the status line

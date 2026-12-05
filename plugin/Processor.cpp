@@ -1,6 +1,8 @@
 #include "Processor.h"
 
+#include <algorithm>
 #include <cstring>
+#include <thread>
 
 #include "Editor.h"
 #include "src/snapshot.h"
@@ -9,6 +11,7 @@ namespace vjp8plugin {
 
 namespace {
 double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
+constexpr int kFallbackChunk = 64;  // samples per engine-thread render() call
 }  // namespace
 
 Processor::Processor()
@@ -26,8 +29,6 @@ Processor::Processor()
   scratchR_.assign(8192, 0.0f);
   fallbackL_.assign(8192, 0.0f);
   fallbackR_.assign(8192, 0.0f);
-  keptBytes_.assign(65536, 0);
-  keptEvents_.assign(4096, KeptEvent{0, 0});
   if (isStandalone()) {
     store_ = std::make_unique<StateStore>(*inst_, StateStore::defaultDirectory());
     store_->load();  // F-1: before the first render; notes work from the first render
@@ -82,39 +83,22 @@ bool Processor::renderGuarded(float* L, float* R, int n) {
   return true;
 }
 
-void Processor::keepMidi(const juce::MidiBuffer& midi) {
-  for (const auto meta : midi) {
-    const size_t size = static_cast<size_t>(meta.numBytes);
-    if (keptEventCount_ == keptEvents_.size() || keptByteCount_ + size > keptBytes_.size()) return;
-    std::memcpy(keptBytes_.data() + keptByteCount_, meta.data, size);
-    keptEvents_[keptEventCount_++] = KeptEvent{static_cast<uint32_t>(keptByteCount_), static_cast<uint32_t>(size)};
-    keptByteCount_ += size;
-  }
-}
-
-void Processor::deliverKeptMidi() {
-  for (size_t i = 0; i < keptEventCount_; ++i)
-    inst_->midi(keptBytes_.data() + keptEvents_[i].offset, static_cast<int>(keptEvents_[i].size), 0);
-  keptEventCount_ = keptByteCount_ = 0;
-}
-
 void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) {
   const double t0 = nowMs();
   lastAudioMs_.store(t0);
   audioCallbacks_.fetch_add(1);
   const int n = buffer.getNumSamples();
   const int channels = buffer.getNumChannels();
+  // The engine thread may be inside one of its short render() calls (at most kFallbackChunk
+  // samples); it renders no further once it sees audioCallbacks_ change. Wait for that call to end,
+  // outside render(), so this block is always rendered with its own MIDI.
   bool expected = false;
-  if (!rendering_.compare_exchange_strong(expected, true, std::memory_order_acquire)) {
-    // The engine thread is still inside render() (it stops at its next check of lastAudioMs_): this
-    // block stays silent and its MIDI is delivered at the start of the next rendered block.
-    keepMidi(midi);
-    buffer.clear();
-    return;
+  for (int spins = 0; !rendering_.compare_exchange_weak(expected, true, std::memory_order_acquire); ++spins) {
+    expected = false;
+    if (spins > 64) std::this_thread::yield();
   }
   const int inside = inRender_.fetch_add(1) + 1;
   if (inside > maxConcurrent_.load()) maxConcurrent_.store(inside);
-  deliverKeptMidi();
   for (const auto meta : midi) inst_->midi(meta.data, meta.numBytes, meta.samplePosition);
   const int maxBlock = static_cast<int>(scratchL_.size());
   for (int pos = 0; pos < n; pos += maxBlock) {
@@ -136,8 +120,9 @@ void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
 }
 
 // §9.4 No audio running: when no audio callback has rendered for 50 ms, this thread renders at
-// real-time pace in blocks of at most the prepared maximum and discards the output. It stops at
-// once when an audio callback arrives, between two of its render() calls.
+// real-time pace in calls of at most kFallbackChunk samples (below the prepared maximum) and
+// discards the output. It stops when an audio callback arrives, between two of its render() calls,
+// so an arriving processBlock waits for at most one short call.
 void Processor::run() {
   double debt = 0.0, last = nowMs();
   while (!threadShouldExit()) {
@@ -152,7 +137,7 @@ void Processor::run() {
     }
     debt += elapsed * rate_.load() / 1000.0;
     if (debt > rate_.load()) debt = rate_.load();  // never more than 1 s behind
-    const int maxBlock = std::min(maxBlock_.load(), static_cast<int>(fallbackL_.size()));
+    const int maxBlock = std::min({maxBlock_.load(), kFallbackChunk, static_cast<int>(fallbackL_.size())});
     while (debt >= 1.0 && !threadShouldExit() && audioCallbacks_.load() == callbacks) {
       const int chunk = static_cast<int>(std::min<double>(debt, maxBlock));
       if (!renderGuarded(fallbackL_.data(), fallbackR_.data(), chunk)) break;

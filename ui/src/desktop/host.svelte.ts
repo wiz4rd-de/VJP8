@@ -19,7 +19,7 @@ export function desktopHost(): Host | null {
   let seq = 0;
   const replies = new Map<number, (r: Record<string, unknown> | null) => void>();
   let noticeCb: (n: { notice: number; req: number }) => void = () => {};
-  let status = '';
+  let status = $state('');  // reactive: the Settings status line updates while open
   backend.addEventListener('vjp8View', (p) => store.apply(String(p)));
   backend.addEventListener('vjp8Notice', (p) => {
     for (const n of JSON.parse(String(p)) as { notice: number; req: number }[]) noticeCb(n);

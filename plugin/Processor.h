@@ -72,8 +72,6 @@ class Processor : public juce::AudioProcessor,
   void timerCallback() override;
   void run() override;
   bool renderGuarded(float* L, float* R, int n);
-  void keepMidi(const juce::MidiBuffer& midi);
-  void deliverKeptMidi();
 
   std::unique_ptr<vjp8::Instrument> inst_;
   std::vector<juce::RangedAudioParameter*> params_;
@@ -88,14 +86,6 @@ class Processor : public juce::AudioProcessor,
   std::atomic<double> rate_{48000.0};
   std::atomic<int> maxBlock_{512};
   std::vector<float> scratchL_, scratchR_, fallbackL_, fallbackR_;
-  // MIDI of a block that found the engine thread inside render(), delivered at the start of the
-  // next rendered block. Preallocated; touched only by processBlock.
-  struct KeptEvent {
-    uint32_t offset, size;
-  };
-  std::vector<uint8_t> keptBytes_;
-  std::vector<KeptEvent> keptEvents_;
-  size_t keptByteCount_ = 0, keptEventCount_ = 0;
   std::unique_ptr<StateStore> store_;
   int reportedLatency_ = -1;
 };
