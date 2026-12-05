@@ -153,6 +153,26 @@ test('AC-F13.1 the bank manager and files', async ({ page }) => {
   await expect(bank(page)).toBeHidden();
 });
 
+// §5.5: the current slot of each half is marked U, L or UL, in WHOLE too (the Lower slot is kept, F-8).
+test('AC-F13.1 the patch list marks the current slots of both halves', async ({ page }) => {
+  await start(page);
+  const mark = (row: number) => bank(page).locator(`[data-slot="${row}"] .mark`);
+  expect((await view(page)).perf.keyMode).toBe(2);  // first run: WHOLE, both halves on slot 11
+  await control(page, 'bank').click();
+  await expect(mark(0)).toHaveText('UL');
+  await page.keyboard.press('Escape');
+  await control(page, 'keySplit').click();
+  await control(page, 'panelLower').click();
+  await control(page, 'patch2').click();
+  await control(page, 'patch1').click();  // Lower on slot 21
+  await expect.poll(async () => (await view(page)).lower.slot).toBe(8);
+  await control(page, 'keyWhole').click();
+  await control(page, 'bank').click();
+  await expect(mark(0)).toHaveText('U');
+  await expect(mark(8)).toHaveText('L');
+  await expect(mark(1)).toHaveText('');
+});
+
 test('AC-D4.1 malformed files show Er through the load path', async ({ page }) => {
   await start(page);
   await control(page, 'bank').click();

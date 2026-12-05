@@ -10,11 +10,13 @@ async function slot(page: Page, d1: number, d2: number) {
   await control(page, `patch${d2}`).click();
 }
 // One keyboard step on a focused control, waiting until the view shows the change.
+// The LEDs are left out: the LFO LEDs change on their own and would end the wait early.
 async function nudge(page: Page, id: string, key: 'ArrowUp' | 'ArrowDown' = 'ArrowDown') {
-  const before = JSON.stringify(await api(page).view());
+  const state = async () => JSON.stringify({ ...(await api(page).view()), leds: '' });
+  const before = await state();
   await control(page, id).focus();
   await page.keyboard.press(key);
-  await expect.poll(async () => JSON.stringify(await api(page).view()) !== before).toBe(true);
+  await expect.poll(async () => (await state()) !== before).toBe(true);
 }
 
 test('AC-P3.2 a display message, hover, a panel input, a second message', async ({ page }) => {
@@ -221,31 +223,69 @@ test('AC-F14.1 program changes from Web MIDI', async ({ page, browserName }) => 
   expect(after.lower.slot).toBe(before.lower.slot);
 });
 
-test('AC-U2.1 shortcuts', async ({ page }) => {
+test('AC-U2.1 every shortcut acts and sounds no note', async ({ page }) => {
   await start(page);
-  await page.keyboard.press('Alt+KeyB');
-  await expect(page.getByRole('dialog', { name: 'Bank manager' })).toBeVisible();
+  const silent = async (what: string) => {
+    await page.waitForTimeout(250);
+    expect(await api(page).rms(), `${what}: no note`).toBeLessThan(-90);
+    const v = await view(page);
+    expect(v.lever, `${what}: no lever`).toBe(0);
+    expect(v.pad, `${what}: no pad`).toBe(false);
+  };
+  // Each shortcut is held (Alt down, key down) while the silence is measured, then released.
+  const shortcut = async (code: string, check: () => Promise<void>) => {
+    await page.keyboard.down('Alt');
+    await page.keyboard.down(code);
+    await check();
+    await silent(`Alt+${code}`);
+    await page.keyboard.up(code);
+    await page.keyboard.up('Alt');
+  };
+  await shortcut('KeyB', () => expect(page.getByRole('dialog', { name: 'Bank manager' })).toBeVisible());
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Bank manager' })).toBeHidden();
-  await page.keyboard.press('Alt+Comma');
-  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+  await shortcut('Comma', () => expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible());
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
-  await page.keyboard.press('Alt+KeyM');
-  await expect.poll(async () => (await view(page)).upper.manual).toBe(true);
-  await page.keyboard.press('Alt+KeyW');
-  await expect.poll(async () => (await view(page)).writeArmed).toBe(true);
-  await page.keyboard.press('Alt+KeyW');
-  await page.keyboard.press('Alt+Digit2');
-  await page.keyboard.press('Alt+Digit7');
-  await expect.poll(async () => (await view(page)).upper.slot).toBe(14);
-  // no shortcut played a note (Alt+M, W and the digits are no notes anyway; A with Alt is no note)
+  await shortcut('KeyM', () => expect.poll(async () => (await view(page)).upper.manual).toBe(true));
+  // W is the C# key of the map (R-K1): with Alt it is WRITE only
+  await shortcut('KeyW', () => expect.poll(async () => (await view(page)).writeArmed).toBe(true));
+  await shortcut('KeyW', () => expect.poll(async () => (await view(page)).writeArmed).toBe(false));
+  // Alt+1 … Alt+8: each is PATCH NUMBER d, as the first digit and again as the second
+  for (let d = 1; d <= 8; d++) {
+    await shortcut(`Digit${d}`, () => expect.poll(async () => (await view(page)).pending).toBe(d));
+    await shortcut(`Digit${d}`, () => expect.poll(async () => (await view(page)).upper.slot).toBe((d - 1) * 9));
+    expect((await view(page)).pending).toBe(0);
+  }
+});
+
+test('R-U2 a shortcut held down acts once (auto-repeat ignored)', async ({ page }) => {
+  await start(page);
+  await protect(page, false);
+  await slot(page, 1, 2);
+  await expect.poll(async () => (await view(page)).upper.slot).toBe(1);
+  const res = (await view(page)).upper.b[11];
+  await control(page, 'vcfRes').focus();
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(async () => (await view(page)).upper.b[11]).toBe(res + 1);  // EDITED
+  expect((await view(page)).upper.edited).toBe(true);
+  // Alt+W with auto-repeat: armed once, not armed and cancelled
   await page.keyboard.down('Alt');
-  await page.keyboard.down('KeyA');
-  await page.waitForTimeout(300);
-  expect(await api(page).rms()).toBeLessThan(-90);
-  await page.keyboard.up('KeyA');
+  await page.keyboard.down('KeyW');
+  await page.keyboard.down('KeyW');  // a repeat (Playwright sends repeat: true for a key already down)
+  await page.keyboard.up('KeyW');
+  await expect.poll(async () => (await view(page)).writeArmed).toBe(true);
+  await page.keyboard.press('KeyW');  // Alt still held: a fresh press cancels
+  await expect.poll(async () => (await view(page)).writeArmed).toBe(false);
+  // Alt+3 with auto-repeat: a pending digit 3, not slot 33 replacing the EDITED buffer
+  await page.keyboard.down('Digit3');
+  await page.keyboard.down('Digit3');
+  await page.keyboard.up('Digit3');
   await page.keyboard.up('Alt');
+  await expect.poll(async () => (await view(page)).pending).toBe(3);
+  const v = await view(page);
+  expect(v.upper.slot).toBe(1);
+  expect(v.upper.edited).toBe(true);
 });
 
 test('AC-K2.1 in the page: Space, Enter, Tab and WRITE armed', async ({ page }) => {
@@ -273,4 +313,70 @@ test('AC-K2.1 in the page: Space, Enter, Tab and WRITE armed', async ({ page }) 
   await page.keyboard.press('Tab');
   const after = await page.evaluate(() => document.activeElement?.getAttribute('data-control'));
   expect(after).not.toBe(before);
+});
+
+test('AC-K2.1 in the page: blur and text focus release every held key', async ({ page }) => {
+  await start(page);
+  expect((await view(page)).settings.keyboardPlay).toBe(1);  // the web build starts with play on (R-K2)
+  const keys = ['KeyA', 'Space', 'Digit2', 'Digit3'];  // a note, the pedal, the lever right, the pad
+  const holdAll = async () => {
+    await control(page, 'holdLower').focus();
+    for (const k of keys) await page.keyboard.down(k);
+    await expect.poll(() => api(page).rms()).toBeGreaterThan(-60);
+    await expect.poll(async () => { const v = await view(page); return [v.pedal, v.lever, v.pad]; }).toEqual([true, 1, true]);
+  };
+  const released = async (what: string) => {
+    await expect.poll(async () => { const v = await view(page); return [v.pedal, v.lever, v.pad]; }, { message: what })
+      .toEqual([false, 0, false]);
+    await expect.poll(() => api(page).rms(), { timeout: 8000, message: what }).toBeLessThan(-90);
+    for (const k of [...keys].reverse()) await page.keyboard.up(k);  // the late key-ups change nothing
+    await page.waitForTimeout(100);
+    const v = await view(page);
+    expect([v.pedal, v.lever, v.pad], what).toEqual([false, 0, false]);
+  };
+  // window blur: focus moves into a child frame, so the browser blurs the page's window
+  await holdAll();
+  await page.evaluate(() => {
+    const f = document.createElement('iframe');
+    f.id = 'blur-probe';
+    f.style.cssText = 'position:fixed;left:0;top:0;width:40px;height:40px;z-index:99';
+    document.body.appendChild(f);
+  });
+  const blurred = page.evaluate(() => new Promise<boolean>((r) => addEventListener('blur', () => r(true), { once: true })));
+  await page.locator('#blur-probe').contentFrame().locator('body').click();
+  expect(await blurred).toBe(true);
+  await released('blur');
+  await page.evaluate(() => document.getElementById('blur-probe')!.remove());
+  // a text field gaining focus: the typed entry of a slider (double-click)
+  await holdAll();
+  await control(page, 'vcfFreq').dblclick();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe('INPUT');
+  await released('text focus');
+  await page.keyboard.press('Escape');
+});
+
+// R-K2 / AC-K2.1: while play is on, Space is the hold pedal and Enter activates the focused control,
+// overlay checkboxes included (DECISIONS.md).
+test('AC-K2.1 in the page: Enter toggles a focused overlay checkbox while play is on', async ({ page }) => {
+  await start(page);
+  await page.keyboard.press('Alt+Comma');
+  const omni = page.getByRole('dialog', { name: 'Settings' }).getByLabel('Omni');
+  await omni.focus();
+  const before = (await view(page)).perf.omni;
+  await page.keyboard.down('Space');
+  await expect.poll(async () => (await view(page)).pedal).toBe(true);  // Space: the pedal
+  await page.keyboard.up('Space');
+  await expect.poll(async () => (await view(page)).pedal).toBe(false);
+  expect((await view(page)).perf.omni).toBe(before);
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await view(page)).perf.omni).toBe(1 - before);
+  await expect(omni).toBeChecked({ checked: before === 0 });
+  await page.keyboard.press('Escape');
+  // the bank manager's Memory protect checkbox
+  await page.keyboard.press('Alt+KeyB');
+  const prot = page.getByRole('dialog', { name: 'Bank manager' }).getByLabel('Memory protect');
+  await prot.focus();
+  const p0 = (await view(page)).perf.memProtect;
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await view(page)).perf.memProtect).toBe(1 - p0);
 });

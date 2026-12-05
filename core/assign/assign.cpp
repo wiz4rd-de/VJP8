@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "jp/laws.h"
+
 namespace vjp8 {
 
 void Assigner::init(Engine* engine, Model* model) {
@@ -632,7 +634,7 @@ void Assigner::controlStep(double stepSec) {
     arpStep();
     return;
   }
-  const double f = fm::pow(k::kArpRateRatio, model_->perf.arpRate / 255.0);
+  const double f = law::arpRateHz(model_->perf.arpRate);
   arpPhase_ += f * stepSec;
   if (arpPhase_ >= k::kArpGate && arpStepOn_) arpStepOff();
   if (arpPhase_ >= 1.0) {

@@ -33,7 +33,9 @@
     document.body.classList.toggle('scroll', fit < 0.5);
   });
 
-  const kbd = new KeyboardMap(onKbd, true);
+  // Play follows the core's keyboard-play setting (on in the web and standalone builds, off in the
+  // plugin, R-K2); until the first view arrives the map plays nothing.
+  const kbd = new KeyboardMap(onKbd, false);
   function onKbd(a: KbdAction) {
     switch (a.t) {
       case 'note': void send({ t: 'note', n: a.n, v: a.v, on: a.on }); break;
@@ -48,7 +50,29 @@
     if (play !== undefined && (play === 1) !== kbd.play) kbd.setPlay(play === 1);
   });
 
+  // An overlay is modal (R-U3): focus moves into it when it opens, Tab and Shift+Tab cycle through its
+  // controls in reading order, and focus returns to where it was when it closes.
+  let overlayEl = $state<HTMLElement | null>(null);
+  let opener: HTMLElement | null = null;
+  function tabbables(root: HTMLElement): HTMLElement[] {
+    return [...root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]')].filter(
+      (el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0,
+    );
+  }
+  function cycleFocus(step: 1 | -1) {
+    if (!overlayEl) return;
+    const els = tabbables(overlayEl);
+    if (!els.length) return;
+    const i = els.indexOf(document.activeElement as HTMLElement);
+    const next = i < 0 ? (step > 0 ? 0 : els.length - 1) : (i + step + els.length) % els.length;
+    els[next].focus();
+  }
+  $effect(() => {
+    if (overlay && overlayEl && !overlayEl.contains(document.activeElement)) tabbables(overlayEl)[0]?.focus();
+  });
+
   function openOverlay(o: 'bank' | 'settings', then?: (b: BankManager) => void) {
+    if (!overlay) opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     overlay = o;
     tip.hide();
     afterOpen = then ?? null;
@@ -63,6 +87,9 @@
   function closeOverlay() {
     if (overlay === 'bank') bank?.commitRename();
     overlay = null;
+    if (opener && opener.isConnected && opener !== document.body) opener.focus();
+    else (document.activeElement as HTMLElement | null)?.blur?.();
+    opener = null;
   }
 
   // Panel actions that open overlays (TAPE MEMORY, BANK, SETTINGS).
@@ -74,6 +101,16 @@
     else if (id === 'tapeLoad') openOverlay('bank', (b) => void b.loadFile());
   }
 
+  // R-U2 shortcuts (Alt = Option on macOS), matched by position; they never play notes.
+  function shortcut(code: string): (() => void) | null {
+    if (code === 'KeyB') return () => openOverlay('bank');
+    if (code === 'Comma') return () => openOverlay('settings');
+    if (code === 'KeyM') return () => void send({ t: 'btn', b: BTN.MANUAL, shift: false });
+    if (code === 'KeyW') return () => void send({ t: 'btn', b: BTN.WRITE, shift: false });
+    if (/^Digit[1-8]$/.test(code)) return () => void send({ t: 'btn', b: BTN.PATCH1 + Number(code[5]) - 1, shift: false });
+    return null;
+  }
+
   function keydown(e: KeyboardEvent) {
     if (!store.started) return;
     if (e.key === 'Escape' && overlay) {
@@ -81,19 +118,25 @@
       e.preventDefault();
       return;
     }
-    // R-U2 shortcuts (Alt = Option on macOS): matched by position, never play notes.
+    if (e.key === 'Tab' && overlay && !e.ctrlKey && !e.metaKey) {
+      cycleFocus(e.shiftKey ? -1 : 1);  // focus stays in the overlay
+      e.preventDefault();
+      return;
+    }
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
-      let handled = true;
-      if (e.code === 'KeyB') openOverlay('bank');
-      else if (e.code === 'Comma') openOverlay('settings');
-      else if (e.code === 'KeyM') void send({ t: 'btn', b: BTN.MANUAL, shift: false });
-      else if (e.code === 'KeyW') void send({ t: 'btn', b: BTN.WRITE, shift: false });
-      else if (/^Digit[1-8]$/.test(e.code)) void send({ t: 'btn', b: BTN.PATCH1 + Number(e.code[5]) - 1, shift: false });
-      else handled = false;
-      if (handled) {
+      const act = shortcut(e.code);
+      if (act) {
         e.preventDefault();
+        if (!e.repeat) act();  // auto-repeat does not act again
         return;
       }
+    }
+    // Enter activates a focused checkbox: while play is on, Space is the hold pedal (R-K2).
+    const a = document.activeElement;
+    if (e.key === 'Enter' && a instanceof HTMLInputElement && a.type === 'checkbox') {
+      e.preventDefault();
+      if (!e.repeat) a.click();
+      return;
     }
     if (overlay && textFocused()) return;
     if (kbd.keyDown(e, textFocused())) e.preventDefault();
@@ -134,17 +177,10 @@
     }
     web = new WebHost();
     setHost(web);
-    failure = await web.load();
+    failure = await web.load();  // the saved state is loaded before the card shows (F-1 step 3)
     loading = false;
     if (failure) return;
-    // Before the first gesture: the panel with the display blank and all LEDs off, and the card.
-    const start = async (e: Event) => {
-      e.preventDefault();
-      e.stopPropagation();  // the dismissing click or key reaches no control
-      removeEventListener('pointerdown', start, true);
-      removeEventListener('keydown', start, true);
-      removeEventListener('click', swallow, true);
-      store.started = true;
+    awaitGesture(async () => {
       await web!.start();
       store.panelLit = true;
       webState = { noAudio: web!.noAudio, saveFailed: web!.saveFailed };
@@ -152,17 +188,48 @@
         webState = { noAudio: web!.noAudio, saveFailed: web!.saveFailed };
         midiProxy = { available: web!.midiAvailable, inputs: web!.midiInputs };
       }, 250);
-    };
-    const swallow = (e: Event) => {
-      if (!store.started) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    addEventListener('pointerdown', start, true);
-    addEventListener('keydown', start, true);
-    addEventListener('click', swallow, true);
+    });
   });
+
+  // Before the first gesture (§5.7): the panel with the display blank and all LEDs off, and the card.
+  // The click or key that dismisses the card is swallowed whole: every pointer, mouse and click
+  // event up to the click, or every key event up to the key's release, so nothing is activated.
+  const POINTER_EVENTS = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu'];
+  const KEY_EVENTS = ['keydown', 'keypress', 'keyup'];
+  function awaitGesture(onStart: () => void) {
+    let gesture: 'pointer' | 'key' | null = null;
+    let keyCode = '';
+    let endTimer: ReturnType<typeof setTimeout> | undefined;
+    const all = [...POINTER_EVENTS, ...KEY_EVENTS];
+    const end = () => {
+      clearTimeout(endTimer);
+      for (const t of all) removeEventListener(t, guard, true);
+      removeEventListener('blur', end);
+    };
+    function guard(e: Event) {
+      const isKey = KEY_EVENTS.includes(e.type);
+      if (gesture === null) {
+        if (e.type !== 'pointerdown' && e.type !== 'keydown') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+        gesture = isKey ? 'key' : 'pointer';
+        keyCode = isKey ? (e as KeyboardEvent).code : '';
+        store.started = true;
+        addEventListener('blur', end);  // a key released outside the window never reports its keyup
+        onStart();  // synchronously inside the gesture: the audio context resumes here
+      } else if ((gesture === 'key') !== isKey) {
+        return;  // another kind of input: the gesture is not swallowing it
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (gesture === 'pointer' && e.type === 'click') end();
+      else if (gesture === 'pointer' && e.type === 'pointerup') endTimer = setTimeout(end, 500);  // no click follows
+      else if (gesture === 'key' && e.type === 'keyup' && (e as KeyboardEvent).code === keyCode) end();
+    }
+    for (const t of all) addEventListener(t, guard, true);
+  }
 
   const failureText: Record<string, string> = {
     isolation: 'VJP8 needs to be opened from http://localhost:5173 (cross-origin isolation is off).',
@@ -183,7 +250,7 @@
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="scrim" onpointerdown={(e) => { if (e.target === e.currentTarget) closeOverlay(); }}>
-          <div class="overlay-pos">
+          <div class="overlay-pos" bind:this={overlayEl}>
             {#if overlay === 'bank'}
               <BankManager bind:this={bank} onclose={closeOverlay} />
             {:else}

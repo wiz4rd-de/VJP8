@@ -156,23 +156,57 @@ test('AC-P1.1 every control changes its field or setting; SPLIT panel LOWER; the
     await page.keyboard.press(up);
     await expect.poll(read, { message: c.aria }).not.toBe(before);
   }
-  // buttons that change a setting
-  const perfButtons: [number, string, number][] = [
-    [BTN.ARP_RANGE1 + 1, 'arpRange', 2], [BTN.ASSIGN_SOLO + 1, 'assign', 1], [BTN.HOLD_LOWER, 'holdLower', 1],
-    [BTN.HOLD_UPPER, 'holdUpper', 1], [BTN.KEY_DUAL, 'keyMode', 0], [BTN.KEY_SPLIT, 'keyMode', 1],
-  ];
-  for (const [btn, key, want] of perfButtons) {
-    const c = allControls().find((x) => x.btn === btn)!;
-    await control(page, c.id).click();
-    await expect.poll(async () => (await api(page).view()).perf[key], { message: c.aria }).toBe(want);
+  // every button bound to a §4.3 setting: each press changes the setting to the button's value; in each
+  // group the button whose value is already set goes last, so every press is a change
+  const perf = async (key: string) => (await api(page).view()).perf[key] as number;
+  const press = async (id: string, key: string, want: number) => {
+    expect(await perf(key), `${id} before`).not.toBe(want);
+    await control(page, id).click();
+    await expect.poll(() => perf(key), { message: id }).toBe(want);
+  };
+  const group = async (key: string, entries: [string, number][]) => {
+    const cur = await perf(key);
+    for (const [id, want] of [...entries.filter((e) => e[1] !== cur), ...entries.filter((e) => e[1] === cur)]) {
+      if (want === (await perf(key))) continue;  // the current value: nothing to change
+      await press(id, key, want);
+    }
+  };
+  await group('keyMode', [['keyDual', 0], ['keySplit', 1], ['keyWhole', 2]]);
+  if ((await perf('keyMode')) === 2) await press('keySplit', 'keyMode', 1);  // PANEL MODE LOWER needs DUAL or SPLIT
+  await group('panelMode', [['panelLower', 0], ['panelUpper', 1]]);
+  await group('panelMode', [['panelUpper', 1], ['panelLower', 0]]);
+  for (let i = 0; i < 4; i++) await press(`arpMode${i}`, 'arpMode', i + 1);  // UP, DOWN, U&D, RANDOM
+  await press('arpMode3', 'arpMode', 0);  // the lit one: off
+  await group('arpRange', [1, 2, 3, 4].map((r) => [`arpRange${r}`, r] as [string, number]));
+  await group('arpRange', [4, 3, 2, 1].map((r) => [`arpRange${r}`, r] as [string, number]));
+  await group('assign', [0, 1, 2, 3].map((m) => [`assign${m}`, m] as [string, number]));
+  await group('assign', [3, 2, 1, 0].map((m) => [`assign${m}`, m] as [string, number]));
+  for (const [id, key] of [['holdLower', 'holdLower'], ['holdUpper', 'holdUpper']]) {
+    const b = await perf(key);
+    await press(id, key, 1 - b);
+    await press(id, key, b);
   }
-  // pad and lever
+  // every §4.3 setting button was pressed at least once
+  const pressedIds = ['keyDual', 'keySplit', 'keyWhole', 'panelLower', 'panelUpper', 'holdLower', 'holdUpper',
+    ...[0, 1, 2, 3].flatMap((i) => [`arpMode${i}`, `assign${i}`, `arpRange${i + 1}`])];
+  const settingButtons = allControls().filter((c) => c.kind === 'button' && /^(KEY MODE|PANEL MODE|ARPEGGIO MODE|ARPEGGIO RANGE|ASSIGN MODE|HOLD) /.test(c.aria));
+  expect(settingButtons.map((c) => c.id).sort()).toEqual([...pressedIds].sort());
+  // the lever: dragged 30 px right, then released
+  const lv = await center(page, 'lever');
+  await page.mouse.move(lv.x, lv.y);
+  await page.mouse.down();
+  await page.mouse.move(lv.x + 30, lv.y, { steps: 3 });
+  await expect.poll(async () => (await api(page).view()).lever).toBeCloseTo(0.5, 2);
+  await page.mouse.up();
+  await expect.poll(async () => (await api(page).view()).lever).toBe(0);
+  // pad
   const pad = await center(page, 'pad');
   await page.mouse.move(pad.x, pad.y);
   await page.mouse.down();
   await expect.poll(async () => (await api(page).view()).pad).toBe(true);
   await page.mouse.up();
   await expect.poll(async () => (await api(page).view()).pad).toBe(false);
+  await control(page, 'keySplit').click();
   // SPLIT with panel mode LOWER: the Lower buffer changes and the Upper does not
   await control(page, 'panelLower').click();
   await expect.poll(async () => (await api(page).view()).perf.panelMode).toBe(0);
@@ -195,6 +229,9 @@ test('AC-P1.1 every control changes its field or setting; SPLIT panel LOWER; the
   void v0;
 });
 
+// The engine values themselves are checked against the engine's own control laws in the core test
+// "AC-P4.1 core: every tooltip engine value equals the engine's" (native and WASM); here the panel and
+// the tooltip must show exactly the core's strings for every slider and knob.
 test('AC-P4.1 tooltips equal the engine values for bytes 0, 128 and 255', async ({ page }) => {
   await start(page);
   const knobsAndSliders = allControls().filter((c) => (c.kind === 'slider' || c.kind === 'knob') && c.binding);
