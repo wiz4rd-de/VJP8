@@ -36,17 +36,20 @@ Slices 3 and 4 of the first plan are one slice: most LFO-delay, pad, block-size 
 - IDs: R-P1, R-P2, R-P3, R-P4/R-P5 (value formatting in core), R-P6, R-S1, R-S2, R-D1, R-D3, R-D4, R-D6, F-2 … F-9, F-11, F-12, F-13 (core), F-14, §4.1–§4.7, §5.3, §5.4, §15.3.
 - ACs: AC-P2.1, AC-P3.1, AC-P3.2 (core), AC-P6.1, AC-F3.1, AC-F4.1, AC-F4.2, AC-F5.1, AC-F6.1, AC-F6.2, AC-F8.1, AC-F9.1, AC-F11.1, AC-F12.1, AC-E3.4, AC-F14.1, AC-D1.1, AC-D1.2, AC-D3.1, AC-D4.1, AC-D4.2, AC-D6.1, AC-D7.1, AC-E1.3, AC-E15.2, AC-E15.3 (they need notes, commands and key-mode changes).
 
-## Slice 5 — plugin and standalone (`slice/5-plugin`)
+## Slice 5 — UI and web (`slice/5-ui`)
 
-- JUCE `AudioProcessor` with the 98 host parameters and 64 programs, host round trip, state calls, engine-thread handover when no audio runs, standalone state files, `WebBrowserComponent` editor with the WebView fallback label, latency reporting.
-- IDs: §4.8, §9.3, §9.4 (threading, no audio running, state calls), R-S3, R-D2, F-1 (standalone, plugin), F-15 (standalone, plugin), §5.7 (desktop fallback).
-- ACs: AC-PL1 (VST3 + AU on macOS locally), AC-PL2, AC-PL3, AC-S1.1, AC-S2.1, AC-S3.1, AC-S3.4 (standalone, plugin), AC-E1.4 (plugin part), AC-F1.1 (standalone), AC-F15.1 (standalone).
+The UI comes before the plugin because the plugin editor embeds the UI bundle.
 
-## Slice 6 — UI and web (`slice/6-ui`)
 
-- Svelte 5 + TypeScript front panel (§5.1–§5.7, §11), bank manager, settings, tooltips and typed entry, computer keyboard map, shortcuts, accessibility, bridge for desktop and web; Emscripten build (`web/build.sh`, Wasm Audio Worklet), no-audio fallback in the page, IndexedDB persistence, Web MIDI with test double, analyser tap in test builds; Vitest and Playwright suites.
+- Value formatting (R-P4) and the UI bridge in the core, Svelte 5 + TypeScript front panel (§5.1–§5.7, §11), bank manager, settings, tooltips and typed entry, computer keyboard map, shortcuts, accessibility, bridge for desktop and web; Emscripten build (`web/build.sh`, Wasm Audio Worklet), no-audio fallback in the page, IndexedDB persistence, Web MIDI with test double, analyser tap in test builds; Vitest and Playwright suites.
 - IDs: §5, §11, R-P1, R-P4, R-P5, R-K1, R-K2, R-U1, R-U1a, R-U2, R-U3, R-U4, R-D5, R-L5, F-1 (web), F-13 (UI), F-15 (web), §9.5, §15.2.
 - ACs: AC-P1.1, AC-P3.2, AC-P4.1, AC-S3.2, AC-S3.3, AC-S3.4 (web), AC-K1.1, AC-K2.1, AC-K2.2, AC-U1.1, AC-U2.1, AC-U3.1, AC-U4.1, AC-SC1, AC-SC2, AC-SC3, AC-B2, AC-F1.1 (web), AC-F15.1 (web), AC-F13.1, AC-L5.1, and end-to-end runs of the F-flows (AC-F3.1 … AC-F14.1) through the real UI.
+
+## Slice 6 — plugin and standalone (`slice/6-plugin`)
+
+- JUCE `AudioProcessor` with the 98 host parameters and 64 programs, host round trip, state calls, engine-thread handover when no audio runs, standalone state files, `WebBrowserComponent` editor with the WebView fallback label, latency reporting, the desktop UI bridge; Playwright-level UI criteria already pass on the web build, the editor shows the same bundle.
+- IDs: §4.8, §9.3, §9.4 (threading, no audio running, state calls), R-S3, R-D2, F-1 (standalone, plugin), F-15 (standalone, plugin), §5.7 (desktop fallback).
+- ACs: AC-PL1 (VST3 + AU on macOS locally), AC-PL2, AC-PL3, AC-S1.1, AC-S2.1, AC-S3.1, AC-S3.4 (standalone, plugin), AC-E1.4 (plugin part), AC-F1.1 (standalone), AC-F15.1 (standalone).
 
 ## Slice 7 — benchmarks, capture tool, release readiness (`slice/7-bench`)
 

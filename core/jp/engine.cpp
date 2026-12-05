@@ -67,7 +67,6 @@ void Engine::reset(bool restartCounter) {
   dcG_ = tptG(k::kDcBlockHz, hostRate_ * os_);
   fbG_ = tptG(k::kVcfFbCouplingHz, hostRate_ * os_);
   if (restartCounter) counter_ = 0;
-  stepIndex_ = 0;
   dcOff_ = k::kDenormalOffset;
   varGen_.seed(k::kSeedVariation);
   tuneGen_.seed(k::kSeedTune);
@@ -131,7 +130,6 @@ void Engine::reset(bool restartCounter) {
     hd.delayTime = 0.0;
   }
   padTime = 0.0;
-  stepIndex_ = 0;
   primed_ = true;
 }
 
@@ -333,7 +331,6 @@ void Engine::controlStep() {
   outGCur_[0] = gU;
   outGCur_[1] = gL;
   outGCur_[2] = vol;
-  ++stepIndex_;
 }
 
 void Engine::updateVoiceControl(int vi, double stepSec) {
