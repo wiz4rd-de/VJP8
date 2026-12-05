@@ -590,20 +590,24 @@ TEST_CASE("AC-S3.4 plugin: no processBlock; state calls; one render thread", "[p
   CHECK(p.maxConcurrentRenders() == 1);
 }
 
-TEST_CASE("AC-S3.4 handover: back-to-back blocks after a pause all render, with their MIDI offsets", "[plugin][S3]") {
+TEST_CASE("AC-S3.4 handover: blocks after a pause all render, with their MIDI offsets; the engine thread stops", "[plugin][S3]") {
   // §9.4 "When audio callbacks resume they take over" and F-1 "MIDI and notes work": after more than
-  // 50 ms without processBlock the engine thread renders; blocks then arriving back to back (an
-  // offline bounce) wait for its current short render() call and are all rendered.
+  // 50 ms without processBlock the engine thread renders; blocks then arriving (back to back as in
+  // an offline bounce, or paced as from a device) wait for its current short render() call and are
+  // all rendered, and the engine thread renders no more. 96 kHz: about 8 engine calls per wake.
   int caught = 0;
   for (int trial = 0; trial < 30; ++trial) {
-    INFO("trial " << trial);
-    Prepared x;
-    Processor& p = x.p;
+    const bool paced = trial % 2 == 1;
+    INFO("trial " << trial << (paced ? " paced" : " back to back"));
+    Processor p;
+    p.prepareToPlay(96000.0, 256);
     juce::AudioBuffer<float> buf(2, 256);
     juce::MidiBuffer none;
     for (int i = 0; i < 4; ++i) p.processBlock(buf, none);
+    const uint64_t samples0 = snap(p).samples;  // published at the end of a 256-sample block
+    const long long fallback0 = p.fallbackSamples();
     std::this_thread::sleep_for(std::chrono::microseconds(60000 + (trial * 371) % 15000));
-    if (trial % 2 == 0) {  // half the trials: arrive while the engine thread is inside render()
+    {  // arrive while the engine thread is inside render()
       const double t0 = nowMs();
       while (p.rendersInProgress() == 0 && nowMs() - t0 < 200.0) std::this_thread::yield();
       if (p.rendersInProgress() > 0) ++caught;
@@ -612,21 +616,59 @@ TEST_CASE("AC-S3.4 handover: back-to-back blocks after a pause all render, with 
     juce::MidiBuffer on;
     on.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 100);
     buf.clear();
+    const long long fallbackAtArrival = p.fallbackSamples();
     p.processBlock(buf, on);
+    // while the first block waited, the engine thread finished the call under way and at most one
+    // it had already decided on: it does not go on with the rest of its debt
+    CHECK(p.fallbackSamples() - fallbackAtArrival <= 128);
     CHECK(p.renderCalls() == before + 1);                       // rendered, not skipped
     CHECK(buf.getMagnitude(0, 0, 100) < 1e-6f);                 // silent before the note's offset
     CHECK(buf.getMagnitude(0, 100, 156) > 0.0f);                // sounding from it
+    const long long fallbackAtResume = p.fallbackSamples();
+    CHECK(fallbackAtResume > fallback0);  // the engine thread rendered during the pause
     float peak = 0.0f;
     for (int i = 0; i < 40; ++i) {
       buf.clear();
       p.processBlock(buf, none);
       peak = std::max(peak, buf.getMagnitude(0, 256));
+      if (paced) std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     CHECK(p.renderCalls() == before + 41);
     CHECK(peak > 0.001f);
     CHECK(p.maxConcurrentRenders() == 1);
+    // the engine thread stopped when audio arrived (at most one call already under way when the
+    // first block came) and rendered in calls of at most 64 samples; the engine's time advanced
+    // by exactly what both threads rendered
+    CHECK(p.fallbackSamples() - fallbackAtResume <= 64);
+    CHECK(p.maxFallbackChunk() <= 64);
+    CHECK(snap(p).samples - samples0 == static_cast<uint64_t>(p.fallbackSamples() - fallback0) + 41u * 256u);
   }
-  CHECK(caught >= 1);
+  CHECK(caught >= 10);
+}
+
+TEST_CASE("AC-S3.4 audio running with host blocks longer than 50 ms: the engine thread stays out", "[plugin][S3]") {
+  // §9.4 "while audio runs, that is the audio thread"; R-E1: results do not depend on block size.
+  for (int n : {4096, 8192}) {
+    INFO("block " << n);
+    Processor p;
+    p.prepareToPlay(48000.0, n);
+    juce::AudioBuffer<float> buf(2, n);
+    juce::MidiBuffer none;
+    const auto period = std::chrono::microseconds(static_cast<long long>(1e6 * n / 48000.0));
+    p.processBlock(buf, none);
+    const uint64_t samples0 = snap(p).samples;
+    const long long fallback0 = p.fallbackSamples();
+    auto next = std::chrono::steady_clock::now();
+    const int blocks = n == 4096 ? 14 : 8;
+    for (int i = 0; i < blocks; ++i) {
+      next += period;
+      std::this_thread::sleep_until(next);  // real-time pace
+      p.processBlock(buf, none);
+    }
+    CHECK(p.fallbackSamples() - fallback0 <= 64);  // at most a call under way at the first block
+    CHECK(snap(p).samples - samples0 == static_cast<uint64_t>(blocks) * static_cast<uint64_t>(n) +
+                                            static_cast<uint64_t>(p.fallbackSamples() - fallback0));
+  }
 }
 
 TEST_CASE("AC-E1.4 plugin: the latency reported to the host follows the oversampling", "[plugin][E1]") {

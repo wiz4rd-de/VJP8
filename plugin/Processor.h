@@ -65,6 +65,9 @@ class Processor : public juce::AudioProcessor,
   int rendersInProgress() const { return inRender_.load(); }
   // Test builds: host writes that changed a value and were posted to the core (R-S1).
   int hostWritesPosted() const { return hostWrites_.load(); }
+  // Test builds: samples the engine thread rendered, and its largest render() call.
+  long long fallbackSamples() const { return fallbackSamples_.load(); }
+  int maxFallbackChunk() const { return maxFallbackChunk_.load(); }
 
  private:
   void parameterValueChanged(int index, float newValue) override;
@@ -82,6 +85,8 @@ class Processor : public juce::AudioProcessor,
   std::atomic<double> worstLoad_{0.0};
   std::atomic<double> lastAudioMs_{-1e9};
   std::atomic<uint32_t> audioCallbacks_{0};
+  std::atomic<long long> fallbackSamples_{0};
+  std::atomic<int> maxFallbackChunk_{0};
   std::atomic<bool> prepared_{false};
   std::atomic<double> rate_{48000.0};
   std::atomic<int> maxBlock_{512};

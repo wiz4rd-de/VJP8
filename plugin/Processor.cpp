@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cstring>
 #include <thread>
+#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
+#include <immintrin.h>
+#endif
 
 #include "Editor.h"
 #include "src/snapshot.h"
@@ -12,6 +15,15 @@ namespace vjp8plugin {
 namespace {
 double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
 constexpr int kFallbackChunk = 64;  // samples per engine-thread render() call
+constexpr double kSpinMs = 2.0;     // processBlock spins this long for the engine thread before yielding
+// A CPU hint inside a busy-wait loop.
+inline void cpuRelax() {
+#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
+  _mm_pause();
+#elif defined(__aarch64__) || defined(__arm__)
+  __asm__ __volatile__("yield");
+#endif
+}
 }  // namespace
 
 Processor::Processor()
@@ -85,17 +97,21 @@ bool Processor::renderGuarded(float* L, float* R, int n) {
 
 void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) {
   const double t0 = nowMs();
-  lastAudioMs_.store(t0);
-  audioCallbacks_.fetch_add(1);
   const int n = buffer.getNumSamples();
   const int channels = buffer.getNumChannels();
+  // "No audio running" (§9.4) is counted from the end of the time this block covers, so a host
+  // block period longer than 50 ms does not count as stopped audio.
+  lastAudioMs_.store(t0 + 1000.0 * n / rate_.load());
+  audioCallbacks_.fetch_add(1);
   // The engine thread may be inside one of its short render() calls (at most kFallbackChunk
   // samples); it renders no further once it sees audioCallbacks_ change. Wait for that call to end,
   // outside render(), so this block is always rendered with its own MIDI.
+  // It spins (without lock or allocation) for up to kSpinMs, then yields between tries.
   bool expected = false;
   for (int spins = 0; !rendering_.compare_exchange_weak(expected, true, std::memory_order_acquire); ++spins) {
     expected = false;
-    if (spins > 64) std::this_thread::yield();
+    if ((spins & 63) != 63 || nowMs() - t0 < kSpinMs) cpuRelax();
+    else std::this_thread::yield();
   }
   const int inside = inRender_.fetch_add(1) + 1;
   if (inside > maxConcurrent_.load()) maxConcurrent_.store(inside);
@@ -141,6 +157,8 @@ void Processor::run() {
     while (debt >= 1.0 && !threadShouldExit() && audioCallbacks_.load() == callbacks) {
       const int chunk = static_cast<int>(std::min<double>(debt, maxBlock));
       if (!renderGuarded(fallbackL_.data(), fallbackR_.data(), chunk)) break;
+      fallbackSamples_.fetch_add(chunk);
+      if (chunk > maxFallbackChunk_.load()) maxFallbackChunk_.store(chunk);
       debt -= chunk;
     }
   }
