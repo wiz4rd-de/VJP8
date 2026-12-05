@@ -112,4 +112,35 @@ std::vector<int> Rig::gated() const {
   return g;
 }
 
+void Rig::btn(int button, bool shift) {
+  Command c;
+  c.type = CmdType::Button;
+  c.source = Source::Panel;
+  c.a = button;
+  c.flags = shift ? 1 : 0;
+  cmd(c);
+}
+
+void Rig::panelField(int field, int value) {
+  Command c;
+  c.type = CmdType::PatchField;
+  c.source = Source::Panel;
+  c.a = 2;
+  c.b = field;
+  c.c = value;
+  cmd(c);
+}
+
+std::string Rig::display() {
+  const PanelView v = core->computeView();
+  std::string s;
+  for (int i = 0; i < 4; ++i) {
+    s.push_back(v.digit[i] ? v.digit[i] : '_');
+    if (v.dp[i]) s.push_back('.');
+  }
+  return s;
+}
+
+bool Rig::led(int which) { return core->computeView().led[which]; }
+
 }  // namespace tst

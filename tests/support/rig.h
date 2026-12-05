@@ -3,6 +3,7 @@
 
 #include <initializer_list>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "jp/engine.h"
@@ -38,6 +39,11 @@ struct Rig {
   void midi(std::initializer_list<uint8_t> bytes);
   void cmd(const vjp8::Command& c);
   void cmdPerf(vjp8::PerfId id, int v);
+  // Front panel.
+  void btn(int button, bool shift = false);
+  void panelField(int field, int value);  // a synthesizer control moved on the panel
+  std::string display();                  // e.g. "_11" pairs: 4 chars, '_' blank, '.' after a lit point
+  bool led(int which);
   // Voices (0-based) whose gate is on.
   std::vector<int> gated() const;
 

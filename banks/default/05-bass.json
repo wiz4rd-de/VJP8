@@ -1,0 +1,8 @@
+{
+  "slot": 5,
+  "name": "BASS",
+  "bytes": {"vco2_range": 0, "vco2_fine": 128, "mix": 100, "vcf_freq": 62, "vcf_res": 120, "vcf_env": 140,
+            "vcf_kf": 100, "env1_a": 0, "env1_d": 110, "env1_s": 0, "env1_r": 40,
+            "env2_a": 0, "env2_d": 120, "env2_s": 180, "env2_r": 35},
+  "switches": {"vco1_range": 0, "vco1_wave": 3, "vco2_wave": 1, "vcf_slope": 1}
+}
