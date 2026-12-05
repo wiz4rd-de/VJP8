@@ -207,8 +207,9 @@ void Editor::timerCallback() {
   finishGestures(false);
   vjp8::Snapshot s;
   proc_.instrument().snapshot(s);
-  const std::string json = encoder_.encode(s, complete_);
-  complete_ = false;
+  // R-S3: nothing before the page's `connect`; then the complete view first
+  const std::string json = connected_ ? encoder_.encode(s, complete_) : std::string();
+  if (connected_) complete_ = false;
   if (!json.empty()) emit("vjp8View", juce::String::fromUTF8(json.data(), static_cast<int>(json.size())));
   if (lastZoom_ != s.model.zoom) {
     const bool first = lastZoom_ < 0;
@@ -282,6 +283,7 @@ juce::String Editor::handle(const juce::String& json) {
 
   if (t == "connect") {
     complete_ = true;    // the next view is the complete state (R-S3)
+    connected_ = true;
     statusSent_ = false;  // and the status line is sent again (F-15)
     return reply("{}");
   }

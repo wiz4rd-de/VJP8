@@ -317,7 +317,11 @@ TEST_CASE("AC-PL3 state during playback into a new instance; setCurrentProgram w
     juce::MidiBuffer none;
     while (run) {
       a.p.processBlock(buf, none);
-      std::this_thread::sleep_for(std::chrono::microseconds(500));
+      // paced by a busy-wait, as an audio thread stays awake: a sleep lets the core idle down and
+      // makes the next block's render look slower than it is
+      const double t = nowMs();
+      while (nowMs() - t < 0.5) {
+      }
     }
   });
   std::this_thread::sleep_for(std::chrono::milliseconds(300));

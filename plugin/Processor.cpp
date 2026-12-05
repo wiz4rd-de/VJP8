@@ -115,6 +115,7 @@ void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
   }
   const int inside = inRender_.fetch_add(1) + 1;
   if (inside > maxConcurrent_.load()) maxConcurrent_.store(inside);
+  const double renderStart = nowMs();  // the render load excludes the wait above
   for (const auto meta : midi) inst_->midi(meta.data, meta.numBytes, meta.samplePosition);
   const int maxBlock = static_cast<int>(scratchL_.size());
   for (int pos = 0; pos < n; pos += maxBlock) {
@@ -131,7 +132,7 @@ void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
   inRender_.fetch_sub(1);
   rendering_.store(false, std::memory_order_release);
   renderCalls_.fetch_add(1);
-  const double load = (nowMs() - t0) / (1000.0 * n / rate_.load());
+  const double load = (nowMs() - renderStart) / (1000.0 * n / rate_.load());
   if (load > worstLoad_.load()) worstLoad_.store(load);
 }
 

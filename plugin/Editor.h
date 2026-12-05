@@ -41,6 +41,7 @@ class Editor : public juce::AudioProcessorEditor, private juce::Timer {
   std::unique_ptr<juce::Label> fallback_;
   vjp8::ViewEncoder encoder_;
   bool complete_ = true;
+  bool connected_ = false;  // the page has sent `connect`: views may be sent
   bool userResizing_ = false;
   int lastZoom_ = -1;
   std::unique_ptr<juce::FileChooser> chooser_;

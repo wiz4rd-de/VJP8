@@ -39,7 +39,9 @@ class Store {
     const msg = JSON.parse(json) as Record<string, unknown>;
     if (msg.t !== 'view') return;
     const { t: _t, full, ...rest } = msg;
-    if (full || !this.view) this.view = rest as unknown as View;
+    // R-S3: values show only from a complete view; changes before the first one are ignored
+    if (full) this.view = rest as unknown as View;
+    else if (!this.view) return;
     else this.view = { ...this.view, ...(rest as Partial<View>) };
     this.connected = true;
   }

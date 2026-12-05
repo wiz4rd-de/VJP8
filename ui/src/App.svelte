@@ -251,7 +251,7 @@
 
 {#if failure}
   <div class="failure" role="alert">{failureText[failure]}</div>
-{:else if !loading}
+{:else if !loading && (!desktop || store.view)}
   <div class="stage" style="width:{Math.max(vw, CANVAS.w * scale)}px; height:{Math.max(vh, CANVAS.h * scale)}px">
     <div class="canvas" style="transform: translate({offX}px, {offY}px) scale({scale})">
       <Panel onaction={onAction} />
