@@ -12,6 +12,14 @@ interface JuceWindow {
   __JUCE__?: { backend: JuceBackend; initialisationData: Record<string, unknown> };
 }
 
+// JSON with every non-ASCII character escaped (\uXXXX, surrogate pairs for astral ones), so the
+// message is plain ASCII on its way to the native side. JUCE's Linux web view hands the page's
+// message to the plugin through `juce::var (const char*)`, which reads UTF-8 bytes as Latin-1
+// ("é" arrived as "Ã©", a rename saved "??"); the core's JSON reader decodes the escapes.
+export function asciiJson(value: unknown): string {
+  return JSON.stringify(value).replace(/[\u0080-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+}
+
 export function desktopHost(): Host | null {
   const juce = (window as unknown as JuceWindow).__JUCE__;
   if (!juce) return null;
@@ -34,7 +42,7 @@ export function desktopHost(): Host | null {
     new Promise<Record<string, unknown> | null>((resolve) => {
       const id = ++seq;
       replies.set(id, resolve);
-      backend.emitEvent('vjp8', JSON.stringify({ id, msg }));
+      backend.emitEvent('vjp8', asciiJson({ id, msg }));
     });
   addEventListener('blur', () => void call({ t: 'uiBlur' }));
   void call({ t: 'connect' });  // the native side answers with the complete state (R-S3)
@@ -46,7 +54,8 @@ export function desktopHost(): Host | null {
     openFile: async () => (await call({ t: 'openFile' })) as unknown as string | null,
     saveExport: async (name, text) => {
       const r = await call({ t: 'saveExport', name, text });
-      return r?.ok === true ? true : r?.error ? (`error:${String(r.error)}` as unknown as boolean) : false;
+      if (r?.ok === true) return { name: typeof r.name === 'string' ? r.name : name };  // the file chosen
+      return r?.error ? { error: String(r.error) } : null;
     },
     openDevices: () => {
       void call({ t: 'openDevices' });

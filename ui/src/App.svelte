@@ -257,10 +257,14 @@
   <div class="stage" style="width:{Math.max(vw, CANVAS.w * scale)}px; height:{Math.max(vh, CANVAS.h * scale)}px">
     <div class="canvas" style="transform: translate({offX}px, {offY}px) scale({scale})">
       <Panel onaction={onAction} />
-      {#if overlay}
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="scrim" onpointerdown={(e) => { if (e.target === e.currentTarget) closeOverlay(); }}>
+    </div>
+    {#if overlay}
+      <!-- The scrim covers the whole stage, the bands around the canvas included: a click anywhere
+           outside the overlay closes it (§5.5). The overlay sits on the canvas's coordinates. -->
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="scrim" onpointerdown={(e) => { if (!overlayEl?.contains(e.target as Node)) closeOverlay(); }}>
+        <div class="canvas" style="transform: translate({offX}px, {offY}px) scale({scale})">
           <div class="overlay-pos" bind:this={overlayEl}>
             {#if overlay === 'bank'}
               <BankManager bind:this={bank} onclose={closeOverlay} />
@@ -270,8 +274,8 @@
             {/if}
           </div>
         </div>
-      {/if}
-    </div>
+      </div>
+    {/if}
   </div>
   {#if !store.started && !desktop}
     <div class="card" role="dialog" aria-label="Start">Click or press any key to start VJP8</div>

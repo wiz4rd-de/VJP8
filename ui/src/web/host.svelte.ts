@@ -245,7 +245,7 @@ export class WebHost implements Host {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    return true;
+    return { name };
   }
 
   openDevices() {

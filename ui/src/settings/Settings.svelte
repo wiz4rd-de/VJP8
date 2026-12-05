@@ -128,6 +128,15 @@
   h3 { margin: 0 0 6px; font-size: 15px; }
   .grid { display: grid; grid-template-columns: 220px 1fr; gap: 6px 12px; align-items: center; align-content: start; }
   select, input[type='text'] { font: inherit; background: var(--header); color: var(--legend); border: 1px solid var(--legend-dim); }
+  /* Drawn by the page on every engine: WebKitGTK ignores a native select's background but keeps its
+     colour (light text on a light box); the list itself is dark (color-scheme, option colours). */
+  select { appearance: none; -webkit-appearance: none; color-scheme: dark; border-radius: 0; padding: 1px 24px 1px 4px;
+    /* the arrow: two gradient half-triangles (no image URIs in the bundle, AC-SC3) */
+    background-color: var(--header); background-repeat: no-repeat; background-size: 5px 5px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--legend) 50%),
+      linear-gradient(-45deg, transparent 50%, var(--legend) 50%);
+    background-position: right 12px center, right 7px center; }
+  option { background: var(--header); color: var(--legend); }
   .split { display: flex; gap: 10px; align-items: center; }
   .split input { width: 60px; }
   .devices { align-self: start; }
