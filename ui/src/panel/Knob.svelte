@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Control } from '../layout';
+  import { GEO, type Control } from '../layout';
   import { byteOf, flushNow, rangeByte, rangePos, sendTyped, setByte, textOf, tip, tooltipFor } from './controls.svelte';
 
   let { c }: { c: Control } = $props();
@@ -49,7 +49,9 @@
   }
   function wheel(e: WheelEvent) {
     e.preventDefault();
-    const d = (e.deltaY < 0 ? 1 : -1) * (!detented && e.shiftKey ? 10 : 1);
+    const dy = e.deltaY || e.deltaX;  // Shift+wheel may arrive on the X axis
+    if (!dy) return;
+    const d = (dy < 0 ? 1 : -1) * (!detented && e.shiftKey ? 10 : 1);
     setByte(c.binding!, toByte(val(byte) + d));
   }
   function key(e: KeyboardEvent) {
@@ -86,8 +88,9 @@
   }
 </script>
 
-<div class="knob" data-root={c.id} style="left:{c.x - 40}px; top:{c.y - 18}px">
-  <div class="legend">{c.legend}</div>
+<!-- The dial is centred on c.x with its top at c.y; the legend sits above it. -->
+<div class="knob" data-root={c.id} style="left:{c.x - 20}px; top:{c.y}px">
+  <div class="legend" style="bottom:{40 + GEO.legendGap}px">{c.lines}</div>
   <div
     bind:this={el}
     class="dial"
@@ -122,10 +125,10 @@
 </div>
 
 <style>
-  .knob { position: absolute; width: 80px; display: flex; flex-direction: column; align-items: center;  pointer-events: none; }
-  .legend { height: 18px; font-size: 10px; font-weight: 600; text-align: center; line-height: 9px; display: flex;
-    align-items: flex-end; justify-content: center; width: 60px; }
-  .dial { width: 40px; height: 40px; margin-top: 2px; cursor: ns-resize; touch-action: none; border-radius: 50%; pointer-events: auto; }
-  .typed { position: absolute; top: 60px; left: 10px; width: 60px; font: inherit; font-size: 13px; z-index: 5;
+  .knob { position: absolute; width: 40px; height: 40px; pointer-events: none; }
+  .legend { position: absolute; left: 50%; transform: translateX(-50%); font-size: 9px; font-weight: 600; line-height: 9px;
+    text-align: center; white-space: pre; }
+  .dial { width: 40px; height: 40px; cursor: ns-resize; touch-action: none; border-radius: 50%; pointer-events: auto; }
+  .typed { position: absolute; top: 44px; left: -10px; width: 60px; font: inherit; font-size: 13px; z-index: 5;
     background: var(--tooltip); color: var(--legend); border: 1px solid var(--legend); pointer-events: auto; }
 </style>

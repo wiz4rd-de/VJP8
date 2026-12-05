@@ -18,8 +18,10 @@
     void send({ t: 'btn', b: c.btn, shift });
     onaction?.(c.id);
   }
+  // Enter activates; Space too while keyboard play is off (with play on, Space is the hold pedal, R-K2).
+  const playOn = $derived(store.view?.settings.keyboardPlay !== 0);
   function key(e: KeyboardEvent) {
-    if (e.key === 'Enter' && !e.repeat) {
+    if ((e.key === 'Enter' || (e.key === ' ' && !playOn)) && !e.repeat) {
       e.preventDefault();
       press(e.shiftKey);
     }
