@@ -1,0 +1,526 @@
+// R-A1..R-A4 voice assignment, hold and arpeggio.
+#include <catch_amalgamated.hpp>
+
+#include <cmath>
+
+#include "jp/mathfn.h"
+#include "support/rig.h"
+
+using namespace vjp8;
+using namespace tst;
+
+namespace {
+int voiceOfNote(Rig& r, int note, int from = 0, int to = 8) {
+  for (int v = from; v < to; ++v)
+    if (r.eng->voices[v].gate && r.eng->voices[v].kn == note - 36) return v;
+  return -1;
+}
+std::vector<int> knOf(Rig& r, int from, int to) {
+  std::vector<int> k;
+  for (int v = from; v < to; ++v) k.push_back(r.eng->voices[v].kn);
+  return k;
+}
+void settle(Rig& r) { r.render(k::kControlStep * 2); }
+
+// Plays the arpeggio and records the notes of the next n steps.
+std::vector<int> steps(Rig& r, int n) {
+  std::vector<int> out;
+  uint64_t seen = r.core->assigner.arpStepsPlayed();
+  long guard = 0;
+  while (static_cast<int>(out.size()) < n && guard++ < 10000000) {
+    r.render(k::kControlStep);
+    if (r.core->assigner.arpStepsPlayed() != seen) {
+      seen = r.core->assigner.arpStepsPlayed();
+      out.push_back(r.core->assigner.lastArpKn() + 36);
+    }
+  }
+  return out;
+}
+void arpOn(Rig& r, int mode, int range) {
+  r.cmdPerf(PerfId::Assign, AM_POLY2);
+  r.cmdPerf(PerfId::ArpRange, range);
+  r.cmdPerf(PerfId::ArpRate, 255);
+  r.cmdPerf(PerfId::ArpMode, mode);
+}
+}  // namespace
+
+TEST_CASE("AC-A1.1 key modes and pools", "[assign][A1]") {
+  {
+    Rig r(48000.0);
+    r.key(59);
+    r.key(60);
+    settle(r);
+    CHECK(r.gated() == std::vector<int>{0, 1});
+    CHECK(voiceOfNote(r, 59) == 0);
+    CHECK(voiceOfNote(r, 60) == 1);
+    // in WHOLE voices 5-8 use the Upper edit buffer
+    r.patch(kUpper).b[B_VCF_FREQ] = 77;
+    r.patch(kLower).b[B_VCF_FREQ] = 200;
+    settle(r);
+    CHECK(r.eng->halves[kLower].ctl.b[B_VCF_FREQ] == 77);
+  }
+  {
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::KeyMode, KM_SPLIT);
+    r.key(59);
+    r.key(60);
+    settle(r);
+    CHECK(voiceOfNote(r, 59) == 4);
+    CHECK(voiceOfNote(r, 60) == 0);
+    CHECK(r.gated().size() == 2);
+  }
+  {
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::KeyMode, KM_DUAL);
+    r.key(59);
+    settle(r);
+    CHECK(r.gated() == std::vector<int>{0, 4});
+    r.key(60);
+    settle(r);
+    CHECK(voiceOfNote(r, 60, 0, 4) == 1);
+    CHECK(voiceOfNote(r, 60, 4, 8) == 5);
+    CHECK(voiceOfNote(r, 59, 0, 4) == 0);
+    CHECK(voiceOfNote(r, 59, 4, 8) == 4);
+  }
+}
+
+TEST_CASE("AC-A2.1 POLY 1", "[assign][A2]") {
+  Rig r(48000.0);
+  for (int n = 60; n < 69; ++n) r.key(n);
+  settle(r);
+  for (int i = 0; i < 8; ++i) CHECK(voiceOfNote(r, 60 + i) == i);
+  CHECK(voiceOfNote(r, 68) == -1);  // the 9th is silent
+  r.keyOff(62);
+  settle(r);
+  CHECK(voiceOfNote(r, 68) == -1);  // also after another key is released
+  r.key(70);
+  settle(r);
+  CHECK(voiceOfNote(r, 70) == 2);  // the new key takes the released voice
+  r.keyOff(68);                    // its note-off is ignored
+  settle(r);
+  CHECK(r.gated().size() == 8);
+  // Eight keys played, all released in order; three new keys take the voices in the order played.
+  Rig s(48000.0);
+  for (int n = 50; n < 58; ++n) s.key(n);
+  settle(s);
+  for (int n = 50; n < 58; ++n) s.keyOff(n);
+  settle(s);
+  s.key(80);
+  s.key(81);
+  s.key(82);
+  settle(s);
+  CHECK(voiceOfNote(s, 80) == 0);
+  CHECK(voiceOfNote(s, 81) == 1);
+  CHECK(voiceOfNote(s, 82) == 2);
+  // A released note played again takes its previous voice.
+  s.key(55);
+  settle(s);
+  CHECK(voiceOfNote(s, 55) == 5);
+}
+
+TEST_CASE("AC-A2.2 POLY 2 damped release", "[assign][A2]") {
+  Rig r(48000.0);
+  r.cmdPerf(PerfId::Assign, AM_POLY2);
+  r.setB(B_ENV2_R, 191);
+  r.setB(B_ENV1_R, 191);
+  r.seconds(0.2);
+  for (int n : {60, 64, 67}) r.key(n);
+  r.seconds(0.3);
+  for (int n : {60, 64, 67}) r.keyOff(n);
+  r.seconds(0.05);
+  // natural release until then (TR about 0.98 s)
+  for (int v = 0; v < 3; ++v) {
+    CHECK(r.eng->voices[v].env[1].stage == Env::Release);
+    CHECK(r.eng->voices[v].env[1].e > 0.5);
+  }
+  double start[3][2];
+  for (int v = 0; v < 3; ++v)
+    for (int e = 0; e < 2; ++e) start[v][e] = r.eng->voices[v].env[e].e;
+  r.key(72);  // applied at this boundary; the damped release starts with its first sample
+  r.render(static_cast<size_t>(0.001 * r.fs));  // TR = 1 ms: five time constants, down to 0.0067
+  for (int v = 0; v < 3; ++v) {
+    CHECK(r.eng->voices[v].damped);
+    for (int e = 0; e < 2; ++e) {
+      // the level one TR after the key-down, from the level at the key-down (one host sample of release
+      // at the natural rate before the boundary is included in `start`)
+      CHECK(r.eng->voices[v].env[e].e == Catch::Approx(0.0067 * start[v][e]).epsilon(0.05));
+    }
+  }
+  CHECK(voiceOfNote(r, 72) == 3);
+  CHECK(!r.eng->voices[3].damped);
+}
+
+TEST_CASE("AC-A2.3 UNISON", "[assign][A2]") {
+  Rig r(48000.0);
+  r.cmdPerf(PerfId::Assign, AM_UNISON);
+  r.setB(B_ENV2_A, 128);  // a 72 ms attack and sustain 0.5 make a retrigger visible
+  r.setB(B_ENV2_S, 128);
+  const int keys[9] = {60, 62, 64, 65, 67, 69, 71, 72, 74};
+  auto counts = [&](Rig& x, int from, int to) {
+    std::vector<int> c;
+    for (int key : keys) {
+      int n = 0;
+      for (int v = from; v < to; ++v)
+        if (x.eng->voices[v].gate && x.eng->voices[v].kn == key - 36) ++n;
+      if (n) c.push_back(n);
+    }
+    return c;
+  };
+  r.key(keys[0]);
+  settle(r);
+  CHECK(counts(r, 0, 8) == std::vector<int>{8});
+  r.key(keys[1]);
+  settle(r);
+  CHECK(counts(r, 0, 8) == std::vector<int>{4, 4});
+  r.key(keys[2]);
+  settle(r);
+  CHECK(counts(r, 0, 8) == std::vector<int>{3, 3, 2});
+  for (int i = 3; i < 8; ++i) r.key(keys[i]);
+  settle(r);
+  CHECK(counts(r, 0, 8) == std::vector<int>{1, 1, 1, 1, 1, 1, 1, 1});
+  r.key(keys[8]);
+  settle(r);
+  CHECK(voiceOfNote(r, keys[8]) == -1);  // the 9th is ignored
+  // One key released: the voices are redistributed; those whose key changed retrigger.
+  r.seconds(1.0);
+  const auto before = knOf(r, 0, 8);
+  r.keyOff(keys[0]);
+  r.render(1);
+  for (int v = 0; v < 8; ++v) {
+    const bool changed = r.eng->voices[v].kn != before[v];
+    CHECK(r.eng->voices[v].gate);
+    CHECK((r.eng->voices[v].env[1].stage == Env::Attack) == changed);
+  }
+  // After all keys are up, the same key pressed again gates all voices on.
+  for (int i = 1; i < 9; ++i) r.keyOff(keys[i]);
+  settle(r);
+  CHECK(r.gated().empty());
+  for (int v = 0; v < 8; ++v) REQUIRE(r.eng->voices[v].kn == keys[7] - 36);  // the key the voices last played
+  r.key(keys[7]);  // the same key again: key numbers unchanged, gates off -> all gate on
+  settle(r);
+  CHECK(counts(r, 0, 8) == std::vector<int>{8});
+  // A 4-voice pool.
+  Rig s(48000.0);
+  s.cmdPerf(PerfId::Assign, AM_UNISON);
+  s.cmdPerf(PerfId::KeyMode, KM_SPLIT);
+  s.key(72);
+  settle(s);
+  CHECK(counts(s, 0, 4) == std::vector<int>{4});
+  s.key(74);
+  settle(s);
+  CHECK(counts(s, 0, 4) == std::vector<int>{2, 2});
+  s.key(65);  // also in the Upper pool (split point 60)
+  settle(s);
+  CHECK(voiceOfNote(s, 72, 0, 4) == 0);
+  CHECK(voiceOfNote(s, 74, 0, 4) == 1);
+  CHECK(voiceOfNote(s, 65, 0, 4) == 2);
+  CHECK(s.eng->voices[3].kn == 72 - 36);  // 2 + 1 + 1
+  // With Hold, a chord stays assigned after its keys are up and the next key-down replaces it.
+  Rig h(48000.0);
+  h.cmdPerf(PerfId::Assign, AM_UNISON);
+  h.setB(B_ENV2_A, 128);
+  h.setB(B_ENV2_S, 128);
+  h.cmdPerf(PerfId::HoldLower, 1);
+  h.key(60);
+  h.key(64);
+  settle(h);
+  h.seconds(1.0);
+  h.keyOff(60);
+  h.keyOff(64);
+  settle(h);
+  CHECK(h.gated().size() == 8);
+  int n60 = 0, n64 = 0;
+  for (int v = 0; v < 8; ++v) {
+    n60 += h.eng->voices[v].kn == 24;
+    n64 += h.eng->voices[v].kn == 28;
+  }
+  CHECK(n60 == 4);
+  CHECK(n64 == 4);
+  h.key(67);
+  h.render(1);
+  for (int v = 0; v < 8; ++v) {
+    CHECK(h.eng->voices[v].kn == 31);
+    CHECK(h.eng->voices[v].env[1].stage == Env::Attack);
+  }
+}
+
+TEST_CASE("AC-A2.4 SOLO", "[assign][A2]") {
+  for (int split = 0; split < 2; ++split) {
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::Assign, AM_SOLO);
+    int v0 = 0;
+    if (split) {
+      r.cmdPerf(PerfId::KeyMode, KM_SPLIT);
+      r.cmdPerf(PerfId::SplitPoint, 70);  // both keys in the Lower pool
+      v0 = 4;
+    }
+    r.key(60);
+    r.seconds(0.1);
+    CHECK(r.gated() == std::vector<int>{v0});
+    CHECK(r.eng->voices[v0].kn == 24);
+    r.key(55);
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{v0});
+    CHECK(r.eng->voices[v0].kn == 19);
+    CHECK(r.eng->voices[v0].env[1].stage != Env::Attack);  // no new attack
+    r.keyOff(55);
+    r.render(1);
+    CHECK(r.eng->voices[v0].kn == 24);
+    CHECK(r.eng->voices[v0].env[1].stage != Env::Attack);
+    r.keyOff(60);
+    r.render(1);
+    CHECK(r.gated().empty());
+  }
+}
+
+TEST_CASE("AC-A3.1 Hold and the hold pedal", "[assign][A3]") {
+  // WHOLE, POLY 1, HOLD LOWER.
+  Rig r(48000.0);
+  r.cmdPerf(PerfId::HoldLower, 1);
+  for (int n : {60, 64, 67}) r.key(n);
+  settle(r);
+  for (int n : {60, 64, 67}) r.keyOff(n);
+  settle(r);
+  CHECK(r.gated() == std::vector<int>{0, 1, 2});  // the chord sustains
+  const int expect[9] = {3, 4, 5, 6, 7, 0, 1, 2, 3};
+  for (int i = 0; i < 9; ++i) {
+    const int n = 72 + i;
+    r.key(n);
+    settle(r);
+    CHECK(voiceOfNote(r, n) == expect[i]);
+    r.keyOff(n);
+    settle(r);
+  }
+  CHECK(r.gated().size() == 8);
+  r.cmdPerf(PerfId::HoldLower, 0);
+  settle(r);
+  CHECK(r.gated().empty());  // hold off releases voices whose key is up
+  // Pedal down, chord, HOLD UPPER on, pedal up: the HOLD settings turn off and the voices release.
+  Command ped;
+  ped.type = CmdType::PedalSource;
+  ped.c = 1;
+  r.cmd(ped);
+  for (int n : {60, 64}) r.key(n);
+  for (int n : {60, 64}) r.keyOff(n);
+  r.cmdPerf(PerfId::HoldUpper, 1);
+  settle(r);
+  CHECK(r.gated().size() == 2);
+  ped.c = 0;
+  r.cmd(ped);
+  settle(r);
+  CHECK(r.core->model.perf.holdUpper == 0);
+  CHECK(r.core->model.perf.holdLower == 0);
+  CHECK(r.gated().empty());
+  // Space and CC64 both down, Space released: still down; CC64 = 0: up.
+  ped.c = 1;
+  r.cmd(ped);
+  r.midi({0xB0, 64, 127});
+  r.key(60);
+  r.keyOff(60);
+  ped.c = 0;
+  r.cmd(ped);
+  settle(r);
+  CHECK(r.core->assigner.pedalDown());
+  CHECK(r.gated().size() == 1);
+  r.midi({0xB0, 64, 0});
+  settle(r);
+  CHECK(!r.core->assigner.pedalDown());
+  CHECK(r.gated().empty());
+
+  // SPLIT: HOLD LOWER holds only the Lower pool, the pedal only the Lower pool.
+  Rig s(48000.0);
+  s.cmdPerf(PerfId::KeyMode, KM_SPLIT);
+  s.cmdPerf(PerfId::HoldLower, 1);
+  s.key(48);
+  s.key(72);
+  s.keyOff(48);
+  s.keyOff(72);
+  settle(s);
+  CHECK(s.gated() == std::vector<int>{4});
+  s.cmdPerf(PerfId::HoldLower, 0);
+  settle(s);
+  CHECK(s.gated().empty());
+  ped.c = 1;
+  s.cmd(ped);
+  s.key(48);
+  s.key(72);
+  s.keyOff(48);
+  s.keyOff(72);
+  settle(s);
+  CHECK(s.gated() == std::vector<int>{4});
+  s.cmdPerf(PerfId::HoldUpper, 1);
+  s.cmdPerf(PerfId::HoldLower, 1);
+  ped.c = 0;
+  s.cmd(ped);
+  settle(s);
+  CHECK(s.core->model.perf.holdLower == 0);  // the pedal controls the Lower pool only
+  CHECK(s.core->model.perf.holdUpper == 1);
+  CHECK(s.gated().empty());
+}
+
+TEST_CASE("AC-A4.1 arpeggio orders", "[assign][A4]") {
+  auto run = [](int mode, int range, int n) {
+    Rig r(48000.0);
+    arpOn(r, mode, range);
+    r.key(60);
+    r.key(64);
+    r.key(67);
+    return steps(r, n);
+  };
+  // The three keys arrive at one boundary: the first step plays when the list is already C-E-G.
+  CHECK(run(ARP_UP, 2, 12) == std::vector<int>{60, 64, 67, 72, 76, 79, 60, 64, 67, 72, 76, 79});
+  CHECK(run(ARP_DOWN, 2, 6) == std::vector<int>{79, 76, 72, 67, 64, 60});
+  CHECK(run(ARP_UD, 1, 8) == std::vector<int>{60, 64, 67, 64, 60, 64, 67, 64});
+  // RANDOM, range 2: index and octave from the arpeggio generator, two draws per step.
+  {
+    auto got = run(ARP_RANDOM, 2, 10);
+    fm::XorShift32 g;
+    g.seed(k::kSeedArp);
+    const int notes[3] = {60, 64, 67};
+    std::vector<int> want;
+    for (int i = 0; i < 10; ++i) {
+      const int idx = static_cast<int>((g.uniform() + 1.0) / 2.0 * 3);
+      const int oct = static_cast<int>((g.uniform() + 1.0) / 2.0 * 2);
+      want.push_back(notes[idx] + 12 * oct);
+    }
+    CHECK(got == want);
+  }
+  // A 9-key list: only the first 8; an added note joins at the end of the list.
+  {
+    Rig r(48000.0);
+    arpOn(r, ARP_UP, 1);
+    for (int n = 60; n < 69; ++n) r.key(n);
+    settle(r);
+    CHECK(r.core->assigner.arpListLength() == 8);
+    for (int i = 0; i < 8; ++i) CHECK(r.core->assigner.arpListNote(i) == 60 + i);
+    r.keyOff(61);
+    r.key(80);
+    settle(r);
+    CHECK(r.core->assigner.arpListLength() == 8);
+    CHECK(r.core->assigner.arpListNote(7) == 80);
+  }
+}
+
+TEST_CASE("AC-A4.2 arpeggio clocks", "[assign][A4]") {
+  // INT: rates and the 50 % gate.
+  const int rates[3] = {0, 128, 255};
+  const double sps[3] = {1.0, 4.50, 20.0};
+  for (int i = 0; i < 3; ++i) {
+    Rig r(48000.0);
+    arpOn(r, ARP_UP, 1);
+    r.cmdPerf(PerfId::ArpRate, rates[i]);
+    r.key(60);
+    // control-step indices of each step's gate-on and gate-off
+    std::vector<long> ons, offs;
+    uint64_t seen = r.core->assigner.arpStepsPlayed();
+    bool was = false;
+    const long nSteps = static_cast<long>((10.5 / sps[i]) * r.fs / k::kControlStep);
+    for (long s = 0; s < nSteps; ++s) {
+      r.render(k::kControlStep);
+      if (r.core->assigner.arpStepsPlayed() != seen) {
+        seen = r.core->assigner.arpStepsPlayed();
+        ons.push_back(s);
+      }
+      const bool on = !r.gated().empty();
+      if (!on && was) offs.push_back(s);
+      was = on;
+    }
+    REQUIRE(ons.size() >= 10);
+    const double dt = k::kControlStep / r.fs;
+    const double got = (ons.size() - 1) / ((ons.back() - ons.front()) * dt);
+    INFO("rate " << rates[i] << " steps/s " << got);
+    CHECK(got == Catch::Approx(sps[i]).epsilon(0.02));
+    // gate-off at 50 % of the step, within one control step
+    const double half = 0.5 / std::pow(k::kArpRateRatio, rates[i] / 255.0) / dt;
+    REQUIRE(offs.size() >= ons.size() - 1);
+    for (size_t j = 0; j + 1 < ons.size(); ++j) CHECK(std::fabs((offs[j] - ons[j]) - half) <= 1.0 + 1e-9);
+  }
+  // EXT with divisions 12, 8, 6.
+  for (int div : {12, 8, 6}) {
+    Rig r(48000.0);
+    r.core->model.settings.extClockDiv = div;
+    arpOn(r, ARP_UP, 1);
+    r.cmdPerf(PerfId::ArpClock, 1);
+    r.key(60);
+    r.key(64);
+    settle(r);
+    CHECK(r.core->assigner.arpStepsPlayed() == 0);  // nothing without clock
+    std::vector<int> stepAt, offAt;
+    uint64_t seen = 0;
+    bool wasOn = false;
+    for (int clk = 0; clk < 3 * div + 1; ++clk) {
+      r.midi({0xF8});
+      if (r.core->assigner.arpStepsPlayed() != seen) {
+        seen = r.core->assigner.arpStepsPlayed();
+        stepAt.push_back(clk);
+      }
+      const bool on = !r.gated().empty();
+      if (wasOn && !on) offAt.push_back(clk);
+      wasOn = on;
+    }
+    CHECK(stepAt == std::vector<int>{0, div, 2 * div, 3 * div});
+    REQUIRE(offAt.size() >= 3);
+    CHECK(offAt[0] == div / 2);
+    CHECK(offAt[1] == div + div / 2);
+    // After FA, the next F8 steps.
+    r.midi({0xFA});
+    r.midi({0xF8});
+    CHECK(r.core->assigner.arpStepsPlayed() == seen + 1);
+    // Releasing all keys gates the step off at once.
+    CHECK(!r.gated().empty());
+    r.keyOff(60);
+    r.keyOff(64);
+    r.render(1);
+    CHECK(r.gated().empty());
+  }
+}
+
+TEST_CASE("AC-A4.3 arpeggio pools and hold", "[assign][A4]") {
+  {
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::KeyMode, KM_SPLIT);
+    arpOn(r, ARP_UP, 1);
+    r.key(48);  // Lower: arpeggiates
+    r.key(72);  // Upper: plays normally
+    settle(r);
+    CHECK(r.core->assigner.arpListLength() == 1);
+    CHECK(voiceOfNote(r, 72, 0, 4) == 0);
+    for (int i = 0; i < 20; ++i) {
+      r.render(k::kControlStep * 10);
+      CHECK(r.eng->voices[0].gate);  // the Upper key keeps sounding
+      for (int v = 1; v < 4; ++v) CHECK(!r.eng->voices[v].gate);
+    }
+  }
+  {
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::KeyMode, KM_DUAL);
+    arpOn(r, ARP_UP, 1);
+    r.key(60);
+    r.render(1);
+    auto g = r.gated();
+    REQUIRE(g.size() == 2);
+    CHECK(g[0] < 4);
+    CHECK(g[1] >= 4);
+    CHECK(r.eng->voices[g[0]].kn == r.eng->voices[g[1]].kn);
+  }
+  {
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::KeyMode, KM_SPLIT);
+    arpOn(r, ARP_UP, 1);
+    r.cmdPerf(PerfId::HoldLower, 1);
+    r.key(48);
+    r.key(52);
+    settle(r);
+    r.keyOff(48);
+    r.keyOff(52);
+    auto s = steps(r, 4);
+    CHECK(s.size() == 4);
+    CHECK(r.core->assigner.arpListLength() == 2);  // keeps running after the keys are up
+    r.key(55);
+    settle(r);
+    CHECK(r.core->assigner.arpListLength() == 1);
+    CHECK(r.core->assigner.arpListNote(0) == 55);
+    auto t = steps(r, 3);
+    CHECK(t == std::vector<int>{55, 55, 55});
+  }
+}

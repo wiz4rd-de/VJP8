@@ -1,6 +1,6 @@
 # VJP8 — Product Spec
 
-Dec 4, 2026 · Marco Funk · v1.2
+Dec 4, 2026 · Marco Funk · v1.3
 
 This is the single source of truth for building VJP8. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
 
@@ -1013,7 +1013,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 **Where criteria run.** The build environment is taken to be Linux x64; if it is macOS or Windows, that system's criteria move from the CI list to the local list.
 
 - **Local** (must pass in the build environment): every core criterion natively and under WASM; AC-E1.3 for Linux native and WASM, which must match each other bit for bit; AC-PL1 for VST3 under xvfb; every Playwright criterion in Chromium and WebKit; every Vitest criterion; AC-L, AC-B1 for Ubuntu and emcc, AC-B2; the §9.1 benchmarks, with their numbers reported.
-- **CI only:** the macOS and Windows builds and their test runs; AU and its pluginval run; the cross-OS comparison of AC-E1.3; the thresholds of AC-N1.1, which are defined for the GitHub runner. These must pass in CI where the CI can be run. Where it cannot, the workflows are still written, and REPORT.md lists each such criterion as not run, with the reason.
+- **CI only:** the macOS and Windows builds and their test runs; AU and its pluginval run; the cross-OS comparison of AC-E1.3; the thresholds of AC-N1.1, which are defined for the GitHub runner. These must pass in CI, which runs them on the pull request from `develop` into `main` (§15.1), where the CI can be run. Where it cannot, the workflows are still written, and REPORT.md lists each such criterion as not run, with the reason.
 - A criterion that needs something the build environment lacks (for example audio output in headless WebKit) runs every part it can; the missing part is listed in REPORT.md in the same way. A criterion is never reported as passed when it did not run, and none is silently skipped.
 
 **Test patch.** Where a criterion says "test patch": the INIT patch (R-P6) in both edit buffers, variation 0 %, key CV 14-bit, 2× oversampling, routing MIX, velocity off, key mode WHOLE, assign POLY 1, all performance settings at their defaults except bend VCO sensitivity 0 and LFO mod VCO sensitivity 0, note 60 placed on a control boundary, measured on the engine output before master volume, after the control-voltage smoothing has settled (≥ 1 s after the last patch change). Spectral measurements use a 2^17-point FFT of steady state at 96 kHz host rate unless stated; responses are transfer functions from the injected signal to the captured one (cross-spectrum divided by the input's auto-spectrum, Welch-averaged over ≥ 16 segments). Tests use the test-build interface of §9.4. Pitch is measured as the fundamental over ≥ 1 s.
@@ -1177,7 +1177,7 @@ These are yours to decide. Record every such choice in `DECISIONS.md`. Where a r
   - Host state save. Recommended: a double-buffered snapshot published by the engine thread, which also serves the §9.4 State calls.
   - UI bridge. Recommended: desktop: JUCE `WebBrowserComponent` with `withNativeIntegrationEnabled`, a resource provider serving `ui/dist` from BinaryData, a native function `vjp8Command(json)` and a batched event `vjp8Events`; web: `AudioWorkletNode.port` with transferable typed arrays.
 - **State blob field layout** (documented in `docs/STATE.md`).
-- **Build system details:** Pamplejuce or your own CMake; CI structure.
+- **Build system details:** Pamplejuce or your own CMake; CI structure within the branches, triggers and two phases of §15.1.
 - **Repository layout.** Recommended:
 
   ```
@@ -1204,7 +1204,14 @@ These are yours to decide. Record every such choice in `DECISIONS.md`. Where a r
 
 The README documents configure, build and test for desktop with CMake ≥ 3.25 (options `VJP8_BUILD_PLUGIN`, `VJP8_BUILD_WEB`, `VJP8_BUILD_TESTS`), the WASM build (`web/build.sh`) and `npm run web`.
 
-**CI** (GitHub Actions): the matrix covers macOS (universal), Windows (MSVC), Ubuntu 24.04 (webkit2gtk-4.1) and wasm; it runs every §13 criterion, the licence check and the benchmarks; signing and notarisation steps are present but skipped unless their secrets exist. Which criteria must pass locally and which in CI is set out at the start of §13.
+**Branches.** `develop` is the integration branch. All work happens on short-lived branches cut from `develop`, and every pull request targets `develop`. A pull request into `develop` is opened only when the full local suite (§13, "Where criteria run") is green on its branch. `main` receives only pull requests from `develop`, opened once the full local suite is green on `develop` as a whole. Nothing is committed to `main` directly.
+
+**CI** (GitHub Actions) runs at two points only. No workflow triggers on pushes to working branches or `develop`, or on pull requests into `develop`.
+
+1. **Pull request into `main`** (`on: pull_request: branches: [main], types: [opened, reopened, synchronize]`, plus `workflow_dispatch` for a deliberate manual re-run). The matrix covers macOS (universal), Windows (MSVC), Ubuntu 24.04 (webkit2gtk-4.1) and wasm. It runs every §13 criterion, the licence check and the benchmarks, then builds the release packages: one archive per desktop platform with the Standalone app and that platform's plugin formats (§9.2), and one archive of the web build (`ui/dist` with `vjp8.wasm` and its loader). Signing and notarisation steps are present but skipped unless their secrets exist. The run fails if the tag `v` + `VERSION` (§9.3) already exists, so every release raises `VERSION`. Each push to the pull request re-runs the workflow, so fixes are batched into one push.
+2. **Merge into `main`** (`on: push: branches: [main]`): the release job. It does not re-run the suite and does not rebuild. It takes the packages from the last successful run of the merged pull request, publishes them as a GitHub Release tagged `v` + `VERSION`, and smoke-tests the published Linux and web packages: the Standalone starts under xvfb and runs for 10 s without error, the VST3 passes pluginval at strictness 1, and the web build, served with COOP/COEP, gets past the start card (§5.7) in headless Chromium. If no such run exists or the tag already exists, the job fails without publishing.
+
+Which criteria must pass locally and which in CI is set out at the start of §13.
 
 ### 15.2 Web (local hosting)
 

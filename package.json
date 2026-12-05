@@ -1,0 +1,9 @@
+{
+  "name": "vjp8",
+  "private": true,
+  "scripts": {
+    "web": "npm --prefix ui run web",
+    "build:web": "web/build.sh && npm --prefix ui run build",
+    "preview": "npm --prefix ui run preview"
+  }
+}

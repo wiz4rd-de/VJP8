@@ -1,0 +1,10 @@
+/* VJP8 design tokens (SPEC §11), frozen; final colour tuning is a human follow-up (§15.4). */
+:root {
+  --body: #1A1817;  --panel: #2E2C2B;  --header: #0C0C0C;  --accent: #E0662A;
+  --overlay: #24221F;  --tooltip: #0E0E0E;  --cheek: #4A2F1C;
+  --legend: #ECE8DC;  --legend-dim: #A9A49A;
+  --cap-white: #EDEDEA;  --cap-green: #3FA35B;  --cap-blue: #3E8FD8;  --cap-navy: #24457F;
+  --cap-red: #D2382E;  --cap-yellow: #E5C540;  --cap-orange: #E8782E;  --cap-grey: #9A9A96;
+  --slider-track: #0E0E0E;  --slider-cap: #D9D9D6;  --switch: #C9C9C6;
+  --led-on: #FF3B2F;  --led-off: #3A1512;  --digit-on: #FF3B2F;  --digit-off: #2A0F0D;
+}

@@ -1,0 +1,675 @@
+#include "assign/assign.h"
+
+#include <algorithm>
+
+#include "jp/laws.h"
+
+namespace vjp8 {
+
+void Assigner::init(Engine* engine, Model* model) {
+  eng_ = engine;
+  model_ = model;
+  reset();
+}
+
+void Assigner::reset() {
+  numKeys_ = 0;
+  seq_ = 0;
+  pedalMask_ = 0;
+  for (VoiceSlot& v : voices_) v = VoiceSlot{};
+  buildPools();
+  for (Pool& p : pools_) p.listLen = 0;
+  arpGen_.seed(k::kSeedArp);
+  arpClear();
+  for (int i = 0; i < numPools_; ++i) pools_[i].held = computeHeld(i);
+  arpHeldPrev_ = arpHeld();
+}
+
+void Assigner::buildPools() {
+  if (model_->perf.keyMode == KM_WHOLE) {
+    numPools_ = 1;
+    pools_[0].first = 0;
+    pools_[0].count = kNumVoices;
+    pools_[0].halfMask = 3;
+  } else {
+    numPools_ = 2;
+    pools_[0].first = 0;  // Upper pool: voices 1-4
+    pools_[0].count = kVoicesPerHalf;
+    pools_[0].halfMask = 1;
+    pools_[1].first = kVoicesPerHalf;  // Lower pool: voices 5-8
+    pools_[1].count = kVoicesPerHalf;
+    pools_[1].halfMask = 2;
+  }
+}
+
+int Assigner::poolForNote(int note, int which) const {
+  switch (model_->perf.keyMode) {
+    case KM_WHOLE: return which == 0 ? 0 : -1;
+    case KM_SPLIT: return which == 0 ? (note < model_->perf.splitPoint ? 1 : 0) : -1;
+    default: return which;  // DUAL: both pools
+  }
+}
+
+bool Assigner::isArpPool(int pool) const {
+  if (model_->perf.arpMode == ARP_OFF) return false;
+  if (model_->perf.keyMode == KM_SPLIT) return pool == 1;
+  return true;  // WHOLE: the pool; DUAL: both pools
+}
+
+bool Assigner::computeHeld(int pool) const {
+  const Perf& f = model_->perf;
+  const bool pedal = pedalMask_ != 0;
+  if (f.keyMode == KM_SPLIT) return pool == 0 ? f.holdUpper != 0 : (f.holdLower != 0 || pedal);
+  return f.holdLower != 0 || f.holdUpper != 0 || pedal;
+}
+
+bool Assigner::poolHeld(int pool) const { return pool < numPools_ && pools_[pool].held; }
+
+bool Assigner::arpHeld() const { return computeHeld(model_->perf.keyMode == KM_SPLIT ? 1 : 0); }
+
+bool Assigner::anyGateOn(const Pool& p) const {
+  for (int i = 0; i < p.count; ++i)
+    if (eng_->voices[p.first + i].gate) return true;
+  return false;
+}
+
+void Assigner::triggerIfSilent(const Pool& p) {
+  if (anyGateOn(p)) return;
+  if (p.halfMask & 1) eng_->triggerDelay(kUpper);
+  if (p.halfMask & 2) eng_->triggerDelay(kLower);
+}
+
+double Assigner::velGain(int vel) const { return Engine::velocityGain(vel, model_->settings.velocityToVca); }
+
+Assigner::KeyEntry* Assigner::findKey(KeyRef key) {
+  for (int i = 0; i < numKeys_; ++i)
+    if (keys_[i].key == key) return &keys_[i];
+  return nullptr;
+}
+
+void Assigner::removeKey(KeyRef key) {
+  for (int i = 0; i < numKeys_; ++i)
+    if (keys_[i].key == key) {
+      keys_[i] = keys_[numKeys_ - 1];
+      --numKeys_;
+      return;
+    }
+}
+
+bool Assigner::isStale(KeyRef key) const {
+  for (int i = 0; i < numKeys_; ++i)
+    if (keys_[i].key == key) return keys_[i].stale;
+  return false;
+}
+
+bool Assigner::isDown(KeyRef key) const {
+  for (int i = 0; i < numKeys_; ++i)
+    if (keys_[i].key == key) return !keys_[i].stale;
+  return false;
+}
+
+// ------------------------------------------------------------------ incoming keys
+
+void Assigner::noteOn(KeyRef key, int velocity) {
+  if (key.note < 24 || key.note > 127) return;  // notes 24-127 (R-E3)
+  if (findKey(key)) return;                     // the same note twice from one source
+  if (numKeys_ >= kMaxKeys) return;
+  KeyEntry e;
+  e.key = key;
+  e.vel = static_cast<uint8_t>(velocity);
+  const bool dual = model_->perf.keyMode == KM_DUAL;
+  for (int which = 0; which < (dual ? 2 : 1); ++which) {
+    const int pool = poolForNote(key.note, which);
+    if (pool < 0) continue;
+    if (isArpPool(pool)) {
+      if (!e.arp) {
+        const int before = arpLen_;
+        arpKeyDown(key, key.note, velocity);
+        e.arp = arpLen_ != before || (arpLen_ > 0 && arpList_[arpLen_ - 1].key == key);
+      }
+    } else if (keyDown(pool, key, key.note - 36, velocity, false)) {
+      e.poolMask |= static_cast<uint8_t>(1u << pool);
+    }
+  }
+  keys_[numKeys_++] = e;
+}
+
+void Assigner::releaseSource(uint16_t src) {
+  for (int i = numKeys_ - 1; i >= 0; --i)
+    if (i < numKeys_ && keys_[i].key.src == src) noteOff(keys_[i].key);
+}
+
+void Assigner::noteOff(KeyRef key) {
+  KeyEntry* e = findKey(key);
+  if (!e) return;  // never taken, or below 24: ignored
+  const KeyEntry copy = *e;
+  removeKey(key);
+  if (copy.stale) return;  // a stale key's note-off is ignored (F-8)
+  if (copy.arp) arpKeyUp(key);
+  for (int pool = 0; pool < numPools_; ++pool)
+    if (copy.poolMask & (1u << pool)) keyUp(pool, key, false);
+}
+
+bool Assigner::keyDown(int pool, KeyRef key, int kn, int vel, bool arpStep) {
+  Pool& p = pools_[pool];
+  switch (model_->perf.assign) {
+    case AM_SOLO: return soloDown(p, key, kn, vel, arpStep);
+    case AM_UNISON: return unisonDown(p, key, kn, vel, arpStep);
+    default: return polyDown(p, key, kn, vel, arpStep);
+  }
+}
+
+void Assigner::keyUp(int pool, KeyRef key, bool arpStep) {
+  Pool& p = pools_[pool];
+  switch (model_->perf.assign) {
+    case AM_SOLO: soloUp(p, key, arpStep); break;
+    case AM_UNISON: unisonUp(p, key, arpStep); break;
+    default: polyUp(p, key, arpStep); break;
+  }
+}
+
+// ------------------------------------------------------------------ POLY 1 / POLY 2
+
+bool Assigner::polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
+  int pick = -1;
+  // 1. a voice whose key is up that last played the same key number, lowest index first
+  for (int i = 0; i < p.count && pick < 0; ++i) {
+    const VoiceSlot& s = voices_[p.first + i];
+    if (!s.keyDown && s.used && s.kn == kn) pick = p.first + i;
+  }
+  // 2. the voice whose key is up with the earliest gate-on; never used counts as earliest
+  if (pick < 0) {
+    for (int i = 0; i < p.count; ++i) {
+      const int vi = p.first + i;
+      const VoiceSlot& s = voices_[vi];
+      if (s.keyDown) continue;
+      if (pick < 0) {
+        pick = vi;
+        continue;
+      }
+      const VoiceSlot& b = voices_[pick];
+      if (!s.used && b.used) pick = vi;
+      else if (s.used && b.used && s.gateOnSeq < b.gateOnSeq) pick = vi;
+    }
+  }
+  // 3. every voice's key is down: ignored
+  if (pick < 0) return false;
+  if (!arpStep) triggerIfSilent(p);
+  eng_->noteOn(pick, kn, velGain(vel));
+  VoiceSlot& s = voices_[pick];
+  s.key = key;
+  s.keyDown = true;
+  s.used = true;
+  s.kn = kn;
+  s.gateOnSeq = ++seq_;
+  if (model_->perf.assign == AM_POLY2) {
+    for (int i = 0; i < p.count; ++i) {
+      const int vi = p.first + i;
+      if (vi != pick && !eng_->voices[vi].gate && !eng_->isFree(vi)) eng_->setDamped(vi, true);
+    }
+  }
+  return true;
+}
+
+void Assigner::polyUp(Pool& p, KeyRef key, bool arpStep) {
+  for (int i = 0; i < p.count; ++i) {
+    VoiceSlot& s = voices_[p.first + i];
+    if (s.keyDown && s.key == key) {
+      s.keyDown = false;
+      if (arpStep || !p.held) eng_->gateOff(p.first + i);
+      return;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ UNISON
+
+bool Assigner::unisonDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
+  bool replaced = false;
+  if (p.held && !arpStep && p.listLen > 0) {
+    bool anyDown = false;
+    for (int i = 0; i < p.listLen; ++i) anyDown = anyDown || p.list[i].down;
+    if (!anyDown) {
+      p.listLen = 0;
+      replaced = true;
+    }
+  }
+  if (p.listLen >= p.count) return false;  // at most N keys; further keys are ignored
+  ListEntry& e = p.list[p.listLen++];
+  e.key = key;
+  e.kn = static_cast<int8_t>(kn);
+  e.vel = static_cast<uint8_t>(vel);
+  e.down = true;
+  if (!arpStep) triggerIfSilent(p);
+  unisonRecompute(p, replaced);
+  return true;
+}
+
+void Assigner::unisonUp(Pool& p, KeyRef key, bool arpStep) {
+  int idx = -1;
+  for (int i = 0; i < p.listLen; ++i)
+    if (p.list[i].key == key) idx = i;
+  if (idx < 0) return;
+  if (p.held && !arpStep) {
+    p.list[idx].down = false;
+    for (int i = 0; i < p.count; ++i)
+      if (voices_[p.first + i].key == key) voices_[p.first + i].keyDown = false;
+    return;
+  }
+  for (int i = idx; i + 1 < p.listLen; ++i) p.list[i] = p.list[i + 1];
+  --p.listLen;
+  unisonRecompute(p, false);
+}
+
+void Assigner::unisonRecompute(Pool& p, bool retriggerAll) {
+  if (p.listLen == 0) {
+    for (int i = 0; i < p.count; ++i) {
+      eng_->gateOff(p.first + i);
+      voices_[p.first + i].keyDown = false;
+    }
+    return;
+  }
+  for (int i = 0; i < p.count; ++i) {
+    const ListEntry& e = p.list[i % p.listLen];
+    const int vi = p.first + i;
+    VoiceSlot& s = voices_[vi];
+    if (retriggerAll || s.kn != e.kn || !eng_->voices[vi].gate) {
+      eng_->noteOn(vi, e.kn, velGain(e.vel));
+      s.gateOnSeq = ++seq_;
+    }
+    s.used = true;
+    s.kn = e.kn;
+    s.key = e.key;
+    s.keyDown = e.down;
+  }
+}
+
+// ------------------------------------------------------------------ SOLO
+
+int Assigner::soloLowest(const Pool& p) const {
+  int best = 0;
+  for (int i = 1; i < p.listLen; ++i)
+    if (p.list[i].kn < p.list[best].kn) best = i;
+  return best;
+}
+
+bool Assigner::soloDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
+  bool replaced = false;
+  if (p.held && !arpStep && p.listLen > 0) {
+    bool anyDown = false;
+    for (int i = 0; i < p.listLen; ++i) anyDown = anyDown || p.list[i].down;
+    if (!anyDown) {
+      p.listLen = 0;
+      replaced = true;
+    }
+  }
+  if (p.listLen >= kMaxList) return false;
+  ListEntry& e = p.list[p.listLen++];
+  e.key = key;
+  e.kn = static_cast<int8_t>(kn);
+  e.vel = static_cast<uint8_t>(vel);
+  e.down = true;
+  const int vi = p.first;
+  const ListEntry& low = p.list[soloLowest(p)];
+  VoiceSlot& s = voices_[vi];
+  if (replaced || p.listLen == 1 || !eng_->voices[vi].gate) {
+    if (!arpStep) triggerIfSilent(p);
+    eng_->noteOn(vi, low.kn, velGain(low.vel));
+    s.gateOnSeq = ++seq_;
+  } else {
+    eng_->setPitch(vi, low.kn);  // pitch changes do not retrigger (D)
+  }
+  s.used = true;
+  s.kn = low.kn;
+  s.key = low.key;
+  s.keyDown = true;
+  return true;
+}
+
+void Assigner::soloUp(Pool& p, KeyRef key, bool arpStep) {
+  int idx = -1;
+  for (int i = 0; i < p.listLen; ++i)
+    if (p.list[i].key == key) idx = i;
+  if (idx < 0) return;
+  if (p.held && !arpStep) {
+    p.list[idx].down = false;
+    return;
+  }
+  for (int i = idx; i + 1 < p.listLen; ++i) p.list[i] = p.list[i + 1];
+  --p.listLen;
+  const int vi = p.first;
+  if (p.listLen == 0) {
+    eng_->gateOff(vi);
+    voices_[vi].keyDown = false;
+  } else {
+    const ListEntry& low = p.list[soloLowest(p)];
+    eng_->setPitch(vi, low.kn);
+    voices_[vi].kn = low.kn;
+    voices_[vi].key = low.key;
+  }
+}
+
+// ------------------------------------------------------------------ hold, clearing
+
+void Assigner::holdEnd(Pool& p) {
+  switch (model_->perf.assign) {
+    case AM_SOLO:
+    case AM_UNISON: {
+      int w = 0;
+      for (int i = 0; i < p.listLen; ++i)
+        if (p.list[i].down) p.list[w++] = p.list[i];
+      const bool changed = w != p.listLen;
+      p.listLen = w;
+      if (model_->perf.assign == AM_UNISON) {
+        if (changed) unisonRecompute(p, false);
+      } else if (p.listLen == 0) {
+        eng_->gateOff(p.first);
+        voices_[p.first].keyDown = false;
+      } else if (changed) {
+        const ListEntry& low = p.list[soloLowest(p)];
+        eng_->setPitch(p.first, low.kn);
+        voices_[p.first].kn = low.kn;
+      }
+      break;
+    }
+    default:
+      for (int i = 0; i < p.count; ++i) {
+        const int vi = p.first + i;
+        if (!voices_[vi].keyDown && eng_->voices[vi].gate) eng_->gateOff(vi);
+      }
+      break;
+  }
+}
+
+void Assigner::holdChanged() {
+  const bool arpWasHeld = arpHeldPrev_;
+  for (int i = 0; i < numPools_; ++i) {
+    const bool h = computeHeld(i);
+    Pool& p = pools_[i];
+    if (p.held && !h) {
+      p.held = false;
+      holdEnd(p);
+    }
+    p.held = h;
+  }
+  const bool arpNow = arpHeld();
+  if (arpWasHeld && !arpNow && arpLen_ > 0) {
+    int w = 0;
+    for (int i = 0; i < arpLen_; ++i)
+      if (arpList_[i].down) arpList_[w++] = arpList_[i];
+    if (w != arpLen_) {
+      arpLen_ = w;
+      if (arpLen_ == 0) arpListEmptied();
+      else arpCounter_ %= static_cast<uint32_t>(arpCycleLength());
+    }
+  }
+  arpHeldPrev_ = arpNow;
+}
+
+void Assigner::pedal(int source, bool down) {
+  const uint8_t before = pedalMask_;
+  if (down) pedalMask_ |= static_cast<uint8_t>(1u << source);
+  else pedalMask_ &= static_cast<uint8_t>(~(1u << source));
+  if (before != 0 && pedalMask_ == 0) {
+    // The pedal going up turns off the HOLD settings of the pools it controls (F-10, OM).
+    model_->perf.holdLower = 0;
+    if (model_->perf.keyMode != KM_SPLIT) model_->perf.holdUpper = 0;
+  }
+  holdChanged();
+}
+
+void Assigner::clearPool(Pool& p) {
+  for (int i = 0; i < p.count; ++i) {
+    eng_->gateOff(p.first + i);
+    voices_[p.first + i].keyDown = false;
+  }
+  p.listLen = 0;
+}
+
+void Assigner::makeStale(uint8_t poolMask, bool arpKeys) {
+  for (int i = 0; i < numKeys_; ++i) {
+    KeyEntry& e = keys_[i];
+    if ((e.poolMask & poolMask) || (arpKeys && e.arp)) {
+      e.stale = true;
+      e.poolMask = 0;
+      e.arp = false;
+    }
+  }
+}
+
+void Assigner::clearAll() {
+  for (int i = 0; i < numPools_; ++i) clearPool(pools_[i]);
+  makeStale(0xFF, true);
+  arpClear();
+}
+
+void Assigner::keyModeChanged() {
+  clearAll();
+  buildPools();
+  for (int i = 0; i < numPools_; ++i) {
+    pools_[i].listLen = 0;
+    pools_[i].held = computeHeld(i);
+  }
+  arpHeldPrev_ = arpHeld();
+}
+
+void Assigner::assignModeChanged() { clearAll(); }
+
+void Assigner::arpOnOff() {
+  uint8_t mask = 0;
+  const bool split = model_->perf.keyMode == KM_SPLIT;
+  for (int i = 0; i < numPools_; ++i) {
+    if (split && i == 0) continue;  // SPLIT: the arpeggio pool is the Lower pool
+    clearPool(pools_[i]);
+    mask |= static_cast<uint8_t>(1u << i);
+  }
+  makeStale(mask, true);
+  arpClear();
+}
+
+void Assigner::allNotesOff() {
+  clearAll();
+  pedalMask_ = 0;  // both pedal sources count as up, without the side effect of F-10
+  for (int i = 0; i < numPools_; ++i) pools_[i].held = computeHeld(i);
+  arpHeldPrev_ = arpHeld();
+}
+
+void Assigner::allSoundOff() {
+  allNotesOff();
+  eng_->allSoundOff();
+}
+
+// ------------------------------------------------------------------ arpeggio
+
+void Assigner::arpClear() {
+  if (arpStepOn_) arpStepOff();
+  arpLen_ = 0;
+  arpCounter_ = 0;
+  arpPhase_ = 0.0;
+  arpStepOn_ = false;
+  arpExtArmed_ = false;
+  arpExtCount_ = 0;
+  arpStartPending_ = false;
+}
+
+int Assigner::arpCycleLength() const {
+  const int n = arpLen_ * model_->perf.arpRange;
+  if (n <= 0) return 1;
+  if (model_->perf.arpMode == ARP_UD) return n == 1 ? 1 : 2 * n - 2;
+  return n;
+}
+
+void Assigner::arpKeyDown(KeyRef key, int note, int vel) {
+  if (arpHeld() && arpLen_ > 0) {
+    bool anyDown = false;
+    for (int i = 0; i < arpLen_; ++i) anyDown = anyDown || arpList_[i].down;
+    if (!anyDown) {
+      // the first key-down after all keys are up replaces the list (R-A4)
+      arpLen_ = 0;
+      ListEntry& e = arpList_[arpLen_++];
+      e.key = key;
+      e.kn = static_cast<int8_t>(note);
+      e.vel = static_cast<uint8_t>(vel);
+      e.down = true;
+      arpCounter_ %= static_cast<uint32_t>(arpCycleLength());
+      return;
+    }
+  }
+  if (arpLen_ >= k::kArpMaxNotes) return;  // at most 8; further keys are ignored
+  const bool wasEmpty = arpLen_ == 0;
+  ListEntry& e = arpList_[arpLen_++];
+  e.key = key;
+  e.kn = static_cast<int8_t>(note);  // the note number, for the arpeggio list
+  e.vel = static_cast<uint8_t>(vel);
+  e.down = true;
+  if (wasEmpty) arpListChanged(true);
+  else arpCounter_ %= static_cast<uint32_t>(arpCycleLength());
+}
+
+void Assigner::arpKeyUp(KeyRef key) {
+  int idx = -1;
+  for (int i = 0; i < arpLen_; ++i)
+    if (arpList_[i].key == key) idx = i;
+  if (idx < 0) return;
+  if (arpHeld()) {
+    arpList_[idx].down = false;
+    return;
+  }
+  for (int i = idx; i + 1 < arpLen_; ++i) arpList_[i] = arpList_[i + 1];
+  --arpLen_;
+  if (arpLen_ == 0) arpListEmptied();
+  else arpCounter_ %= static_cast<uint32_t>(arpCycleLength());
+}
+
+void Assigner::arpListChanged(bool becameNonEmpty) {
+  if (!becameNonEmpty) return;
+  // A trigger of the LFO delay for the arpeggio pool's halves (R-E11).
+  const bool split = model_->perf.keyMode == KM_SPLIT;
+  if (split) eng_->triggerDelay(kLower);
+  else {
+    eng_->triggerDelay(kUpper);
+    eng_->triggerDelay(kLower);
+  }
+  arpCounter_ = 0;
+  arpPhase_ = 0.0;
+  if (model_->perf.arpClock == 0) {
+    // A step at the control boundary at which the list becomes non-empty, played after all of
+    // that boundary's events (controlStep()), so a chord arriving at once is one list.
+    arpStartPending_ = true;
+  } else {
+    arpExtArmed_ = true;
+    arpExtCount_ = 0;
+  }
+}
+
+void Assigner::arpListEmptied() {
+  if (arpStepOn_) arpStepOff();  // the step in progress gets its key-up at once
+  arpCounter_ = 0;
+  arpPhase_ = 0.0;
+  arpExtArmed_ = false;
+  arpExtCount_ = 0;
+}
+
+void Assigner::arpClockChanged() {
+  if (arpStepOn_) arpStepOff();
+  arpPhase_ = 0.0;
+  arpExtCount_ = 0;
+  arpExtArmed_ = model_->perf.arpClock == 1;          // EXT: the next F8 plays a step
+  arpStartPending_ = model_->perf.arpClock == 0 && arpLen_ > 0;  // INT: a step at this boundary
+}
+
+void Assigner::arpRangeChanged() {
+  if (arpLen_ > 0) arpCounter_ %= static_cast<uint32_t>(arpCycleLength());
+}
+
+void Assigner::arpStep() {
+  if (arpLen_ == 0) return;
+  if (arpStepOn_) arpStepOff();  // a new step always ends the previous one (e.g. FA mid-step)
+  const int L = arpLen_, R = model_->perf.arpRange;
+  const int n = L * R;
+  int idx, oct;
+  if (model_->perf.arpMode == ARP_RANDOM) {
+    idx = static_cast<int>((arpGen_.uniform() + 1.0) / 2.0 * L);
+    oct = static_cast<int>((arpGen_.uniform() + 1.0) / 2.0 * R);
+    idx = std::min(idx, L - 1);
+    oct = std::min(oct, R - 1);
+  } else {
+    const int len = arpCycleLength();
+    const int c = static_cast<int>(arpCounter_ % static_cast<uint32_t>(len));
+    int j;
+    if (model_->perf.arpMode == ARP_DOWN) j = n - 1 - c;
+    else if (model_->perf.arpMode == ARP_UD) j = c < n ? c : 2 * n - 2 - c;
+    else j = c;
+    idx = j % L;
+    oct = j / L;
+  }
+  ++arpCounter_;
+  const ListEntry& e = arpList_[idx];
+  const int kn = std::min(108, e.kn - 36 + 12 * oct);
+  const KeyRef stepKey{kSrcArp, static_cast<uint8_t>(kn + 12)};
+  const bool split = model_->perf.keyMode == KM_SPLIT;
+  for (int i = 0; i < numPools_; ++i) {
+    if (split && i == 0) continue;
+    keyDown(i, stepKey, kn, e.vel, true);
+  }
+  arpStepOn_ = true;
+  arpStepKn_ = kn;
+  lastArpKn_ = kn;
+  ++arpStepsPlayed_;
+}
+
+void Assigner::arpStepOff() {
+  const KeyRef stepKey{kSrcArp, static_cast<uint8_t>(arpStepKn_ + 12)};
+  const bool split = model_->perf.keyMode == KM_SPLIT;
+  for (int i = 0; i < numPools_; ++i) {
+    if (split && i == 0) continue;
+    keyUp(i, stepKey, true);
+  }
+  arpStepOn_ = false;
+}
+
+void Assigner::controlStep(double stepSec) {
+  if (model_->perf.arpMode == ARP_OFF || model_->perf.arpClock != 0 || arpLen_ == 0) {
+    arpStartPending_ = false;
+    return;
+  }
+  if (arpStartPending_) {  // the phase starts at 0 with a step at this boundary
+    arpStartPending_ = false;
+    arpPhase_ = 0.0;
+    arpStep();
+    return;
+  }
+  const double f = law::arpRateHz(model_->perf.arpRate);
+  arpPhase_ += f * stepSec;
+  if (arpPhase_ >= k::kArpGate && arpStepOn_) arpStepOff();
+  if (arpPhase_ >= 1.0) {
+    arpPhase_ -= 1.0;
+    if (arpStepOn_) arpStepOff();
+    arpStep();
+  }
+}
+
+void Assigner::midiClock() {
+  if (model_->perf.arpMode == ARP_OFF || model_->perf.arpClock != 1 || arpLen_ == 0) return;
+  if (arpExtArmed_) {
+    arpExtArmed_ = false;
+    arpExtCount_ = 0;
+    arpStep();
+    return;
+  }
+  const int n = model_->settings.extClockDiv;
+  ++arpExtCount_;
+  if (arpExtCount_ == n / 2 && arpStepOn_) arpStepOff();
+  if (arpExtCount_ >= n) {
+    if (arpStepOn_) arpStepOff();
+    arpExtCount_ = 0;
+    arpStep();
+  }
+}
+
+void Assigner::midiStart() {
+  arpExtArmed_ = true;
+  arpExtCount_ = 0;
+}
+
+}  // namespace vjp8

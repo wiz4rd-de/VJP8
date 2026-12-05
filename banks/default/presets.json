@@ -1,0 +1,12 @@
+{
+  "presets": [
+    {"key_mode": 2, "lower": 1, "upper": 2},
+    {"key_mode": 2, "lower": 1, "upper": 3},
+    {"key_mode": 2, "lower": 1, "upper": 4},
+    {"key_mode": 1, "lower": 5, "upper": 2},
+    {"key_mode": 0, "lower": 3, "upper": 4},
+    {"key_mode": 1, "lower": 5, "upper": 6},
+    {"key_mode": 0, "lower": 2, "upper": 3},
+    {"key_mode": 2, "lower": 1, "upper": 1}
+  ]
+}
