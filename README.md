@@ -149,7 +149,7 @@ CI (SPEC §15.1) packages the builds with `tools/ci/package_desktop.sh <build di
 
 | File | Purpose |
 | --- | --- |
-| [`SPEC.md`](SPEC.md) | The product spec (v1.3) and single source of truth |
+| [`SPEC.md`](SPEC.md) | The product spec (v1.4) and single source of truth |
 | [`KICKOFF.md`](KICKOFF.md) | The prompt for the autonomous build: how to work, the definition of done, the final report |
 | [`.claude/`](.claude) | Claude Code setup for the build: Claude Opus 5.5 at `high` effort, plus two Claude Fable 5.2 agents that review each slice against the spec and take over stuck slices |
 
