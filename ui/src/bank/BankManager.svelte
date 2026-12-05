@@ -168,9 +168,9 @@
   <div class="side">
     <div class="presets" role="list" aria-label="Patch presets">
       {#each v?.presets ?? [] as p, i}
-        <button class="preset" role="listitem" data-preset={i} ondblclick={() => send({ t: 'recall', p: i })}>
+        <div role="listitem"><button class="preset" data-preset={i} ondblclick={() => send({ t: 'recall', p: i })}>
           <b>{'ABCDEFGH'[i]}</b> {presetText(p)}
-        </button>
+        </button></div>
       {/each}
     </div>
     <div class="target" class:over={dragOver === 'edit'} data-edit-target role="region"
@@ -208,7 +208,7 @@
   .mark { font-size: 12px; color: var(--legend); }
   .side { display: flex; flex-direction: column; gap: 10px; }
   .presets { display: flex; flex-direction: column; border: 1px solid #3a3733; }
-  .preset { height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .preset { display: block; width: 100%; height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .target { border: 1px dashed var(--legend-dim); padding: 8px; min-height: 40px; }
   .target.over { background: #3a3530; }
   .target-name { font-size: 14px; color: var(--legend); }
