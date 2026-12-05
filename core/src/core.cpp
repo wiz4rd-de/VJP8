@@ -56,15 +56,17 @@ void Core::prepare(double hostRate, int /*maxBlock*/) {
   engine.prepare(hostRate, inputs);
   assigner.reset();
   padMask_ = 0;
+  engine.setPadHeld(false);
   midiHead_ = midiTail_ = 0;
   for (MidiParser& p : parsers_) p.reset();
 }
 
 void Core::resetEngine() {
   updateInputs();
-  engine.reset();
+  engine.reset(false);  // the absolute counter keeps running: queued MIDI and commands keep their positions
   assigner.reset();
-  engine.setPadHeld(padMask_ != 0);
+  padMask_ = 0;  // like prepare(): voices stop, and every pad and pedal source counts as released
+  engine.setPadHeld(false);
 }
 
 void Core::midiIn(int port, const uint8_t* bytes, int len, uint64_t at) {
@@ -300,7 +302,12 @@ void Core::setPerf(PerfId id, int value, Source /*src*/) {
       assigner.arpRangeChanged();
       break;
     case PerfId::ArpRate: f.arpRate = v; break;
-    case PerfId::ArpClock: f.arpClock = v ? 1 : 0; break;
+    case PerfId::ArpClock:
+      if ((v ? 1 : 0) != f.arpClock) {
+        f.arpClock = v ? 1 : 0;
+        assigner.arpClockChanged();
+      }
+      break;
     case PerfId::PortaTime: f.portaTime = v; break;
     case PerfId::PortaMode: f.portaMode = std::min<uint8_t>(v, 2); break;
     case PerfId::BendVco: f.bendVco = v; break;

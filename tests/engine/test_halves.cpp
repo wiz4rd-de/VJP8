@@ -71,7 +71,7 @@ TEST_CASE("AC-E11.1 LFO rates, shapes and the random sequence", "[engine][E11]")
       worst = std::max(worst, std::fabs(h.lfo - want));
     }
     INFO("wave " << wave << " worst " << worst);
-    CHECK(worst <= 0.02);  // 1 % of the 2.0 span
+    CHECK(worst <= 0.01);  // 1 % of full scale (1.0)
   }
   // RANDOM: one value per cycle; the first 8, starting with the value at prepare(), are the draws.
   {
@@ -374,12 +374,12 @@ TEST_CASE("AC-E14.1 voice variation draws", "[engine][E14]") {
     const double g = pct / 100.0;
     fm::XorShift32 x;
     x.seed(k::kSeedVariation);
-    auto rel = [](double a, double b) { return std::fabs(a - b) <= 1e-6 * std::max(1.0, std::fabs(b)); };
+    auto rel = [](double a, double b) { return b == 0.0 ? a == 0.0 : std::fabs(a - b) <= 1e-6 * std::fabs(b); };
     for (const Voice& v : r.eng->voices) {
       for (const Vco& o : v.vco) {
         CHECK(rel(o.S, 1.0 + 0.001 * x.uniform() * g));
         CHECK(rel(o.O, 10.0 * x.uniform() * g));
-        CHECK(std::fabs(o.tauH - 0.3e-6 * x.uniform() * g) <= 1e-12);
+        CHECK(rel(o.tauH, 0.3e-6 * x.uniform() * g));
       }
       CHECK(rel(v.ddev, 0.01 * x.uniform() * g));
       CHECK(rel(v.vco[0].lv, 1.0 + 0.03 * x.uniform() * g));
@@ -448,8 +448,9 @@ TEST_CASE("AC-E14.1 voice variation draws", "[engine][E14]") {
 TEST_CASE("AC-E15.1 no subnormals in 60 s of decay", "[engine][E15]") {
   for (double fs : {44100.0, 48000.0, 96000.0}) {
     Rig r(fs);
-    r.setB(B_ENV1_R, 255);
-    r.setB(B_ENV2_R, 255);
+    // A short release (1 ms) reaches the subnormal range within a second without the guard.
+    r.setB(B_ENV1_R, 0);
+    r.setB(B_ENV2_R, 0);
     r.setB(B_VCF_RES, 200);
     for (int n = 0; n < 8; ++n) r.key(48 + 5 * n);
     r.seconds(1.0);
@@ -504,5 +505,26 @@ TEST_CASE("AC-E9.1 velocity to VCA through note-ons", "[engine][E9]") {
   for (int vel : {1, 64, 127}) {
     CHECK(gainFor(true, vel) == Catch::Approx(std::pow(vel / 127.0, k::kVelocityExponent)).epsilon(0.01));
     CHECK(gainFor(false, vel) == Catch::Approx(1.0).epsilon(0.01));
+  }
+}
+
+TEST_CASE("AC-E1.4 MIDI in the same block as an oversampling or variation change", "[engine][E1]") {
+  for (int which = 0; which < 2; ++which) {
+    Rig r(48000.0);
+    r.seconds(5.0);
+    r.toBoundary();
+    Command c;
+    c.type = CmdType::Setting;
+    c.a = static_cast<int>(which ? SettingId::Variation : SettingId::Oversample);
+    c.c = which ? 80 : 4;
+    r.inst->post(c);
+    const uint8_t on[3] = {0x90, 60, 100};
+    r.inst->midi(on, 3, 200);
+    r.render(512);
+    CHECK(r.gated().size() == 1);  // the note plays in the same block, after the change
+    const uint8_t on2[3] = {0x90, 64, 100};
+    r.inst->midi(on2, 3, 10);
+    r.render(512);
+    CHECK(r.gated().size() == 2);
   }
 }

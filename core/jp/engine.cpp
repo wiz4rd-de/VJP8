@@ -60,13 +60,13 @@ void Engine::prepare(double hostRate, const EngineInputs& in) {
   reset();
 }
 
-void Engine::reset() {
+void Engine::reset(bool restartCounter) {
   const Settings& st = *in_->settings;
   os_ = st.oversample == 4 ? 4 : 2;
   kcvBits = st.kcvBits == 12 ? 12 : 14;
   dcG_ = tptG(k::kDcBlockHz, hostRate_ * os_);
   fbG_ = tptG(k::kVcfFbCouplingHz, hostRate_ * os_);
-  counter_ = 0;
+  if (restartCounter) counter_ = 0;
   stepIndex_ = 0;
   dcOff_ = k::kDenormalOffset;
   varGen_.seed(k::kSeedVariation);

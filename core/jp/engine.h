@@ -144,7 +144,9 @@ class Engine {
   void prepare(double hostRate, const EngineInputs& in);
   // prepare() without allocation: voices stop, generators reseed, deviations are
   // redrawn and computune runs its two passes (R-E14, F-1). State is kept.
-  void reset();
+  // restartCounter: prepare() starts the absolute sample counter at 0; a settings-triggered
+  // reset keeps it running, so queued events keep their positions (R-E1).
+  void reset(bool restartCounter = true);
 
   // Renders n host samples. The caller splits blocks at control boundaries:
   // controlStep() is called at every boundary before the samples that follow it.

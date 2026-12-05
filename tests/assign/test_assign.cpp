@@ -133,12 +133,18 @@ TEST_CASE("AC-A2.2 POLY 2 damped release", "[assign][A2]") {
     CHECK(r.eng->voices[v].env[1].stage == Env::Release);
     CHECK(r.eng->voices[v].env[1].e > 0.5);
   }
-  r.key(72);
-  r.render(k::kControlStep + static_cast<int>(0.005 * r.fs));  // the step, then five 1 ms time constants
+  double start[3][2];
+  for (int v = 0; v < 3; ++v)
+    for (int e = 0; e < 2; ++e) start[v][e] = r.eng->voices[v].env[e].e;
+  r.key(72);  // applied at this boundary; the damped release starts with its first sample
+  r.render(static_cast<size_t>(0.001 * r.fs));  // TR = 1 ms: five time constants, down to 0.0067
   for (int v = 0; v < 3; ++v) {
     CHECK(r.eng->voices[v].damped);
-    CHECK(r.eng->voices[v].env[1].e < 0.0067 * 0.6);
-    CHECK(r.eng->voices[v].env[0].e < 0.0067 * 0.6);
+    for (int e = 0; e < 2; ++e) {
+      // the level one TR after the key-down, from the level at the key-down (one host sample of release
+      // at the natural rate before the boundary is included in `start`)
+      CHECK(r.eng->voices[v].env[e].e == Catch::Approx(0.0067 * start[v][e]).epsilon(0.05));
+    }
   }
   CHECK(voiceOfNote(r, 72) == 3);
   CHECK(!r.eng->voices[3].damped);
@@ -189,7 +195,8 @@ TEST_CASE("AC-A2.3 UNISON", "[assign][A2]") {
   for (int i = 1; i < 9; ++i) r.keyOff(keys[i]);
   settle(r);
   CHECK(r.gated().empty());
-  r.key(keys[3]);
+  for (int v = 0; v < 8; ++v) REQUIRE(r.eng->voices[v].kn == keys[7] - 36);  // the key the voices last played
+  r.key(keys[7]);  // the same key again: key numbers unchanged, gates off -> all gate on
   settle(r);
   CHECK(counts(r, 0, 8) == std::vector<int>{8});
   // A 4-voice pool.

@@ -20,6 +20,7 @@ void Assigner::reset() {
   arpGen_.seed(k::kSeedArp);
   arpClear();
   for (int i = 0; i < numPools_; ++i) pools_[i].held = computeHeld(i);
+  arpHeldPrev_ = arpHeld();
 }
 
 void Assigner::buildPools() {
@@ -560,6 +561,14 @@ void Assigner::arpListEmptied() {
   arpPhase_ = 0.0;
   arpExtArmed_ = false;
   arpExtCount_ = 0;
+}
+
+void Assigner::arpClockChanged() {
+  if (arpStepOn_) arpStepOff();
+  arpPhase_ = 0.0;
+  arpExtCount_ = 0;
+  arpExtArmed_ = model_->perf.arpClock == 1;          // EXT: the next F8 plays a step
+  arpStartPending_ = model_->perf.arpClock == 0 && arpLen_ > 0;  // INT: a step at this boundary
 }
 
 void Assigner::arpRangeChanged() {

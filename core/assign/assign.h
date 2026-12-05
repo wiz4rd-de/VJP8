@@ -39,6 +39,7 @@ class Assigner {
   void assignModeChanged();  // F-8 step 4
   void arpOnOff();           // F-11 step 4: on the arpeggio pool
   void arpRangeChanged();
+  void arpClockChanged();  // ends the step in progress and restarts the new clock
   void allNotesOff();        // CC123
   void allSoundOff();        // CC120
   // HOLD settings or pedal changed: hold ends are processed (F-10, R-A3).
