@@ -15,10 +15,19 @@ export default defineConfig({
       launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1820, height: 650 } } },
   ],
-  webServer: {
-    command: 'VJP8_TEST=1 npx vite --port 5173 --strictPort',
-    url: 'http://localhost:5173',
-    reuseExistingServer: false,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: 'VJP8_TEST=1 npx vite --port 5173 --strictPort',
+      url: 'http://localhost:5173',
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      // the same page served without COOP/COEP (AC-SC2)
+      command: 'VJP8_TEST=1 VJP8_NO_ISOLATION=1 npx vite --port 5174 --strictPort --bypass-lock',
+      url: 'http://localhost:5174',
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
 });
