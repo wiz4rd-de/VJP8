@@ -4,6 +4,7 @@
 
 #include <cmath>
 
+#include "jp/laws.h"
 #include "jp/mathfn.h"
 #include "support/dsp.h"
 #include "support/rig.h"
@@ -12,7 +13,7 @@ using namespace vjp8;
 using namespace tst;
 
 namespace {
-double lfoHz(int byte) { return k::kLfoMinHz * std::pow(k::kLfoRatio, byte / 255.0); }
+double lfoHz(int byte) { return law::lfoRateHz(byte); }
 
 // Frequency of a half's LFO from its phase over the next `periods` periods.
 double measureLfo(Rig& r, int half, double periods, double f) {

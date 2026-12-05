@@ -267,3 +267,7 @@ AC-B1 asks that the README commands build everything and pass every test on macO
 ## D-043 Spec v1.4: slider laws from the service-notes review (R-E16, §4.1, §15.4)
 
 The owner's review of the spec against the service-note schematics (docs/sn-review-2026-12-05.md) replaced the identity slider law. The stored byte stays the slider's travel; the pot curves and the control-stage threshold live in the engine (R-E16), so files, state, host parameters, MIDI and the UI are unchanged. Rules R-E1 and R-E4 to R-E12 are amended one per pull request, each with its code and tests; until the last one lands, a rule may still show its v1.3 formula.
+
+## D-044 Tooltips call the engine's laws (R-P4, AC-P4.1)
+
+`core/panel/format.cpp` now calls the `law::` functions of `core/jp/laws.h` instead of repeating their formulas, and three engine tests that had copied a formula call the law too. No value changed. This completes D-032: a law now has one definition, used by the engine, the tooltips and the tests.
