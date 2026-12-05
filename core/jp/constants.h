@@ -20,6 +20,15 @@ constexpr double kTauSmoothDefault = 0.010;      // s, other bytes (SCH: 1 kOhm,
 constexpr double kTauSmoothEnvTimes = 0.010;     // s, envelope time bytes B16-B19 except S, B20-B23 except S (D)
 constexpr double kDenormalOffset = 1e-20;        // added + / - on even / odd control steps (spec, R-E15)
 
+// ---------------------------------------------------------------- slider laws (R-E16)
+constexpr double kPotOhm = 10000.0;              // panel pots, 10 kOhm linear (SCH)
+constexpr double kPotDelayPullUpOhm = 6800.0;    // LFO DELAY: wiper to the pot supply (SCH: panel C R1)
+constexpr double kPotLfoModBaseOhm = 560.0;      // VCO LFO MOD: under the pot (SCH: panel C R3)
+constexpr double kPotLfoModLoadOhm = 4700.0;     // VCO LFO MOD: wiper to ground (SCH: panel C R2)
+constexpr double kPotEnvModBaseOhm = 560.0;      // VCO ENV MOD: under the pot (SCH: panel C R4)
+constexpr double kPotEnvTimePullUpOhm = 4700.0;  // ENV-1/2 A, D, R: wiper to the pot supply (SCH: panel D R1-R6)
+constexpr double kOtaThreshold = 0.12;           // control-stage threshold, 0.6 V of 5 V; linear above it (D)
+
 // ---------------------------------------------------------------- levels (R-E2)
 constexpr double kVcfPassbandGain = 0.4533;      // 68 kOhm / 150 kOhm (SCH)
 constexpr double kVcaConstant = 0.662;           // 3 Vp-p at TP6 for a 10 Vp-p square (SN)

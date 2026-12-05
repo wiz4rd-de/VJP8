@@ -12,6 +12,24 @@ namespace vjp8::law {
 
 inline double clamp(double x, double lo, double hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
+// ---------------------------------------------------------------- slider laws (R-E16)
+// Pot stage: slider travel x = byte/255 -> wiper voltage u as a fraction of full scale; u(1) = 1.
+inline double potPullUp(double x, double pullUpOhm) {  // wiper pulled up to the pot supply
+  const double rb = k::kPotOhm * x, rt = k::kPotOhm * (1.0 - x);
+  const double rtp = rt * pullUpOhm / (rt + pullUpOhm);
+  return rb / (rb + rtp);
+}
+inline double potBase(double x, double baseOhm) {  // a resistor under the pot
+  return (baseOhm + k::kPotOhm * x) / (baseOhm + k::kPotOhm);
+}
+inline double potLoaded(double x, double baseOhm, double loadOhm) {  // resistor under the pot, wiper loaded to ground
+  const double rb = baseOhm + k::kPotOhm * x, rt = k::kPotOhm * (1.0 - x);
+  const double par = rb * loadOhm / (rb + loadOhm);
+  return par / (rt + par);
+}
+// Control stage: the OTA's control current behind a transistor threshold.
+inline double ota(double u) { return u > k::kOtaThreshold ? (u - k::kOtaThreshold) / (1.0 - k::kOtaThreshold) : 0.0; }
+
 // ---------------------------------------------------------------- LFO (R-E11)
 inline double lfoRateHz(double b) { return k::kLfoMinHz * fm::pow(k::kLfoRatio, b / 255.0); }  // before ldev
 inline double lfoDelaySec(double b) { return k::kLfoDelayMax * b / 255.0; }

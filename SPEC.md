@@ -1081,6 +1081,8 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E15.1 | Native build with subnormal checks | 60 s of decay at 44.1/48/96 kHz | No subnormal in any state variable |
 | AC-E15.2 | Allocation hook | 10 s of notes, commands, key-mode changes, TUNE | Zero allocations, locks or logs in `render()`/`midi()` |
 | AC-E15.3 | Host block sizes 1, 7, 64, 513, 8192, 0 | Same MIDI and commands | Bit-identical to the render with host block size 64; 0 renders nothing |
+| AC-E16.1 | The pot-stage functions of R-E16 | u at bytes 0, 64, 128, 191, 255 (x = byte/255) | 6.8 kΩ pull-up: 0, 0.413203, 0.635841, 0.803377, 1; B2 network: 0.047654, 0.198664, 0.338723, 0.541779, 1; B3 network: 0.053030, 0.290701, 0.528372, 0.762329, 1; 4.7 kΩ pull-up: 0, 0.464977, 0.674889, 0.820725, 1; each ± 1e−6, and the values printed as 0 and 1 exactly |
+| AC-E16.2 | The control-stage function g of R-E16 | u = 0, 0.12, 0.121, 0.3, 0.5, 1 | 0, 0, 0.001136, 0.204545, 0.431818, 1, each ± 1e−6; exactly 0 at and below 0.12 and exactly 1 at 1 |
 
 ### 13.2 Voice assignment and MIDI
 
@@ -1167,7 +1169,7 @@ All file and import criteria run with memory protect off unless stated.
 
 | Rules / flows | Covered by |
 | --- | --- |
-| R-E1 – R-E15 | AC-E1.x – AC-E15.x (matching numbers) |
+| R-E1 – R-E16 | AC-E1.x – AC-E16.x (matching numbers) |
 | R-A1 – R-A4 | AC-A1.1, A2.x, A3.1, A4.x |
 | R-M1, R-M2 | AC-M1.x, AC-M2.1 |
 | R-P1 – R-P6 | AC-P1.1, P2.1, P3.x, P4.1 (R-P4, R-P5), P6.1 |

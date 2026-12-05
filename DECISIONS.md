@@ -271,3 +271,7 @@ The owner's review of the spec against the service-note schematics (docs/sn-revi
 ## D-044 Tooltips call the engine's laws (R-P4, AC-P4.1)
 
 `core/panel/format.cpp` now calls the `law::` functions of `core/jp/laws.h` instead of repeating their formulas, and three engine tests that had copied a formula call the law too. No value changed. This completes D-032: a law now has one definition, used by the engine, the tooltips and the tests.
+
+## D-045 R-E16 primitives (R-E16, AC-E16.1, AC-E16.2)
+
+The pot stage (`law::potPullUp`, `law::potBase`, `law::potLoaded`) and the control stage (`law::ota`) are pure functions in `core/jp/laws.h`; the resistor values (SCH) and the threshold 0.12 (D) are constants. Nothing uses them yet. They are written so that x = 1 gives exactly 1.0 and the control stage gives exactly 1.0 at u = 1, which keeps every full-scale value bit-identical when they are wired in.
