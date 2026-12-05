@@ -528,3 +528,19 @@ TEST_CASE("AC-E1.4 MIDI in the same block as an oversampling or variation change
     CHECK(r.gated().size() == 2);
   }
 }
+
+TEST_CASE("AC-E15.1 the offset sign follows the absolute control step, also after a settings reset", "[engine][E15]") {
+  Rig r(48000.0);
+  r.render(k::kControlStep * 1001);  // the next boundary is control step 1001 (odd)
+  Command c;
+  c.type = CmdType::Setting;
+  c.a = static_cast<int>(SettingId::Oversample);
+  c.c = 4;
+  r.inst->post(c);
+  for (int s = 0; s < 6; ++s) {
+    r.render(1);  // the boundary's control step
+    const uint64_t step = (r.eng->sampleCounter() - 1) / k::kControlStep;
+    CHECK(r.eng->denormalOffset() == ((step & 1) == 0 ? k::kDenormalOffset : -k::kDenormalOffset));
+    r.render(k::kControlStep - 1);
+  }
+}

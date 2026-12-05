@@ -262,7 +262,8 @@ void Engine::controlStep() {
   const double stepSec = k::kControlStep / hostRate_;
   const Perf& perf = *in_->perf;
   kcvBits = in_->settings->kcvBits == 12 ? 12 : 14;
-  dcOff_ = (stepIndex_ & 1u) == 0 ? k::kDenormalOffset : -k::kDenormalOffset;
+  // + on even and - on odd control steps of the absolute counter (R-E15)
+  dcOff_ = ((counter_ / k::kControlStep) & 1u) == 0 ? k::kDenormalOffset : -k::kDenormalOffset;
 
   const double aLfoRate = 1.0 - fm::exp(-stepSec / k::kTauSmoothLfoRate);
   const double aDefault = 1.0 - fm::exp(-stepSec / k::kTauSmoothDefault);

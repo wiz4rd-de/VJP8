@@ -209,7 +209,7 @@ class Engine {
   double lever_ = 0.0;
   double leverPrev_ = 0.0;
   double outGPrev_[3] = {1.0, 1.0, 1.0}, outGCur_[3] = {1.0, 1.0, 1.0};  // gU, gL, volume
-  double dcOff_ = k::kDenormalOffset;  // +/- 1e-20 alternating per control step
+  double dcOff_ = k::kDenormalOffset;  // +/- 1e-20 by the parity of the absolute control step
   Decimator decU_, decL_;
   fm::XorShift32 varGen_, tuneGen_;
   bool prepared_ = false;
@@ -219,6 +219,7 @@ class Engine {
 
  public:
 #ifdef VJP8_TEST_BUILD
+  double denormalOffset() const { return dcOff_; }
   double preVolume[2] = {0.0, 0.0};  // left, right of the last host sample before master volume and clip
   // Names the first state variable holding a subnormal value, or nullptr (AC-E15.1).
   const char* findSubnormal() const;
