@@ -74,7 +74,7 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVJP8_BUILD_PLUGIN=ON -DVJP8_BUILD_TESTS=ON
       - name: Build
         shell: bash
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release --parallel 4
       - name: Core, plugin and licence tests (§13)
         shell: bash
         run: tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure

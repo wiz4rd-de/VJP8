@@ -50,7 +50,7 @@ def ci_commands():
 class Readme(unittest.TestCase):
     def test_AC_B1_readme_build_and_test_commands_are_the_ci_commands(self):
         ci = set(ci_commands())
-        self.assertIn("cmake --build build --config Release --parallel", ci)
+        self.assertIn("cmake --build build --config Release --parallel 4", ci)
         checked = 0
         for c in readme_commands():
             if c.startswith(LOCAL_ONLY):

@@ -153,6 +153,22 @@ test('AC-F13.1 the bank manager and files', async ({ page }) => {
   await expect(bank(page)).toBeHidden();
 });
 
+// F-13: a file dropped while the bank manager is already open loads and shows its notice there,
+// as it does with the manager closed.
+test('AC-F13.1 a file dropped while the bank manager is open', async ({ page }) => {
+  await start(page);
+  await control(page, 'bank').click();
+  await expect(bank(page)).toBeVisible();
+  await dropFiles(page, [{ name: 'open.vjp8', text: patchFile('OPEN', 44) }]);
+  await expect(notice(page)).toHaveText('Loaded open.vjp8');
+  await expect.poll(async () => (await view(page)).upper.name).toBe('OPEN');
+  expect((await view(page)).upper.b[10]).toBe(44);
+  // a second drop into the still-open manager loads too
+  await dropFiles(page, [{ name: 'again.vjp8', text: patchFile('AGAIN', 55) }]);
+  await expect(notice(page)).toHaveText('Loaded again.vjp8');
+  await expect.poll(async () => (await view(page)).upper.name).toBe('AGAIN');
+});
+
 // §5.5: the current slot of each half is marked U, L or UL, in WHOLE too (the Lower slot is kept, F-8).
 test('AC-F13.1 the patch list marks the current slots of both halves', async ({ page }) => {
   await start(page);

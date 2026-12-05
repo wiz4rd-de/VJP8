@@ -40,10 +40,11 @@ VJP8 ships its own default bank of seven original patches. It does not ship Rola
 
 | For | You need |
 | --- | --- |
-| Everything | CMake 3.25 or newer, a C++17 compiler (Xcode command-line tools on macOS, Visual Studio 2022 on Windows, GCC or Clang on Linux), Python 3, Git; Ninja is optional |
+| Everything | CMake 3.25 or newer, a C++17 compiler (Xcode command-line tools on macOS, Visual Studio 2022 on Windows, GCC or Clang on Linux), Python 3, Git; Ninja is optional everywhere, including `tools/wasm_tests.sh` |
 | Plugin and standalone | The JUCE submodule; on Ubuntu 24.04 the packages that `tools/ci/linux_deps.sh` installs (webkit2gtk-4.1, ALSA, X11, …) |
 | UI and web page | Node.js 22 or newer with npm |
 | WASM build and tests | [Emscripten](https://emscripten.org) 6.0.13, activated (`source <emsdk>/emsdk_env.sh`; the scripts also look in `~/emsdk`) |
+| pluginval (`tools/pluginval.sh`) | Network access, `curl` and `unzip`: the script downloads pluginval into `tools/pluginval/` on first use |
 
 On Windows, run the commands below in Git Bash.
 
@@ -57,21 +58,29 @@ cd VJP8
 
 ### Desktop: core, plugin, standalone app and their tests
 
-These are the commands CI runs on macOS, Windows and Ubuntu (SPEC §15.1, AC-B1). They use CMake's default generator for the platform (Makefiles on macOS and Linux, Visual Studio on Windows); `--config Release` and `-C Release` select the build type of multi-config generators and are harmless elsewhere. The plugin editor embeds the UI bundle, so `ui/dist` is built first.
+These are the commands CI runs on macOS, Windows and Ubuntu (SPEC §15.1, AC-B1). They use CMake's default generator for the platform (Makefiles on macOS and Linux, Visual Studio on Windows); `--config Release` and `-C Release` select the build type of multi-config generators and are harmless elsewhere. The plugin editor embeds the UI bundle, so `ui/dist` is built first (see [Build order](#build-order-and-the-ui-bundle)).
 
 ```sh
 npm ci --prefix ui
 npm run build --prefix ui
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVJP8_BUILD_PLUGIN=ON -DVJP8_BUILD_TESTS=ON
-cmake --build build --config Release --parallel
+cmake --build build --config Release --parallel 4
 tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure
 tools/ci/run_with_display.sh tools/pluginval.sh build VST3
 tools/pluginval.sh build AU          # macOS only
 ```
 
+- `--parallel 4` runs four compile jobs. Raise it to suit your machine (for example `--parallel 8`); a bare `--parallel` with the Makefile generator starts an unbounded `make -j`.
+- **macOS universal binary.** CI's macOS job sets the environment variable `CMAKE_OSX_ARCHITECTURES="arm64;x86_64"` for the configure step, which makes every target universal; the configure line itself is the same on every OS. Without it the build is for the Mac's own architecture only. To build the universal binary locally, configure a fresh build directory with the variable set (CMake reads it only on the first configure):
+
+  ```
+  CMAKE_OSX_ARCHITECTURES="arm64;x86_64" cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVJP8_BUILD_PLUGIN=ON -DVJP8_BUILD_TESTS=ON
+  ```
+
+  Check the result with `lipo -archs build/plugin/VJP8_artefacts/Release/Standalone/VJP8.app/Contents/MacOS/VJP8`.
 - `ctest` runs the Catch2 suite (`core`: every engine, assignment, panel and file criterion and the golden renders; a few minutes), the plugin criteria that need the real `AudioProcessor` (`plugin`) and the Python licence, branding and README checks (`licence`).
 - `tools/ci/run_with_display.sh` runs its command under `xvfb-run` on Linux when there is no display (a headless Ubuntu machine or CI), and directly everywhere else.
-- `tools/pluginval.sh` downloads pluginval 1.0.4 into `tools/pluginval/` (not committed) and validates at strictness 5.
+- `tools/pluginval.sh` downloads pluginval 1.0.4 with `curl` and unpacks it with `unzip` into `tools/pluginval/` (not committed), so its first run needs network access; it then validates at strictness 5.
 - The bundles are in `build/plugin/VJP8_artefacts/Release/` (`Standalone/`, `VST3/`, `AU/`); JUCE also copies the plugins into the user's plug-in folders.
 - To build only the core library and its tests (no JUCE submodule, no Node), leave out `-DVJP8_BUILD_PLUGIN=ON` and the two `npm` lines. Adding `-G Ninja` to the configure line gives faster builds where Ninja and the compiler are on the path.
 
@@ -81,6 +90,12 @@ The same Catch2 suite compiled with Emscripten and run in Node (the emcc build):
 tools/wasm_tests.sh
 ```
 
+It configures `build-wasm` with `emcmake` and CMake's default generator; to use Ninja instead, set `CMAKE_GENERATOR=Ninja` before `build-wasm` is first configured. `VJP8_JOBS` sets its parallel build level (default 4). Arguments are passed to the Catch2 test binary.
+
+#### Build order and the UI bundle
+
+The desktop build embeds every file in `ui/dist` except the web core (`vjp8.wasm`, `vjp8.js`), so build the UI bundle before the plugin. Whenever `ui/dist` changes afterwards (for example when the web page section below rebuilds it with the WASM core), the next `cmake --build` prints `GLOB mismatch!` and re-runs the configure step once before it builds: this is expected, and the plugin then embeds the new bundle.
+
 ### Web page
 
 ```sh
@@ -89,6 +104,8 @@ npm ci --prefix ui
 npm run build --prefix ui     # the production bundle in ui/dist, with the WASM core
 npm run web                   # Vite dev server on http://localhost:5173
 ```
+
+`npm run web` uses port 5173 and stops if it is taken; for another port pass it through to Vite, for example `npm --prefix ui run web -- --port 5180` (the cross-origin isolation headers are set on any port).
 
 The page needs cross-origin isolation (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`). The dev server sets both headers, and so does `npm run preview`, which serves `ui/dist`. `-DVJP8_BUILD_WEB=ON` makes the CMake build run `web/build.sh` and the bundle build.
 
@@ -124,7 +141,7 @@ python3 tools/capture/analyze.py --recordings <dir>   # <dir>/NN-<step>.wav, 96 
 
 ### Release packages
 
-CI (SPEC §15.1) packages the builds with `tools/ci/package_desktop.sh <build dir> <macOS|Windows|Ubuntu>` and `tools/ci/package_web.sh` into `dist/vjp8-<VERSION>-<platform>.zip`; `tools/ci/smoke_linux.sh` and `tools/ci/smoke_web.sh` smoke-test the published Linux and web packages.
+CI (SPEC §15.1) packages the builds with `tools/ci/package_desktop.sh <build dir> <macOS|Windows|Ubuntu>` and `tools/ci/package_web.sh` into `dist/vjp8-<VERSION>-<platform>.zip`; `tools/ci/smoke_linux.sh <dir>` and `tools/ci/smoke_web.sh <dir>` smoke-test the published Linux and web packages, where `<dir>` is a directory holding `vjp8-<VERSION>-Ubuntu.zip` or `vjp8-<VERSION>-Web.zip` (for example `dist`). `smoke_linux.sh` needs Linux with Xvfb and the network access of `tools/pluginval.sh`; `smoke_web.sh` uses Playwright's Chromium from the UI's dev dependencies.
 
 ## Repository
 
