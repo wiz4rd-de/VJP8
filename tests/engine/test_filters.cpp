@@ -4,6 +4,7 @@
 #include <cmath>
 #include <complex>
 
+#include "jp/laws.h"
 #include "support/dsp.h"
 #include "support/rig.h"
 
@@ -86,7 +87,7 @@ TEST_CASE("AC-E8.1 VCF small-signal response", "[engine][E8]") {
     std::vector<double> x(noise.begin() + 4096, noise.begin() + 4096 + static_cast<long>(y12.size()));
     const Transfer t12 = welch(x, y12, r.osRate(), kSeg);
     const double fc = bs[0] == 102 ? 442.0 : 1532.0;  // the criterion's values (442 Hz at byte 102 is SN)
-    const double kk = k::kResMax * std::pow(bs[1] / 255.0, k::kResExponent);
+    const double kk = law::resK(bs[1]);
     for (int slope = 0; slope < 2; ++slope) {
       const Transfer& t = slope ? t24 : t12;
       double maxDb = -1e9;

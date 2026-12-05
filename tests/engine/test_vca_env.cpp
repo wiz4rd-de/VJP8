@@ -3,6 +3,7 @@
 
 #include <cmath>
 
+#include "jp/laws.h"
 #include "support/dsp.h"
 #include "support/rig.h"
 
@@ -146,7 +147,7 @@ TEST_CASE("AC-E10.2 attack shape and retrigger from the current level", "[engine
   r.setB(B_ENV2_A, 191);
   r.seconds(1.0);
   const Env& e = r.eng->voices[0].env[1];
-  const double ta = k::kEnvAttackMin * std::pow(k::kEnvAttackRatio, 191.0 / 255.0);
+  const double ta = law::envAttackSec(191.0);
   const double tau = ta / std::log(3.0);
   r.toBoundary();
   r.eng->noteOn(0, 24, 1.0);
@@ -194,7 +195,7 @@ TEST_CASE("AC-E10.3 envelope key follow", "[engine][E10]") {
         samplesUntil(r, e, [](double x) { return x >= 1.0; }, static_cast<long>(fs));
         const long td = samplesUntil(r, e, [](double x) { return x <= 0.0067; }, static_cast<long>(5 * fs));
         INFO("env " << envIdx + 1 << " kf " << kf << " note " << notes[i]);
-        CHECK(td / fs == Catch::Approx(0.1018 * mul[i]).epsilon(0.03));
+        CHECK(td / fs == Catch::Approx(law::envDecaySec(128.0) * mul[i]).epsilon(0.03));
       }
     }
   }
