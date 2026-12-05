@@ -1,0 +1,4 @@
+# Text files are checked out with LF line endings on every OS, also where Git converts them to CRLF by
+# default (Git for Windows, GitHub's Windows runners): Git Bash runs the shell scripts on Windows and
+# stops at a carriage return, and the goldens and the README check read text files (DECISIONS D-041).
+* text=auto eol=lf

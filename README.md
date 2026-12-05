@@ -45,6 +45,7 @@ VJP8 ships its own default bank of seven original patches. It does not ship Rola
 | UI and web page | Node.js 22 or newer with npm |
 | WASM build and tests | [Emscripten](https://emscripten.org) 6.0.13, activated (`source <emsdk>/emsdk_env.sh`; the scripts also look in `~/emsdk`) |
 | pluginval (`tools/pluginval.sh`) | Network access, `curl` and `unzip`: the script downloads pluginval into `tools/pluginval/` on first use |
+| Plugin on Windows | Network access at the first configure: CMake downloads the WebView2 SDK (Microsoft.Web.WebView2 1.0.3485.44, checked by its SHA-256) from nuget.org into the build directory; offline, set `-DJUCE_WEBVIEW2_PACKAGE_LOCATION=<folder>` to a folder holding that NuGet package |
 
 On Windows, run the commands below in Git Bash.
 
@@ -65,9 +66,8 @@ npm ci --prefix ui
 npm run build --prefix ui
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVJP8_BUILD_PLUGIN=ON -DVJP8_BUILD_TESTS=ON
 cmake --build build --config Release --parallel 4
-tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure
-tools/ci/run_with_display.sh tools/pluginval.sh build VST3
-tools/pluginval.sh build AU          # macOS only
+tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure -LE "pluginval|benchmark"
+tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure -L pluginval
 ```
 
 - `--parallel 4` runs four compile jobs. Raise it to suit your machine (for example `--parallel 8`); a bare `--parallel` with the Makefile generator starts an unbounded `make -j`.
@@ -78,9 +78,9 @@ tools/pluginval.sh build AU          # macOS only
   ```
 
   Check the result with `lipo -archs build/plugin/VJP8_artefacts/Release/Standalone/VJP8.app/Contents/MacOS/VJP8`.
-- `ctest` runs the Catch2 suite (`core`: every engine, assignment, panel and file criterion and the golden renders; a few minutes), the plugin criteria that need the real `AudioProcessor` (`plugin`) and the Python licence, branding and README checks (`licence`).
+- `ctest` runs the Catch2 suite (`core`: every engine, assignment, panel and file criterion and the golden renders; a few minutes), the plugin criteria that need the real `AudioProcessor` (`plugin`), the Python licence, branding and README checks (`licence`), pluginval on the VST3 and, on macOS, the AU (`AC-PL1_pluginval_VST3`, `AC-PL1_pluginval_AU`; label `pluginval`) and the native benchmark (`AC-N1.1_benchmark`; label `benchmark`, report only). CI runs them in the two steps above and the benchmark with its limit (see [Benchmarks](#benchmarks)); a plain `ctest --test-dir build -C Release` runs all of them, `-LE pluginval` leaves out the pluginval runs and their download.
 - `tools/ci/run_with_display.sh` runs its command under `xvfb-run` on Linux when there is no display (a headless Ubuntu machine or CI), and directly everywhere else.
-- `tools/pluginval.sh` downloads pluginval 1.0.4 with `curl` and unpacks it with `unzip` into `tools/pluginval/` (not committed), so its first run needs network access; it then validates at strictness 5.
+- `tools/pluginval.sh` (run by the `pluginval` tests) downloads pluginval 1.0.4 with `curl` and unpacks it with `unzip` into `tools/pluginval/` (not committed), so its first run needs network access; it then validates at strictness 5.
 - The bundles are in `build/plugin/VJP8_artefacts/Release/` (`Standalone/`, `VST3/`, `AU/`); JUCE also copies the plugins into the user's plug-in folders.
 - To build only the core library and its tests (no JUCE submodule, no Node), leave out `-DVJP8_BUILD_PLUGIN=ON` and the two `npm` lines. Adding `-G Ninja` to the configure line gives faster builds where Ninja and the compiler are on the path.
 

@@ -13,6 +13,7 @@ These are compiled into, linked with or bundled in the released app, plugin or w
 | Svelte 5 | MIT | Compiled into the UI bundle |
 | Barlow Condensed | SIL Open Font License 1.1 | Bundled as woff2 in `ui/src/fonts/` |
 | Oswald | SIL Open Font License 1.1 | Bundled as woff2 in `ui/src/fonts/` |
+| Microsoft Edge WebView2 SDK 1.0.3485.44 (Windows only) | BSD-3-Clause style (Microsoft; text below) | `WebView2LoaderStatic.lib` linked statically into the Windows app and plugin for the `WebBrowserComponent` editor; downloaded from nuget.org by the CMake configure step, never in the repository |
 | Unicode Character Database 15.1 (normalisation data) | Unicode License v3 | Tables derived by `tools/gen_nfc_tables.py`, compiled into the core (`core/files/nfc_tables.h`) for NFC name normalisation |
 
 ## Build and test tools (not shipped)
@@ -35,3 +36,39 @@ These are compiled into, linked with or bundled in the released app, plugin or w
 - No code, tables or presets from any other emulation of the instrument (SPEC R-L2).
 - No factory patch data: VJP8 ships its own default bank (SPEC §15.3).
 - No scans, images or text from the manufacturer's documents; only numbers taken from the service notes and owner's manual (SPEC R-L2).
+
+## Licence texts
+
+### Microsoft Edge WebView2 SDK
+
+The Windows packages contain the WebView2 loader under this licence (`LICENSE.txt` of the Microsoft.Web.WebView2 package):
+
+```
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * The name of Microsoft Corporation, or the names of its contributors
+may not be used to endorse or promote products derived from this
+software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```

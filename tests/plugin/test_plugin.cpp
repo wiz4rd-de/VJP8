@@ -652,26 +652,52 @@ TEST_CASE("AC-S3.4 handover: blocks after a pause all render, with their MIDI of
 
 TEST_CASE("AC-S3.4 audio running with host blocks longer than 50 ms: the engine thread stays out", "[plugin][S3]") {
   // §9.4 "while audio runs, that is the audio thread"; R-E1: results do not depend on block size.
+  // The processor counts "no audio for 50 ms" from the end of the time a block covers, so a host
+  // calling on time never lets the engine thread in. A run in which this test's own thread came
+  // 50 ms or more late (a busy machine: CI's virtual machines) was a real audio stop as far as the
+  // processor can tell, so it proves nothing about running audio: its timing is reported and the
+  // block size is played again, up to 10 times. The lateness is measured from before a block's
+  // call to after the next block's call returned, an upper bound of the gap the processor saw.
   for (int n : {4096, 8192}) {
     INFO("block " << n);
-    Processor p;
-    p.prepareToPlay(48000.0, n);
-    juce::AudioBuffer<float> buf(2, n);
-    juce::MidiBuffer none;
+    const double periodMs = 1000.0 * n / 48000.0;
     const auto period = std::chrono::microseconds(static_cast<long long>(1e6 * n / 48000.0));
-    p.processBlock(buf, none);
-    const uint64_t samples0 = snap(p).samples;
-    const long long fallback0 = p.fallbackSamples();
-    auto next = std::chrono::steady_clock::now();
     const int blocks = n == 4096 ? 14 : 8;
-    for (int i = 0; i < blocks; ++i) {
-      next += period;
-      std::this_thread::sleep_until(next);  // real-time pace
+    int onTimeRuns = 0;
+    for (int run = 0; run < 10 && onTimeRuns == 0; ++run) {
+      Processor p;
+      p.prepareToPlay(48000.0, n);
+      juce::AudioBuffer<float> buf(2, n);
+      juce::MidiBuffer none;
+      double prevStart = nowMs();
       p.processBlock(buf, none);
+      const uint64_t samples0 = snap(p).samples;
+      const long long fallback0 = p.fallbackSamples();
+      auto next = std::chrono::steady_clock::now();
+      double lateMs = 0.0;
+      for (int i = 0; i < blocks; ++i) {
+        next += period;
+        std::this_thread::sleep_until(next);  // real-time pace
+        const double start = nowMs();
+        p.processBlock(buf, none);
+        lateMs = std::max(lateMs, nowMs() - prevStart - periodMs);
+        prevStart = start;
+      }
+      const long long fallback = p.fallbackSamples() - fallback0;
+      INFO("run " << run << ": the host was up to " << lateMs << " ms late; the engine thread rendered " << fallback
+                  << " samples");
+      // the engine's time advanced by exactly what both threads rendered, in every run
+      CHECK(snap(p).samples - samples0 ==
+            static_cast<uint64_t>(blocks) * static_cast<uint64_t>(n) + static_cast<uint64_t>(fallback));
+      if (lateMs >= 50.0) {
+        WARN("block " << n << ", run " << run << ": the test thread was " << lateMs
+                      << " ms late (a busy machine); playing again");
+        continue;
+      }
+      ++onTimeRuns;
+      CHECK(fallback <= 64);  // at most a call under way at the first block
     }
-    CHECK(p.fallbackSamples() - fallback0 <= 64);  // at most a call under way at the first block
-    CHECK(snap(p).samples - samples0 == static_cast<uint64_t>(blocks) * static_cast<uint64_t>(n) +
-                                            static_cast<uint64_t>(p.fallbackSamples() - fallback0));
+    CHECK(onTimeRuns == 1);  // a run with the host on time took place
   }
 }
 
@@ -806,7 +832,9 @@ TEST_CASE("AC-F15.1 standalone: saved 1 s after a change, every 5 s, on quit; a 
   CHECK(env.file("bank.vjp8bank").loadFileAsString().toStdString() == writeBankFile(m.bank));
   // a failed write leaves the previous state.bin intact and shows the status line
   const juce::MemoryBlock before = contents();
-  env.file("state.bin.tmp").createDirectory();  // the temporary file cannot be written
+  // the temporary file cannot be written: a directory of that name, not empty (JUCE's Linux file
+  // move removes an empty directory in the way and copies the file there instead)
+  REQUIRE(env.file("state.bin.tmp").getChildFile("keep").create());
   {
     Processor p;
     dispatchUntil([] { return false; }, 100);

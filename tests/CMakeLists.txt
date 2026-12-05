@@ -40,6 +40,12 @@ if(VJP8_BUILD_PLUGIN AND NOT EMSCRIPTEN)
   add_executable(vjp8_plugin_tests "${CMAKE_CURRENT_SOURCE_DIR}/plugin/test_plugin.cpp"
                                    "${CMAKE_CURRENT_SOURCE_DIR}/plugin/main.cpp")
   target_link_libraries(vjp8_plugin_tests PRIVATE VJP8 vjp8_catch2_nomain)
+  # The JUCE modules reach this test through VJP8's PUBLIC link, so it compiles their sources too,
+  # with the compile definitions JUCE re-exports from VJP8 (JUCE_WEB_BROWSER=1, and on Linux
+  # JUCE_USE_EXTERNAL_TEMPORARY_SUBPROCESS=1). The include directories those need (GTK and WebKitGTK
+  # on Linux, the embedded web-view helper's header, WebView2 on Windows) are VJP8's private ones;
+  # JUCE's own format targets (VJP8_Standalone, VJP8_VST3, ...) take them over the same way.
+  target_include_directories(vjp8_plugin_tests PRIVATE $<TARGET_PROPERTY:VJP8,INCLUDE_DIRECTORIES>)
   target_compile_definitions(vjp8_plugin_tests PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 VJP8_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
   add_test(NAME plugin COMMAND vjp8_plugin_tests)
   set_tests_properties(plugin PROPERTIES TIMEOUT 900)
