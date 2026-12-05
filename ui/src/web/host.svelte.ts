@@ -180,20 +180,23 @@ export class WebHost implements Host {
     this.noticeCb = cb;
   }
 
-  openFile(): Promise<string | null> {
+  // The browser's file picker; resolves with null on Cancel.
+  chooseFile(): Promise<File | null> {
     return new Promise((resolve) => {
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = '.vjp8,.vjp8bank';
-      input.addEventListener('change', async () => {
-        const f = input.files?.[0];
-        if (!f) return resolve(null);  // Cancel changes nothing
-        resolve(f.name);
-        await this.loadFile(f);
-      });
+      input.addEventListener('change', () => resolve(input.files?.[0] ?? null));
       input.addEventListener('cancel', () => resolve(null));
       input.click();
     });
+  }
+
+  async openFile(): Promise<string | null> {
+    const f = await this.chooseFile();
+    if (!f) return null;
+    await this.loadFile(f);
+    return f.name;
   }
 
   // Reads a chosen or dropped file and loads it; the result arrives as a notice (F-13).

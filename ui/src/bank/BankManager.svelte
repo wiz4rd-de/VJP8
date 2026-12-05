@@ -53,25 +53,14 @@
 
   // Loads a file (Load file…, TAPE MEMORY LOAD, or a drop) and reports the result.
   export async function loadFile(file?: File) {
-    let name: string | null;
-    if (file) {
-      name = file.name;
-      await reportLoad(name, (h) => h.loadFile(file));
-    } else {
-      // the host reads the chosen file; the notice follows from its request
-      name = await openAndLoad();
-    }
+    if (file) await reportLoad(file.name, (h) => h.loadFile(file));
+    else await openAndLoad();
   }
   async function reportLoad(name: string, run: (h: any) => Promise<{ status: string; req: number }>) {
-    const h = host() as any;
-    const waiting = new Promise<boolean>((resolve) => {});
-    const r = await run(h);
+    const r = await run(host() as any);
     if (r.status === 'malformed') showNotice(`Not a VJP8 file: ${shorten(name)}`);
     else if (r.status === 'unreadable' || r.status === 'busy') showNotice(`Could not read ${shorten(name)}`);
-    else {
-      pendingReq.set(r.req, (n) => showNotice(n === 1 ? 'Memory is protected.' : `Loaded ${shorten(name)}`));
-    }
-    void waiting;
+    else pendingReq.set(r.req, (n) => showNotice(n === 1 ? 'Memory is protected.' : `Loaded ${shorten(name)}`));
   }
   async function openAndLoad(): Promise<string | null> {
     const h = host() as any;

@@ -135,3 +135,37 @@ VCOs run from `prepare()` regardless of gates. Before a voice has played its fir
 
 - The AC-E1.3 goldens are 64-bit FNV-1a hashes of each render's float output (left and right interleaved), in `tests/golden/e13_renders.txt`: bit-identity is all the criterion asks, and 18 two-second stereo renders would be 14 MB of binary files. Each render starts from first-run state (variation 50 %), selects its slot or preset and assign mode, waits 0.1 s, then plays notes 48, 60 and 67 for 1 s and renders 1 s more after the release, in 64-sample blocks. The macOS native build and the WASM build produce the same hashes here.
 - AC-E15.2 counts allocations through replaced global `operator new`/`delete` while `render()` and `midi()` run, counts the core's only lock (the reader mutex of the state calls, counted in test builds), and checks that nothing is written to `std::cout` or `std::cerr` during those calls. Interposing `pthread_mutex_lock` or `printf` is not portable across macOS, Windows, Linux and WASM, so locks and logs are covered by these checks and by the structure of the core: `render()` and `midi()` call no locking or logging code.
+
+## D-026 The web build (§15.2, §9.4, §5.7)
+
+- Emscripten 6.0.13 no longer accepts `audioworklet` in `-sENVIRONMENT`; `-sAUDIO_WORKLET` adds its `worklet` environment itself, so `web/build.sh` links with `-sENVIRONMENT=web,worker` plus `-sAUDIO_WORKLET -sWASM_WORKERS` and the other flags of §15.2.
+- One `Instrument` lives in the WASM module's shared memory. The Wasm Audio Worklet thread calls `render()`; the page's main thread posts commands, reads snapshots and runs `saveState`/`loadState` through exported functions (`web/worklet.cpp`). Every 10 ms the main thread checks whether an audio callback has rendered in the last 50 ms; if not, it renders the elapsed time itself and discards the output. An atomic flag makes sure `render()` runs on one thread at a time; the audio callback outputs silence for a block in which the main thread holds it.
+- The state calls' reader-side lock is an atomic spinlock, because the Wasm Workers build has no `std::mutex`; only reader threads take it, never the engine thread.
+- Web MIDI inputs get port indices 0–15 in the order they first appear; each message is posted with its port, so (port, channel) keys the notes. The enabled inputs are stored in IndexedDB under `devices`; disabling an input, or an input disappearing, sends CC123 on the receive channel (R-M1).
+- Test builds (`VJP8_TEST=1`, Vite define `__VJP8_TEST__`) add the analyser tap between the worklet node and the destination and expose `window.__vjp8Test` (analyser RMS, the view, sending UI messages); `?noaudio=1` makes the audio context fail. Production builds contain neither.
+- `npm run web` works from the repository root (a root `package.json` delegates to `ui/`) and in `ui/`.
+
+## D-027 UI details (§5.1, §5.2, §5.5, §5.6, R-U1, §14 Visual details)
+
+- Vertical switches: a two-state OFF/ON switch has ON at the top; switches with named positions have the first listed position at the top (VCO-1 / BOTH / VCO-2, LFO / MANUAL / ENV-1, NORMAL / LOW FREQ, INT / EXT, UPPER ONLY / OFF / ON), except where §5.2 says otherwise (VCA LFO MOD 0 bottom … 3 top; SLOPE −12 top; ENV-1 top; POLARITY normal top). Rotary selectors run clockwise in §4.1 order.
+- Drag distances are CSS pixels of the pointer movement, independent of the canvas scale. A mouse-down on a slider, knob, switch or button is panel input even without movement (the glossary counts the mouse-down).
+- Typed entry sends the text to the core, which parses it with the same code that formats the values (`core/panel/format.cpp`), so typed values and tooltips agree; a non-number reverts. Balance accepts `L n`, `U n`, `CENTER` or a number on the 0.0–10.0 scale.
+- The tooltip follows the value while the pointer rests on a control. Buttons show their ARIA name, the disabled PANEL MODE LOWER shows `Not available in WHOLE`, and SPLIT's tooltip names Shift+click.
+- Panel updates reach the UI through the view at up to 60 Hz (animation frames, with a 50 ms timer as a floor in background tabs).
+- Bank-manager rows are dragged with the pointer (not HTML drag and drop), by the slot cell.
+- The overlays are laid out as two columns: the patch list beside the presets, edit-buffer target, buttons and notice line; Settings' fields beside the device section.
+
+## D-028 Value formats (R-P4)
+
+- Swings show `±` before the value (`±1200.0 cents`, `±1.51 oct`); the ENV MOD of the VCO shows `+3.00 oct`; octaves carry the unit `oct`.
+- Cents and dB carry a sign except at zero (`+9.8`, `-50.0`, `0.0 dB`); 0 dB of gain 0 is `-inf dB`.
+- Hz use three significant digits (`0.0500 Hz`, `442 Hz`, `18400 Hz`); the arpeggio rate shows two decimals (`4.50 steps/s`); RES shows k with two decimals; percentages are rounded integers.
+- Host value strings (§4.8) are the same `valueText` as the panel's v.
+
+## D-029 Screenshot baselines (AC-SC1)
+
+Baselines are kept per platform (`ui/tests/e2e/__screenshots__/<platform>/`). The Linux baselines, which the CI criterion uses, are generated in Playwright's official Ubuntu 24.04 image (`mcr.microsoft.com/playwright:v1.65.2-noble`, amd64) with the same Playwright version; the macOS baselines serve the local runs. The LFO RATE LEDs are masked because they follow the running LFOs.
+
+## D-030 Web MIDI criteria in WebKit
+
+Safari has no Web MIDI (§9.2: "Safari 17+ with the computer keyboard only"). The Playwright tests that need MIDI input (AC-S3.3, AC-F14.1 through the page, the MIDI half of AC-B2) run in Chromium only; WebKit runs every other Playwright criterion. The core parts of these criteria run natively and under WASM.

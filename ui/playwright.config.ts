@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 // End-to-end UI criteria (SPEC §13): Playwright against the web build in Chromium and WebKit.
 export default defineConfig({
   testDir: './tests/e2e',
+  snapshotPathTemplate: '{testDir}/__screenshots__/{platform}/{arg}{ext}',
   timeout: 60_000,
   expect: { timeout: 5_000 },
   fullyParallel: false,
