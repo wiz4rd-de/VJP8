@@ -40,16 +40,13 @@ jobs:
         include:
           - name: macOS
             os: macos-15
-            cmake_extra: -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64
-            pluginval_formats: VST3 AU
+            osx_architectures: arm64;x86_64
           - name: Windows
             os: windows-2022
-            cmake_extra: ""
-            pluginval_formats: VST3
+            osx_architectures: ""
           - name: Ubuntu
             os: ubuntu-24.04
-            cmake_extra: ""
-            pluginval_formats: VST3
+            osx_architectures: ""
     runs-on: ${{ matrix.os }}
     env:
       HAS_APPLE_SIGNING: ${{ secrets.APPLE_DEVELOPER_ID_CERT != '' }}
@@ -64,6 +61,7 @@ jobs:
       - name: Linux packages
         if: runner.os == 'Linux'
         run: tools/ci/linux_deps.sh
+      # The build and test lines are README.md's, verbatim (AC-B1; tests/licence/test_readme.py checks it).
       - name: UI bundle
         shell: bash
         run: |
@@ -71,15 +69,22 @@ jobs:
           npm run build --prefix ui
       - name: Configure
         shell: bash
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVJP8_BUILD_PLUGIN=ON -DVJP8_BUILD_TESTS=ON "${{ matrix.cmake_extra }}"
+        env:
+          CMAKE_OSX_ARCHITECTURES: ${{ matrix.osx_architectures }}  # macOS: universal binary
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVJP8_BUILD_PLUGIN=ON -DVJP8_BUILD_TESTS=ON
       - name: Build
+        shell: bash
         run: cmake --build build --config Release --parallel
       - name: Core, plugin and licence tests (§13)
         shell: bash
         run: tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure
-      - name: pluginval (AC-PL1)
+      - name: pluginval VST3 (AC-PL1)
         shell: bash
-        run: tools/ci/run_with_display.sh tools/pluginval.sh build ${{ matrix.pluginval_formats }}
+        run: tools/ci/run_with_display.sh tools/pluginval.sh build VST3
+      - name: pluginval AU (AC-PL1)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: tools/pluginval.sh build AU
       - name: Benchmark (AC-N1.1)
         if: runner.os == 'Linux'
         run: tools/bench/run_native.sh build --enforce
@@ -128,8 +133,10 @@ jobs:
           web/build.sh
           npm ci --prefix ui
           npm run build --prefix ui
-      - name: Vitest (AC-K)
-        run: npm test --prefix ui
+      - name: Vitest (AC-K) and svelte-check
+        run: |
+          npm test --prefix ui
+          npm run check --prefix ui
       - name: Playwright (Chromium, WebKit)
         run: |
           npx --prefix ui playwright install --with-deps chromium webkit

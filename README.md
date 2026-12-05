@@ -55,56 +55,50 @@ cd VJP8
 # or, in an existing clone: git submodule update --init
 ```
 
-### Core library and its tests
+### Desktop: core, plugin, standalone app and their tests
 
-The core has no JUCE dependency; this needs neither the submodule nor Node.
+These are the commands CI runs on macOS, Windows and Ubuntu (SPEC §15.1, AC-B1). They use CMake's default generator for the platform (Makefiles on macOS and Linux, Visual Studio on Windows); `--config Release` and `-C Release` select the build type of multi-config generators and are harmless elsewhere. The plugin editor embeds the UI bundle, so `ui/dist` is built first.
 
 ```sh
-cmake -S . -B build -G Ninja -DVJP8_BUILD_TESTS=ON
-cmake --build build
-ctest --test-dir build --output-on-failure
+npm ci --prefix ui
+npm run build --prefix ui
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVJP8_BUILD_PLUGIN=ON -DVJP8_BUILD_TESTS=ON
+cmake --build build --config Release --parallel
+tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure
+tools/ci/run_with_display.sh tools/pluginval.sh build VST3
+tools/pluginval.sh build AU          # macOS only
 ```
 
-`ctest` runs the Catch2 suite (`core`, every engine, assignment, panel and file criterion and the golden renders) and the Python licence and branding checks (`licence`). The default build type is Release; the core suite takes a few minutes.
+- `ctest` runs the Catch2 suite (`core`: every engine, assignment, panel and file criterion and the golden renders; a few minutes), the plugin criteria that need the real `AudioProcessor` (`plugin`) and the Python licence, branding and README checks (`licence`).
+- `tools/ci/run_with_display.sh` runs its command under `xvfb-run` on Linux when there is no display (a headless Ubuntu machine or CI), and directly everywhere else.
+- `tools/pluginval.sh` downloads pluginval 1.0.4 into `tools/pluginval/` (not committed) and validates at strictness 5.
+- The bundles are in `build/plugin/VJP8_artefacts/Release/` (`Standalone/`, `VST3/`, `AU/`); JUCE also copies the plugins into the user's plug-in folders.
+- To build only the core library and its tests (no JUCE submodule, no Node), leave out `-DVJP8_BUILD_PLUGIN=ON` and the two `npm` lines. Adding `-G Ninja` to the configure line gives faster builds where Ninja and the compiler are on the path.
 
-The same Catch2 suite compiled with Emscripten and run in Node:
+The same Catch2 suite compiled with Emscripten and run in Node (the emcc build):
 
 ```sh
 tools/wasm_tests.sh
 ```
 
-### Plugin and standalone app
-
-The plugin editor embeds the UI bundle, so build `ui/dist` first:
-
-```sh
-npm --prefix ui ci
-npm --prefix ui run build
-cmake -S . -B build-plugin -G Ninja -DVJP8_BUILD_PLUGIN=ON -DVJP8_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build-plugin
-ctest --test-dir build-plugin --output-on-failure
-tools/pluginval.sh build-plugin VST3 AU     # AU on macOS only
-```
-
-The bundles are in `build-plugin/plugin/VJP8_artefacts/Release/` (`Standalone/`, `VST3/`, `AU/`); JUCE also copies the plugins into the user's plug-in folders. The extra `ctest` entry `plugin` runs the criteria that need the real `AudioProcessor`. `tools/pluginval.sh` downloads pluginval 1.0.4 into `tools/pluginval/` (not committed) and validates at strictness 5.
-
 ### Web page
 
 ```sh
 web/build.sh                  # the core with Emscripten: ui/public/vjp8.wasm and its loader vjp8.js
-npm --prefix ui ci            # once
+npm ci --prefix ui
+npm run build --prefix ui     # the production bundle in ui/dist, with the WASM core
 npm run web                   # Vite dev server on http://localhost:5173
 ```
 
-The page needs cross-origin isolation (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`). The dev server sets both headers, and so does `npm run preview`, which serves the production bundle (`npm run build:web` builds the WASM core and `ui/dist` in one go). `-DVJP8_BUILD_WEB=ON` makes the CMake build run the same two steps.
+The page needs cross-origin isolation (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`). The dev server sets both headers, and so does `npm run preview`, which serves `ui/dist`. `-DVJP8_BUILD_WEB=ON` makes the CMake build run `web/build.sh` and the bundle build.
 
-UI tests:
+UI tests (CI runs them on Ubuntu; `--with-deps` installs the browsers' system libraries on Linux):
 
 ```sh
-npm --prefix ui test                                     # Vitest (keyboard map, display, theme contrast)
-npx --prefix ui playwright install chromium webkit       # once
-npm --prefix ui run e2e                                  # Playwright, Chromium and WebKit (needs web/build.sh first)
-npm --prefix ui run check                                # svelte-check (types)
+npm test --prefix ui                                                   # Vitest (keyboard map, display, theme contrast)
+npm run check --prefix ui                                              # svelte-check (types)
+npx --prefix ui playwright install --with-deps chromium webkit
+tools/ci/run_with_display.sh npm run e2e --prefix ui                   # Playwright, Chromium and WebKit
 ```
 
 Playwright starts its own test servers on ports 5173 and 5174; `VJP8_PW_PORT=<port>` moves them to `<port>` and `<port> + 1`.
@@ -112,18 +106,18 @@ Playwright starts its own test servers on ports 5173 and 5174; `VJP8_PW_PORT=<po
 ### Benchmarks
 
 ```sh
-tools/bench/run_native.sh build     # needs the build directory configured above
-tools/bench/run_wasm.sh             # the same benchmark compiled with emcc, in Node
+tools/bench/run_native.sh build --enforce     # needs the build directory configured above
+tools/bench/run_wasm.sh --enforce             # the same benchmark compiled with emcc, in Node
 ```
 
-Each prints the five runs, the median as a percentage of real time and the microseconds per 128-sample block (SPEC §9.1). With `--enforce` they fail above the CI limits (native 20 %, WASM 60 %, defined for the GitHub `ubuntu-24.04` runner).
+Each prints the five runs, the median as a percentage of real time and the microseconds per 128-sample block (SPEC §9.1, AC-N1.1). `--enforce` fails above the CI limits (native 20 %, WASM 60 %, defined for the GitHub `ubuntu-24.04` runner); without it they only report.
 
 ### Comparing with hardware
 
 `tools/capture/` turns the measurement protocol of SPEC §15.4 into MIDI files and a results table, and compares a hardware unit's recordings with the model using the analysis code of the engine tests:
 
 ```sh
-cmake --build build --target vjp8_capture
+cmake --build build --config Release --target vjp8_capture
 python3 tools/capture/protocol.py                     # build/capture: midi/, protocol.mid, results.csv template
 python3 tools/capture/analyze.py --recordings <dir>   # <dir>/NN-<step>.wav, 96 kHz / 24 bit, Upper output
 ```

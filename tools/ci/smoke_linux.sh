@@ -11,7 +11,12 @@ zip="$(find "$packages" -name "$name.zip" | head -1)"
 [ -n "$zip" ] || { echo "no $name.zip in $packages" >&2; exit 1; }
 
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+xvfb_pid=""
+cleanup() {
+  if [ -n "$xvfb_pid" ]; then kill "$xvfb_pid" 2>/dev/null || true; fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
 unzip -q "$zip" -d "$work"
 app="$work/$name/VJP8"
 vst3="$work/$name/VJP8.vst3"
@@ -19,7 +24,7 @@ vst3="$work/$name/VJP8.vst3"
 [ -d "$vst3" ] || { echo "the package has no VST3 ($name/VJP8.vst3)" >&2; exit 1; }
 
 echo "== Standalone: 10 s under xvfb"
-xvfb_pid=""
+# One Xvfb for the Standalone and pluginval, stopped on exit.
 if [ -z "${DISPLAY:-}" ]; then
   Xvfb :97 -screen 0 1920x1080x24 >/dev/null 2>&1 &
   xvfb_pid=$!
@@ -48,11 +53,11 @@ for _ in $(seq 1 20); do
   if ! kill -0 "$pid" 2>/dev/null; then set +e; wait "$pid"; code=$?; set -e; break; fi
   sleep 0.5
 done
-[ -n "$xvfb_pid" ] && kill "$xvfb_pid" 2>/dev/null || true
 cat "$log"
 [ -n "$code" ] || { kill -KILL "$pid" 2>/dev/null || true; echo "the Standalone did not quit within 10 s" >&2; exit 1; }
 [ "$code" = "0" ] || { echo "the Standalone quit with exit code $code" >&2; exit 1; }
-if grep -Eiq 'segmentation fault|core dumped|terminate called|assertion' "$log"; then
+# Crash and JUCE assertion texts only (GTK prints routine warnings that must not count).
+if grep -Eq 'JUCE Assertion failure|Segmentation fault|core dumped|terminate called|Aborted' "$log"; then
   echo "the Standalone reported an error" >&2
   exit 1
 fi
@@ -60,4 +65,4 @@ fi
 echo "Standalone ran 10 s and quit cleanly."
 
 echo "== VST3: pluginval at strictness 1"
-VJP8_PLUGINVAL_STRICTNESS=1 "$root/tools/ci/run_with_display.sh" "$root/tools/pluginval.sh" "$work" "$vst3"
+VJP8_PLUGINVAL_STRICTNESS=1 "$root/tools/pluginval.sh" "$work" "$vst3"
