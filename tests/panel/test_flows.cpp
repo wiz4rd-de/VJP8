@@ -285,6 +285,11 @@ TEST_CASE("AC-F8.1 key-mode and assign-mode changes", "[panel][F8]") {
     r.render(64);
     r.keyOff(72);
     r.key(76);  // Upper: held
+    r.render(64);
+    bool sustained = false;  // the voice of key 72 stays gated after its key-up (HOLD UPPER, SPLIT)
+    for (int v : r.gated())
+      if (r.eng->voices[v].kn == 72 - 36) sustained = true;
+    if (r.core->model.perf.keyMode == KM_SPLIT) REQUIRE(sustained);
     r.key(48);  // Lower: note list (SPLIT) / note list of the whole pool (WHOLE)
     r.key(50);
     r.seconds(0.2);
