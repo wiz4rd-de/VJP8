@@ -28,7 +28,7 @@ Every engine constant in §7 carries a provenance, and the provenance decides wh
 | Envelopes | two IR3R01 per voice; A 1 ms–5 s, D and R 1 ms–10 s, exponential in the time voltage; key follow shortens A, D, R with pitch, with a duty that is linear in the key voltage | attack shape, key-follow amount |
 | LFO | one per half; sine, falling saw, square, random; exponential rate over 9.8 octaves, 30 Hz at slider 10 by calibration (0.034–30 Hz); delay time exponential in the slider, 4 s at slider 10, the LFO fading in along the delay ramp | delay span and onset threshold, random distribution |
 | Assign, arpeggio | Solo (low-note priority), Unison, Poly 1, Poly 2; Dual / Split / Whole; arpeggio Up / Down / U&D / Random, 1–4 octaves, 1–20 Hz, order as played, up to 8 notes; Hold | details the manual leaves open (unison spread, random algorithm, gate length) |
-| Panel, memory | complete control inventory and legends; 64 patches (11–88), 8 patch presets, 4-digit display; all pots 10 kΩ linear read at 8 bits; eight of them loaded by resistors; depths and levels set through OTA control stages with a transistor threshold (R-E16) | no firmware table between pot and voltage; the threshold value and the law above it; colours not named in the manual |
+| Panel, memory | complete control inventory and legends; 64 patches (11–88), 8 patch presets, 4-digit display; all pots 10 kΩ linear read at 8 bits; nine of them loaded by resistors; depths and levels set through OTA control stages with a transistor threshold (R-E16) | no firmware table between pot and voltage; the threshold value and the law above it; colours not named in the manual |
 
 The engine is built "exact where Roland is exact, parametric where the record is soft". Every D constant is a single named value in `core/jp/constants.h`, so a later measurement replaces it without touching logic.
 
@@ -643,7 +643,7 @@ Values are fixed between computune passes; there is no slow drift (§12). A chan
 
 **R-E16 Slider laws: pot stage and control stage.** A patch byte is a slider's travel, x = byte/255. Two analog layers stand between it and the sound (SCH: panel boards C and D, module controller, voice boards).
 
-- **Pot stage.** The panel pots are 10 kΩ linear between the pot supply and ground. Eight are loaded by resistors, so their wiper voltage u, as a fraction of full scale, is not x. With `Rb = 10k·x`, `Rt = 10k·(1 − x)` and `a‖b = a·b/(a + b)`:
+- **Pot stage.** The panel pots are 10 kΩ linear between the pot supply and ground. Nine are loaded by resistors, so their wiper voltage u, as a fraction of full scale, is not x. With `Rb = 10k·x`, `Rt = 10k·(1 − x)` and `a‖b = a·b/(a + b)`:
 
   | Byte | Network (SCH) | u(x) |
   | --- | --- | --- |
@@ -653,7 +653,7 @@ Values are fixed between computune passes; there is no slow drift (§12). A chan
   | B16, B17, B19, B20, B21, B23 (A, D, R of both envelopes) | 4.7 kΩ from the wiper to the pot supply | `Rb / (Rb + Rt‖4.7k)` |
   | every other byte | none | `x` |
 
-  u(1) = 1 for all of them (SN: the panel amplifier is trimmed so that full scale reads 5.000 V). Reference values: 4.7 kΩ pull-up u(0.5) = 0.674; 6.8 kΩ pull-up u(0.5) = 0.634; B2 u(0) = 0.048 and u(0.5) = 0.338; B3 u(0) = 0.053. The **voltage byte** of a patch byte is `Vn = 255·u(Bn/255)`; for an unloaded pot it is the byte itself.
+  u(1) = 1 for all of them (SN: the panel amplifier is trimmed so that full scale reads 5.000 V). Reference values: 4.7 kΩ pull-up u(0.5) = 0.674; 6.8 kΩ pull-up u(0.5) = 0.634; B2 u(0) = 0.048 and u(0.5) = 0.337; B3 u(0) = 0.053. The **voltage byte** of a patch byte is `Vn = 255·u(Bn/255)`; for an unloaded pot it is the byte itself.
 - **Use.** Wherever §7.1 reads a patch byte (Bn, or Bns for the smoothed value of R-E1) it reads the voltage byte: the engine forms Vn at each control step and R-E1 smooths Vn. Tooltips (R-P4) show the engine value of the stored byte's voltage byte. Files, state, host parameters, MIDI and the panel carry the travel byte. VJP8 does not re-quantise u to 8 bits (D).
 - **Control stage.** Each depth and level named below is set by an OTA whose control current comes from an NPN transistor with a grounded emitter, its base driven from the 0–5 V parameter voltage through a resistor (SCH). Below the transistor's threshold the depth is zero. With u = Vns/255: `g(u) = 0` for `u ≤ θ`, otherwise `(u − θ)/(1 − θ)`, with **θ = 0.12** (D: 0.6 V of 5 V; the linear law above the threshold is D). g(1) = 1, so every full-scale value keeps its calibration. g applies to VCO LFO MOD, VCO ENV MOD, PULSE WIDTH MOD, CROSS MOD, both SOURCE MIX gains, HPF, RES, VCF ENV MOD, VCF LFO MOD, VCF KEY FOLLOW and VCA LEVEL (each rule gives its formula) and to the LFO delay ramp (R-E11). On a plain pot g is zero for bytes 0–30.
 - Performance controls (§4.3) have plain pots and no control stage; the pad's rise-time pot has an audio taper (R-E12).
