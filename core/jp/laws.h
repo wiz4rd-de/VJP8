@@ -38,6 +38,7 @@ inline double volt(int field, double byte) {
     case B_ENV1_A: case B_ENV1_D: case B_ENV1_R:
     case B_ENV2_A: case B_ENV2_D: case B_ENV2_R:
       return 255.0 * potPullUp(byte / 255.0, k::kPotEnvTimePullUpOhm);
+    case B_VCO_LFO: return 255.0 * potLoaded(byte / 255.0, k::kPotLfoModBaseOhm, k::kPotLfoModLoadOhm);
     default: return byte;
   }
 }
@@ -47,7 +48,7 @@ inline double lfoRateHz(double b) { return k::kLfoMinHz * fm::pow(k::kLfoRatio, 
 inline double lfoDelaySec(double b) { return k::kLfoDelayMax * b / 255.0; }
 
 // ---------------------------------------------------------------- VCO (R-E4, R-E5)
-inline double vcoLfoModOct(double b) { return k::kVcoLfoModOct * (b / 255.0); }  // peak, per unit LFO
+inline double vcoLfoModOct(double b) { return k::kVcoLfoModOct * ota(b / 255.0); }  // peak, per unit LFO
 inline double vcoEnvModOct(double b) { return k::kVcoEnvModOct * (b / 255.0); }  // per unit ENV-1
 inline double xmodOct(double b) { return k::kXmodOct * (b / 255.0); }            // per unit VCO-2 output
 inline double pwmDutySpan(double b) { return k::kPwmDutySpan * (b / 255.0); }    // duty above the centre at cv = b/255

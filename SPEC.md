@@ -529,7 +529,7 @@ f  = fi / (1 + τh·fi)          clamped to 0.01 Hz … 0.45 × oversampled rate
 - **fine:** VCO-2 only, `clamp((B7s − 128) × 50/127, −50, +50)` cents (OM ±50). **tune:** master tune in cents (§4.3).
 - **bend:** `1500 × (bend VCO sensitivity/255) × lever` cents, for VCO-1 only if its bend switch is on, for VCO-2 only if its switch is on (SN: the calibration reaches ±1 octave below the slider's maximum; the 1500-cent maximum is D).
 - **Modulation m** (octaves), with d1 = 1 if W1 ∈ {0, 1} and d2 = 1 if W1 ∈ {1, 2}, else 0:
-  - `dv × 1.0 × (B2s/255) × lfo × g_delay` (SN: full LFO MOD is a 2-octave swing);
+  - `dv × 1.0 × g(B2s/255) × lfo × g_delay` (SN: full LFO MOD is a 2-octave swing; pot network of B2 and g: R-E16. Sliders below 1.1 give nothing, 1.5 gives about ±32 cents, 5 about ±300 cents);
   - `dv × 3.0 × (B3s/255) × e1s` (SN: full ENV MOD is 3 octaves; e1s is the signed ENV-1 of R-E10);
   - `1.0 × (LFO mod VCO sensitivity/255) × lfo × g_pad`, both VCOs, when the LFO mod VCO switch is on (R-E12; depth D);
   - VCO-1 only: `3.0 × (B5s/255) × w2`, w2 = VCO-2's selected waveform of R-E5 (SN: CROSS MOD at 5 moves VCO-1 by 3 octaves for a 10 Vp-p square; bipolar is D).
@@ -1056,6 +1056,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E4.2 | Source mix 255, VCO-2 saw | B6 = 0, 85, 88, 170, 255; B7 = 0, 1, 128, 255 | Offsets −12, 0, 0, +12, +24 semitones ± 0.5 cent; fine −50, −50, 0, +50 cents ± 0.5 |
 | AC-E4.3 | Test patch | ENV MOD 255 with ENV-1 forced to 1, both polarities; LFO MOD 255 with a square LFO, delay 0; destination VCO-1 / BOTH / VCO-2; bend VCO sensitivity 34 and 255 with lever ±1 and each bend switch; master tune 0, 128, 255 | ±3 octaves ± 3 cents; ±1 octave ± 3 cents; only the selected VCOs move; ±200 and ±1500 cents ± 2 cents on the switched VCOs only; −50, 0, +50 cents ± 0.5 |
 | AC-E4.4 | VCO-2 LOW FREQ, pulse with PWM 0 (a square), range byte 85, sync off, cross mod 128 | VCO-1 pitch observed; notes 36 and 96 | VCO-1 alternates between two pitches 3.012 octaves apart ± 5 cents; VCO-2 runs at 2.044 Hz ± 0.5 % for both notes |
+| AC-E4.5 | Test patch, square LFO, delay 0 | VCO LFO MOD bytes 0, 27, 38, 128 | Pitch swing of both VCOs 0, 0, ±32.3, ±298.3 cents, each ± 1 cent |
 | AC-E5.1 | Each waveform of each VCO, forced frequency 100 Hz, phase forced to 0 | One period at the mixer output | Matches the R-E5 definition within 2 % of full scale outside 2 % of the period around each discontinuity; the saw rises; the triangle and the sine are at +1 at the reset |
 | AC-E5.2 | Pulse on VCO-1 and VCO-2; PWM MANUAL bytes 0, 128, 255; LFO mode byte 255 with a square LFO; ENV-1 mode byte 255, ENV-1 forced to 1, both polarities | Duty measured; low time at note 60 | 50.0 %, 74.7 %, 99.21 % ± 0.3 %; low time 30 µs ± 2 µs at byte 255; LFO mode alternates 50.0 % and 99.21 %; ENV-1 99.21 % (normal) and 0.79 % (inverted) |
 | AC-E5.3 | Sync on, VCO-1 at 220 Hz, VCO-2 saw at 330 Hz and at 150 Hz | Spectrum at the mixer output with source mix 255 | Below 20 kHz only harmonics of 220 Hz (other components more than 70 dB below the fundamental); fundamental 220 Hz ± 0.1 cent |
