@@ -104,7 +104,10 @@ UI tests:
 npm --prefix ui test                                     # Vitest (keyboard map, display, theme contrast)
 npx --prefix ui playwright install chromium webkit       # once
 npm --prefix ui run e2e                                  # Playwright, Chromium and WebKit (needs web/build.sh first)
+npm --prefix ui run check                                # svelte-check (types)
 ```
+
+Playwright starts its own test servers on ports 5173 and 5174; `VJP8_PW_PORT=<port>` moves them to `<port>` and `<port> + 1`.
 
 ### Benchmarks
 
