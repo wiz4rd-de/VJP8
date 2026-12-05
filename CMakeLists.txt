@@ -51,3 +51,9 @@ if(VJP8_BUILD_WEB AND NOT EMSCRIPTEN)
     COMMENT "Building the web page (WASM core and UI bundle)"
     VERBATIM)
 endif()
+
+# The §9.1 benchmark and the §15.4 capture tool (native only).
+if(NOT EMSCRIPTEN)
+  add_subdirectory(tools/bench)
+  add_subdirectory(tools/capture)
+endif()

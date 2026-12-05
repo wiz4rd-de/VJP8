@@ -1,11 +1,12 @@
 // Own math functions for the signal path, computune and the control-rate laws
 // (SPEC §9.4 Determinism). Only IEEE-exact operations are used (+, -, *, /,
-// sqrt, floor, ldexp, frexp), evaluated in a fixed order with -ffp-contract=off,
+// floor, frexp and building 2^n from its bits), evaluated in a fixed order with -ffp-contract=off,
 // so every platform and the WASM build produce bit-identical results.
 #pragma once
 
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 namespace vjp8::fm {
 
@@ -14,16 +15,23 @@ constexpr double kLog2e = 1.44269504088896340736;
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kTwoPi = 6.28318530717958647693;
 
-// 2^x. Relative error below 1e-15 for |x| < 1000.
+// 2^n for an integer n in [-1022, 1023], built from its bits (exact, inline; std::ldexp is a
+// library call on some platforms).
+inline double pow2i(int n) {
+  const uint64_t bits = static_cast<uint64_t>(n + 1023) << 52;
+  double d;
+  std::memcpy(&d, &bits, sizeof d);
+  return d;
+}
+
+// 2^x. Relative error below 1e-14 for |x| < 1000.
 inline double exp2(double x) {
   if (x > 1000.0) x = 1000.0;
   if (x < -1000.0) x = -1000.0;
   const double n = std::floor(x + 0.5);
   const double y = (x - n) * kLn2;  // |y| <= 0.3466
-  // Taylor series of e^y to degree 13, Horner form.
-  double p = 1.0 / 6227020800.0;
-  p = p * y + 1.0 / 479001600.0;
-  p = p * y + 1.0 / 39916800.0;
+  // Taylor series of e^y to degree 11, Horner form.
+  double p = 1.0 / 39916800.0;
   p = p * y + 1.0 / 3628800.0;
   p = p * y + 1.0 / 362880.0;
   p = p * y + 1.0 / 40320.0;
@@ -35,7 +43,10 @@ inline double exp2(double x) {
   p = p * y + 0.5;
   p = p * y + 1.0;
   p = p * y + 1.0;
-  return std::ldexp(p, static_cast<int>(n));
+  const int k = static_cast<int>(n);
+  if (k > 1023) return p * pow2i(1023) * pow2i(k - 1023);
+  if (k < -1022) return p * pow2i(-1022) * pow2i(k + 1022);
+  return p * pow2i(k);
 }
 
 inline double exp(double x) { return exp2(x * kLog2e); }
@@ -111,45 +122,36 @@ inline double tan(double x) {
   return sin2pi(p) / cos2pi(p);
 }
 
-// tanh(x). Absolute error below 1e-15.
+// tanh as a rational function (SPEC §9.1, §14 Filter solver): the [9/8] Pade approximant
+// (Lambert's continued fraction) x P(x^2) / Q(x^2), limited to 1 where it first reaches 1
+// (|x| = 6.2970...), so it stays odd, continuous and monotonic. Absolute error below 6.8e-6
+// (the limit allowed is 1e-4); only +, -, *, / in a fixed order, so native and WASM agree bit for
+// bit. tanhRatio returns P(x^2) / Q(x^2) for |x| below the limit.
+constexpr double kTanhLimit = 6.3;  // above the crossing at 6.29702, where x P / Q > 1 already
+inline double tanhRatio(double x2) {
+  const double p = (((x2 + 990.0) * x2 + 135135.0) * x2 + 4729725.0) * x2 + 34459425.0;
+  const double q = (((45.0 * x2 + 13860.0) * x2 + 945945.0) * x2 + 16216200.0) * x2 + 34459425.0;
+  return p / q;
+}
+
 inline double tanh(double x) {
   const double a = x < 0.0 ? -x : x;
-  double t;
-  if (a < 0.0625) {
-    const double x2 = a * a;
-    // Taylor series of tanh to degree 13, Horner form in x^2.
-    double p = 21844.0 / 6081075.0;
-    p = p * x2 - 1382.0 / 155925.0;
-    p = p * x2 + 62.0 / 2835.0;
-    p = p * x2 - 17.0 / 315.0;
-    p = p * x2 + 2.0 / 15.0;
-    p = p * x2 - 1.0 / 3.0;
-    p = p * x2 + 1.0;
-    t = a * p;
-  } else if (a > 20.0) {
-    t = 1.0;
-  } else {
-    const double e = exp2(2.0 * a * kLog2e);
-    t = (e - 1.0) / (e + 1.0);
+  double t = 1.0;
+  if (a < kTanhLimit) {
+    t = a * tanhRatio(a * a);
+    if (t > 1.0) t = 1.0;
   }
   return x < 0.0 ? -t : t;
 }
 
-// tanh(x)/x, the linearisation factor used by the filter solver; 1 at x = 0.
+// tanh(x)/x of the same approximation, the linearisation factor used by the filter solver; 1 at x = 0.
 inline double tanhOverX(double x) {
   const double a = x < 0.0 ? -x : x;
-  if (a < 0.0625) {
-    const double x2 = a * a;
-    double p = 21844.0 / 6081075.0;
-    p = p * x2 - 1382.0 / 155925.0;
-    p = p * x2 + 62.0 / 2835.0;
-    p = p * x2 - 17.0 / 315.0;
-    p = p * x2 + 2.0 / 15.0;
-    p = p * x2 - 1.0 / 3.0;
-    p = p * x2 + 1.0;
-    return p;
+  if (a < kTanhLimit) {
+    const double r = tanhRatio(a * a);
+    if (a * r <= 1.0) return r;
   }
-  return tanh(a) / a;
+  return 1.0 / a;
 }
 
 // round(x) = floor(x + 0.5) everywhere in the spec (§7).

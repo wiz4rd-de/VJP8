@@ -2,8 +2,6 @@
 
 VJP8 is an eight-voice virtual-analog polysynth that reproduces the sound and the front-panel workflow of the Roland Jupiter-8. One engine and one UI run in three builds: a standalone desktop app, a VST3/AU instrument plugin and a locally hosted web page.
 
-> **Status: specification stage.** This repository holds the product spec and the kickoff prompt for an autonomous build. There is no code yet. The build commands below are the ones the spec requires; they will be replaced with tested commands once the build lands.
-
 ## What it is
 
 - **Two halves, eight voices.** Upper (voices 1–4) and Lower (voices 5–8) each have their own LFO, noise source and patch, which gives the WHOLE, SPLIT and DUAL key modes.
@@ -36,24 +34,100 @@ VJP8 ships its own default bank of seven original patches. It does not ship Rola
 - **Web:** the core compiled with Emscripten and run in a Wasm Audio Worklet.
 - **Tests:** Catch2 for the core (natively and under WASM in Node 22), Vitest for the keyboard map, Playwright for the UI (Chromium and WebKit), pluginval for the plugin formats.
 
-## Building (planned)
+## Building and testing
 
-The spec (§15.1, §15.2) requires these entry points. Exact commands and prerequisites will be documented here once the build exists.
+### Prerequisites
+
+| For | You need |
+| --- | --- |
+| Everything | CMake 3.25 or newer, a C++17 compiler (Xcode command-line tools on macOS, Visual Studio 2022 on Windows, GCC or Clang on Linux), Python 3, Git; Ninja is optional |
+| Plugin and standalone | The JUCE submodule; on Ubuntu 24.04 the packages that `tools/ci/linux_deps.sh` installs (webkit2gtk-4.1, ALSA, X11, …) |
+| UI and web page | Node.js 22 or newer with npm |
+| WASM build and tests | [Emscripten](https://emscripten.org) 6.0.13, activated (`source <emsdk>/emsdk_env.sh`; the scripts also look in `~/emsdk`) |
+
+On Windows, run the commands below in Git Bash.
+
+### Get the code
 
 ```sh
 git clone --recurse-submodules https://github.com/wiz4rd-de/VJP8.git
-
-# Desktop: CMake >= 3.25 with the options VJP8_BUILD_PLUGIN, VJP8_BUILD_WEB, VJP8_BUILD_TESTS
-cmake -B build -DVJP8_BUILD_PLUGIN=ON -DVJP8_BUILD_TESTS=ON
-cmake --build build
-ctest --test-dir build
-
-# Web: compile the core to ui/public/vjp8.wasm, then serve it on http://localhost:5173
-web/build.sh
-npm run web
+cd VJP8
+# or, in an existing clone: git submodule update --init
 ```
 
-The web page needs cross-origin isolation (`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`). The dev server and `vite preview` set both headers.
+### Core library and its tests
+
+The core has no JUCE dependency; this needs neither the submodule nor Node.
+
+```sh
+cmake -S . -B build -G Ninja -DVJP8_BUILD_TESTS=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+`ctest` runs the Catch2 suite (`core`, every engine, assignment, panel and file criterion and the golden renders) and the Python licence and branding checks (`licence`). The default build type is Release; the core suite takes a few minutes.
+
+The same Catch2 suite compiled with Emscripten and run in Node:
+
+```sh
+tools/wasm_tests.sh
+```
+
+### Plugin and standalone app
+
+The plugin editor embeds the UI bundle, so build `ui/dist` first:
+
+```sh
+npm --prefix ui ci
+npm --prefix ui run build
+cmake -S . -B build-plugin -G Ninja -DVJP8_BUILD_PLUGIN=ON -DVJP8_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build-plugin
+ctest --test-dir build-plugin --output-on-failure
+tools/pluginval.sh build-plugin VST3 AU     # AU on macOS only
+```
+
+The bundles are in `build-plugin/plugin/VJP8_artefacts/Release/` (`Standalone/`, `VST3/`, `AU/`); JUCE also copies the plugins into the user's plug-in folders. The extra `ctest` entry `plugin` runs the criteria that need the real `AudioProcessor`. `tools/pluginval.sh` downloads pluginval 1.0.4 into `tools/pluginval/` (not committed) and validates at strictness 5.
+
+### Web page
+
+```sh
+web/build.sh                  # the core with Emscripten: ui/public/vjp8.wasm and its loader vjp8.js
+npm --prefix ui ci            # once
+npm run web                   # Vite dev server on http://localhost:5173
+```
+
+The page needs cross-origin isolation (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`). The dev server sets both headers, and so does `npm run preview`, which serves the production bundle (`npm run build:web` builds the WASM core and `ui/dist` in one go). `-DVJP8_BUILD_WEB=ON` makes the CMake build run the same two steps.
+
+UI tests:
+
+```sh
+npm --prefix ui test                                     # Vitest (keyboard map, display, theme contrast)
+npx --prefix ui playwright install chromium webkit       # once
+npm --prefix ui run e2e                                  # Playwright, Chromium and WebKit (needs web/build.sh first)
+```
+
+### Benchmarks
+
+```sh
+tools/bench/run_native.sh build     # needs the build directory configured above
+tools/bench/run_wasm.sh             # the same benchmark compiled with emcc, in Node
+```
+
+Each prints the five runs, the median as a percentage of real time and the microseconds per 128-sample block (SPEC §9.1). With `--enforce` they fail above the CI limits (native 20 %, WASM 60 %, defined for the GitHub `ubuntu-24.04` runner).
+
+### Comparing with hardware
+
+`tools/capture/` turns the measurement protocol of SPEC §15.4 into MIDI files and a results table, and compares a hardware unit's recordings with the model using the analysis code of the engine tests:
+
+```sh
+cmake --build build --target vjp8_capture
+python3 tools/capture/protocol.py                     # build/capture: midi/, protocol.mid, results.csv template
+python3 tools/capture/analyze.py --recordings <dir>   # <dir>/NN-<step>.wav, 96 kHz / 24 bit, Upper output
+```
+
+### Release packages
+
+CI (SPEC §15.1) packages the builds with `tools/ci/package_desktop.sh <build dir> <macOS|Windows|Ubuntu>` and `tools/ci/package_web.sh` into `dist/vjp8-<VERSION>-<platform>.zip`; `tools/ci/smoke_linux.sh` and `tools/ci/smoke_web.sh` smoke-test the published Linux and web packages.
 
 ## Repository
 
@@ -63,7 +137,7 @@ The web page needs cross-origin isolation (`Cross-Origin-Opener-Policy: same-ori
 | [`KICKOFF.md`](KICKOFF.md) | The prompt for the autonomous build: how to work, the definition of done, the final report |
 | [`.claude/`](.claude) | Claude Code setup for the build: Claude Opus 5.5 at `high` effort, plus two Claude Fable 5.2 agents that review each slice against the spec and take over stuck slices |
 
-The build adds `PLAN.md` (slices mapped to requirement IDs), `DECISIONS.md` (every choice the spec leaves open, every conflict and every retuned constant), `REPORT.md` (results and known gaps), `docs/LICENSES.md`, `docs/STATE.md`, and the source tree recommended in SPEC §14: `core/`, `plugin/`, `ui/`, `web/`, `tests/`, `banks/`, `tools/` and `third_party/JUCE`.
+Alongside the spec: `PLAN.md` (slices mapped to requirement IDs), `DECISIONS.md` (every choice the spec leaves open, every conflict and every retuned constant), `REPORT.md` (results and known gaps, written when the build is complete), `docs/LICENSES.md`, `docs/STATE.md`, and the source tree recommended in SPEC §14: `core/`, `plugin/`, `ui/`, `web/`, `tests/`, `banks/`, `tools/` and `third_party/JUCE`.
 
 ### Reading the spec
 
@@ -81,7 +155,7 @@ The build adds `PLAN.md` (slices mapped to requirement IDs), `DECISIONS.md` (eve
 
 ## Testing
 
-Every acceptance criterion in SPEC §13 becomes an automated test with its ID (for example `AC-E8.1`) in the test name. Core criteria run natively and under WASM with identical expectations. Most criteria run locally. The macOS and Windows builds, AU, the cross-OS comparison of the golden renders and the benchmark thresholds run only in CI on GitHub Actions.
+Every acceptance criterion in SPEC §13 is an automated test with its ID (for example `AC-E8.1`) in the test name. Core criteria run natively and under WASM with identical expectations. Most criteria run locally. The macOS and Windows builds, AU, the cross-OS comparison of the golden renders and the benchmark thresholds run only in CI on GitHub Actions.
 
 ## Branches and releases
 

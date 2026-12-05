@@ -523,11 +523,16 @@ void Engine::renderSamples(float* left, float* right, int n) {
       v.fc = fc;
       v.vcfGPrevHost = v.vcfGHost;
       v.vcfGHost = fm::tan(fm::kPi * fc / fsOs);
-      double* sum = h == kUpper ? sumU : sumL;
-      for (int o = 0; o < os; ++o) {
-        const double ca = (pos * os + o + 1.0) / (k::kControlStep * os);
-        const double ha = (o + 1.0) / os;
-        sum[o] += renderVoiceSample(v, h, p, ca, ha);
+    }
+    // The voices are independent within a host sample: rendering all voices for each oversampled
+    // sample in turn (rather than each voice's sub-samples in turn) lets the processor overlap the
+    // voices' serial filter chains. The sums keep the same voice order, so the output is unchanged.
+    for (int o = 0; o < os; ++o) {
+      const double ca = (pos * os + o + 1.0) / (k::kControlStep * os);
+      const double ha = (o + 1.0) / os;
+      for (int vi = 0; vi < kNumVoices; ++vi) {
+        const int h = vi < kVoicesPerHalf ? kUpper : kLower;
+        (h == kUpper ? sumU : sumL)[o] += renderVoiceSample(voices[vi], h, halves[h].ctl, ca, ha);
       }
     }
     const double U = decU_.process(sumU, os);
@@ -734,6 +739,8 @@ double Engine::renderVoiceSample(Voice& v, int half, const Patch& p, double ca, 
   // argument, and Newton-Raphson on the feedback tanh.
   double y4, y2;
   {
+    // Multiplying by the reciprocals saves six divisions per sample (two on the Newton path).
+    constexpr double kInvVfb = 1.0 / k::kVcfVfb, kInvVsat = 1.0 / k::kVcfVsat;
     const double g = lerp(v.vcfGPrevHost, v.vcfGHost, ha);
     const double kk = lerp(v.kPrev, v.kCur, ca);
     const double gin = k::kVcfPassbandGain * (1.0 + k::kResCompensation * kk);
@@ -752,7 +759,7 @@ double Engine::renderVoiceSample(Voice& v, int half, const Patch& p, double ca, 
     double u = (in - kk * dd) / (1.0 + kk * c);
     const int iters = os_ == 2 ? 2 : 1;
     for (int it = 0; it < iters; ++it) {
-      const double t = fm::tanh((c * u + dd) / k::kVcfVfb);
+      const double t = fm::tanh((c * u + dd) * kInvVfb);
       const double F = u - in + kk * k::kVcfVfb * t;
       const double dF = 1.0 + kk * c * (1.0 - t * t);
       u -= F / dF;
@@ -761,7 +768,7 @@ double Engine::renderVoiceSample(Voice& v, int half, const Patch& p, double ca, 
     double ys[4];
     for (int i = 0; i < 4; ++i) {
       ys[i] = a[i] * yin + bb[i];
-      v.vcfT[i] = fm::tanhOverX((yin - ys[i]) / k::kVcfVsat);
+      v.vcfT[i] = fm::tanhOverX((yin - ys[i]) * kInvVsat);
       v.vcfS[i] = 2.0 * ys[i] - v.vcfS[i] + dcOff_;
       yin = ys[i];
     }
