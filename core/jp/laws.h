@@ -95,7 +95,9 @@ inline double bendVcoCents(double b) { return k::kBendVcoMaxCents * (b / 255.0);
 inline double bendVcfOct(double b) { return k::kVcfBendOct * (b / 255.0); }
 inline double padVcoOct(double b) { return k::kPadVcoOct * (b / 255.0); }  // peak, per unit LFO, pad fully up
 inline double padVcfOct(double b) { return k::kVcfPadOct * (b / 255.0); }
-inline double padRiseSec(double b) { return k::kPadRiseMax * b / 255.0; }
+inline double padTaper(double x) { return (fm::pow(k::kPadTaperBase, x) - 1.0) / (k::kPadTaperBase - 1.0); }
+inline double padTauSec(double b) { return (k::kPadRiseSeriesOhm + k::kPadRisePotOhm * padTaper(b / 255.0)) * k::kPadRiseFarad; }
+inline double padRiseSec(double b) { return 3.0 * padTauSec(b); }  // tooltip: time to 95 %
 inline bool portaBypassed(double b) { return b == 0.0; }
 inline double portaTauSec(double b) { return k::kPortaTauMin * fm::pow(k::kPortaTauRatio, b / 255.0); }
 
