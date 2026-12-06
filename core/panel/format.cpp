@@ -145,9 +145,8 @@ std::string engineText(Ctl c, int b) {
     }
     case B_VCO2_FINE: return signedFixed(fineCents(b), 1) + " cents";
     case B_MIX: {
-      const double m = law::mixVco2(pv);
-      return "VCO-1 " + std::to_string(roundInt((1.0 - m) * 100.0)) + " % \xC2\xB7 VCO-2 " +
-             std::to_string(roundInt(m * 100.0)) + " %";
+      return "VCO-1 " + std::to_string(roundInt(law::mixVco1(pv) * 100.0)) + " % \xC2\xB7 VCO-2 " +
+             std::to_string(roundInt(law::mixVco2(pv) * 100.0)) + " %";
     }
     case B_HPF: return hz(law::hpfHz(pv));
     case B_VCF_FREQ: return hz(law::vcfFreqHz(pv));

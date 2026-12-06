@@ -134,9 +134,9 @@ TEST_CASE("AC-E5.4 saw alias components below 20 kHz", "[engine][E5]") {
 }
 
 TEST_CASE("AC-E6.1 source mix gains", "[engine][E6]") {
-  const int mixes[3] = {0, 128, 255};
-  const double g1[3] = {1.0, 0.498, 0.0}, g2[3] = {0.0, 0.502, 1.0};
-  for (int i = 0; i < 3; ++i) {
+  const int mixes[4] = {0, 64, 128, 255};
+  const double g1[4] = {1.0, 0.7148, 0.4296, 0.0}, g2[4] = {0.0, 0.1488, 0.4340, 1.0};
+  for (int i = 0; i < 4; ++i) {
     Rig r(96000.0);
     r.setW(W_VCO1_WAVE, 3);
     r.setW(W_VCO2_WAVE, 0);

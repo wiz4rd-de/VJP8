@@ -555,7 +555,7 @@ f  = fi / (1 + τh·fi)          clamped to 0.01 Hz … 0.45 × oversampled rate
 **R-E6 Noise and source mix.**
 
 - One noise generator per half (SCH: one selected transistor per module controller), so the four voices of a half share one noise signal. Each host-rate sample is the sum of four draws u/2 (u as in R-E14, so each is uniform in [−0.5, 0.5)) from the half's generator × 0.289 (RMS 0.167; the ±1.0 limit of R-E2 is never reached). Each value is held for the oversampled samples of its host-rate sample (zero-order hold, D).
-- `x = (1 − m)·lv1·w1 + m·lv2·w2`, m = B8s/255 (OM: in direct proportion, equal at centre), w1 and w2 the selected waveforms, lv1 and lv2 the level deviations of R-E14.
+- `x = g(1 − m)·lv1·w1 + g(m)·lv2·w2`, m = B8s/255, g the control stage of R-E16 (SCH: each VCO level is its own OTA with a control stage; OM: equal at centre; that the two stages are driven by the complementary voltages m and 1 − m is D), w1 and w2 the selected waveforms, lv1 and lv2 the level deviations of R-E14. At the centre each gain is 0.43.
 - Then a one-pole DC blocker at 2 Hz (D).
 
 **R-E7 HPF.** One-pole high-pass, `fh = 8 + 3992 × (B9s/255)` Hz (OM: −6 dB/octave, unchanged at LOW; SCH: an OTA integrator in a subtracting loop whose transconductance is linear in its control current; the 8 Hz and 4 kHz end points are D). Implemented as a TPT section at the oversampled rate.
@@ -745,7 +745,7 @@ A CC that changes a patch field is an external change (R-S2). Changing the recei
 | PULSE WIDTH MOD | duty % at cv = g(B4/255) |
 | VCO-2 RANGE | v shown and typed as semitones `-12`…`+24`; engine value the same, with `16'`, `8'`, `4'`, `2'` at −12, 0, +12, +24 |
 | VCO-2 FINE TUNE, MASTER TUNE | v shown and typed in cents, one decimal, −50.0…+50.0 |
-| SOURCE MIX | `VCO-1 ‹a› % · VCO-2 ‹b› %` |
+| SOURCE MIX | `VCO-1 ‹a› % · VCO-2 ‹b› %`, the two gains of R-E6 |
 | HPF, VCF CUTOFF | Hz (VCF at note 60, no modulation) |
 | RES | k, two decimals |
 | VCF ENV MOD, LFO MOD | octaves, signed for LFO |
@@ -1062,7 +1062,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E5.2 | Pulse on VCO-1 and VCO-2; PWM MANUAL bytes 0, 30, 128, 255; LFO mode byte 255 with a square LFO; ENV-1 mode byte 255, ENV-1 forced to 1, both polarities | Duty measured; low time at note 60 | 50.0 %, 50.0 %, 71.36 %, 99.21 % ± 0.3 %; low time 30 µs ± 2 µs at byte 255; LFO mode alternates 50.0 % and 99.21 %; ENV-1 99.21 % (normal) and 0.79 % (inverted) |
 | AC-E5.3 | Sync on, VCO-1 at 220 Hz, VCO-2 saw at 330 Hz and at 150 Hz | Spectrum at the mixer output with source mix 255 | Below 20 kHz only harmonics of 220 Hz (other components more than 70 dB below the fundamental); fundamental 220 Hz ± 0.1 cent |
 | AC-E5.4 | Test patch, saw, notes 60 and 96 | Spectrum at the mixer output | All alias components below 20 kHz are more than 70 dB below the fundamental |
-| AC-E6.1 | VCO-1 square 200 Hz, VCO-2 sine 300 Hz (forced); source mix 0, 128, 255 | Component levels at the mixer output | VCO-1 gain 1, 0.498, 0 and VCO-2 gain 0, 0.502, 1, ± 1 % |
+| AC-E6.1 | VCO-1 square 200 Hz, VCO-2 sine 300 Hz (forced); source mix 0, 64, 128, 255 | Component levels at the mixer output | VCO-1 gain 1, 0.715, 0.430, 0 and VCO-2 gain 0, 0.149, 0.434, 1, ± 1 % |
 | AC-E7.1 | White noise injected at the HPF input; B9 = 0, 64, 255 | Response | Within ± 0.5 dB of a one-pole high-pass at 8, 1010 and 4000 Hz from 20 Hz to 20 kHz |
 | AC-E8.1 | White noise at −60 dBFS injected at the VCF input; (B10, B11) = (102, 0), (102, 128), (102, 255), (153, 255); both slopes | Response at the VCF output, from 40 Hz to 20 kHz or to where the analytic response is 60 dB below its maximum, whichever is lower | Within ± 0.75 dB up to 4 fc and ± 1.5 dB above, of H24 or H12 of R-E8 with fc = 442.0 Hz or 1532 Hz and k = 3.8 × (B11/255)^1.5 |
 | AC-E8.2 | As AC-E8.1 at (102, 255) and (191, 255), −24 dB; then B10 = 102 and the voice's fc read through the test interface | Peak frequency of the response; fc with ENV MOD 255 and the selected envelope forced 0 then 1, for ENV-1 normal and ENV-2, and from B10 = 191 for ENV-1 inverted; key follow 213 at notes 60 and 84; VCF LFO MOD 255 with a square LFO, delay 0; bend VCF 255, switch on, lever ±1; LFO mod VCF 255, switch on, pad held, rise 0 | Peaks at 437 Hz and 3819 Hz ± 1 %; fc ratio 64 (1/64 inverted); 4.013; 8 each side, for each of the three; every ratio ± 0.1 % |
