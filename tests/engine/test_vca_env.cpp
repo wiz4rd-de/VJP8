@@ -116,6 +116,26 @@ TEST_CASE("AC-E9.2 half-wave tremolo with a sine LFO", "[engine][E9]") {
   }
 }
 
+TEST_CASE("AC-E9.3 VCA envelope threshold", "[engine][E9]") {
+  const double levels[5] = {0.03, 0.06, 0.10, 0.50, 1.0};
+  const double gains[5] = {0.0, 0.0, 0.04255, 0.46809, 1.0};
+  for (int i = 0; i < 5; ++i) {
+    Rig r(96000.0);
+    r.setW(W_VCO1_WAVE, 3);
+    r.eng->voices[0].env[1].force = true;
+    r.eng->voices[0].env[1].forced = levels[i];
+    r.play(0, 60);
+    r.seconds(1.0);
+    GainProbe g;
+    g.attach(r);
+    r.seconds(0.5);
+    const double gain = g.meanGain(0, g.y.size());
+    INFO("ENV-2 " << levels[i] << " gain " << gain);
+    if (gains[i] == 0.0) CHECK(std::fabs(gain) <= 0.01);
+    else CHECK(gain == Catch::Approx(gains[i]).epsilon(0.01));
+  }
+}
+
 namespace {
 // Host samples from the current sample until pred(env) holds, stepping one host sample at a time.
 template <class P>

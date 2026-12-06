@@ -792,7 +792,7 @@ double Engine::renderVoiceSample(Voice& v, int half, const Patch& p, double ca, 
 #endif
   const double y = p.sw(W_VCF_SLOPE) == 1 ? y4 : y2;
   // VCA (R-E9).
-  double out = y * lerp(v.vcaPrev, v.vcaCur, ca) * e2;
+  double out = y * lerp(v.vcaPrev, v.vcaCur, ca) * law::vcaEnvGain(e2);
 #ifdef VJP8_TEST_BUILD
   tap(TAP_VOICE_OUT, out);
 #endif

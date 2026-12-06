@@ -77,6 +77,7 @@ inline double vcaLevelGain(double b) { return ota(b / 255.0); }  // before kVcaC
 inline double envAttackSec(double b) { return k::kEnvAttackMin * fm::pow(k::kEnvAttackRatio, b / 255.0); }
 inline double envDecaySec(double b) { return k::kEnvDecayMin * fm::pow(k::kEnvDecayRatio, b / 255.0); }  // D and R
 inline double envSustain(double b) { return b / 255.0; }
+inline double vcaEnvGain(double e2) { return e2 > k::kVcaEnvThreshold ? (e2 - k::kVcaEnvThreshold) / (1.0 - k::kVcaEnvThreshold) : 0.0; }
 inline double tremGain(double depth, double gDelay, double lfo) { return 1.0 - depth * gDelay * (lfo < 0.0 ? -lfo : 0.0); }  // half-wave (R-E9)
 
 // ---------------------------------------------------------------- performance (R-E12, R-E13, R-A4, R-E3)
