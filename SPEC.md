@@ -547,7 +547,7 @@ f  = fi / (1 + τh·fi)          clamped to 0.01 Hz … 0.45 × oversampled rate
 | Sine (VCO-2) | `cos(2πp)` | SCH: shaped from the triangle; ideal shape D |
 | Noise (VCO-2) | the noise signal of the voice's half (R-E6) | SCH |
 
-- **Pulse width.** `duty = clamp(0.5 + ddev + 0.4921·cv, 0.0079, 0.9921)` for both VCOs, ddev the voice's duty-centre deviation of R-E14 (SN: at full PWM the space is 30 µs at middle C with A = 442 Hz, 0.79 % of the period; OM: slider 0 is a square). cv by PWM mode: MANUAL `B4s/255`; LFO `(B4s/255) × (1 + lfo)/2`, lfo not delayed (OM: the pulse swings from the square to the limit set by the slider and back; mapping D); ENV-1 `(B4s/255) × e1s` (D: with inverted polarity the duty goes below 50 %).
+- **Pulse width.** `duty = clamp(0.5 + ddev + 0.4921·cv, 0.0079, 0.9921)` for both VCOs, ddev the voice's duty-centre deviation of R-E14 (SN: at full PWM the space is 30 µs at middle C with A = 442 Hz, 0.79 % of the period; OM: slider 0 is a square). cv by PWM mode: MANUAL `g(B4s/255)`; LFO `(g(B4s/255)) × (1 + lfo)/2`, lfo not delayed (OM: the pulse swings from the square to the limit set by the slider and back; mapping D); ENV-1 `(g(B4s/255)) × e1s` (D: with inverted polarity the duty goes below 50 %). g is the control stage of R-E16 (SCH: voice board TR14A).
 - **Sync** (W5 = 1): at each wrap of VCO-1, VCO-2's phase is set to 0 at the same sub-sample instant (SCH: VCO-1's reset pulse resets VCO-2's integrator). It also applies in LOW FREQ.
 - **Cross-modulation** uses w2 from the previous oversampled sample (D).
 - **Band-limiting.** Every step and slope discontinuity (resets, pulse and square edges, sync resets of any waveform) is band-limited: with sync and cross-modulation off, at a 96 kHz host rate and 2× oversampling, all alias components of a saw below 20 kHz are more than 70 dB below its fundamental (AC-E5.4). The hardware's ≈1 µs reset time and the notch it leaves on the triangle are not modelled (§12).
@@ -742,7 +742,7 @@ A CC that changes a patch field is an external change (R-S2). Changing the recei
 | --- | --- |
 | LFO RATE, DELAY TIME | Hz; s |
 | VCO LFO MOD, ENV MOD, CROSS MOD | ± cents; + octaves; ± octaves |
-| PULSE WIDTH MOD | duty % at cv = B4/255 |
+| PULSE WIDTH MOD | duty % at cv = g(B4/255) |
 | VCO-2 RANGE | v shown and typed as semitones `-12`…`+24`; engine value the same, with `16'`, `8'`, `4'`, `2'` at −12, 0, +12, +24 |
 | VCO-2 FINE TUNE, MASTER TUNE | v shown and typed in cents, one decimal, −50.0…+50.0 |
 | SOURCE MIX | `VCO-1 ‹a› % · VCO-2 ‹b› %` |
@@ -1059,7 +1059,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E4.5 | Test patch, square LFO, delay 0 | VCO LFO MOD bytes 0, 27, 38, 128 | Pitch swing of both VCOs 0, 0, ±32.3, ±298.3 cents, each ± 1 cent |
 | AC-E4.6 | Test patch, ENV-1 forced to 1 | VCO ENV MOD bytes 0, 18, 128 | Pitch of both VCOs raised by 0, 0, 1670.6 cents (1.3922 octaves), each ± 3 cents |
 | AC-E5.1 | Each waveform of each VCO, forced frequency 100 Hz, phase forced to 0 | One period at the mixer output | Matches the R-E5 definition within 2 % of full scale outside 2 % of the period around each discontinuity; the saw rises; the triangle and the sine are at +1 at the reset |
-| AC-E5.2 | Pulse on VCO-1 and VCO-2; PWM MANUAL bytes 0, 128, 255; LFO mode byte 255 with a square LFO; ENV-1 mode byte 255, ENV-1 forced to 1, both polarities | Duty measured; low time at note 60 | 50.0 %, 74.7 %, 99.21 % ± 0.3 %; low time 30 µs ± 2 µs at byte 255; LFO mode alternates 50.0 % and 99.21 %; ENV-1 99.21 % (normal) and 0.79 % (inverted) |
+| AC-E5.2 | Pulse on VCO-1 and VCO-2; PWM MANUAL bytes 0, 30, 128, 255; LFO mode byte 255 with a square LFO; ENV-1 mode byte 255, ENV-1 forced to 1, both polarities | Duty measured; low time at note 60 | 50.0 %, 50.0 %, 71.36 %, 99.21 % ± 0.3 %; low time 30 µs ± 2 µs at byte 255; LFO mode alternates 50.0 % and 99.21 %; ENV-1 99.21 % (normal) and 0.79 % (inverted) |
 | AC-E5.3 | Sync on, VCO-1 at 220 Hz, VCO-2 saw at 330 Hz and at 150 Hz | Spectrum at the mixer output with source mix 255 | Below 20 kHz only harmonics of 220 Hz (other components more than 70 dB below the fundamental); fundamental 220 Hz ± 0.1 cent |
 | AC-E5.4 | Test patch, saw, notes 60 and 96 | Spectrum at the mixer output | All alias components below 20 kHz are more than 70 dB below the fundamental |
 | AC-E6.1 | VCO-1 square 200 Hz, VCO-2 sine 300 Hz (forced); source mix 0, 128, 255 | Component levels at the mixer output | VCO-1 gain 1, 0.498, 0 and VCO-2 gain 0, 0.502, 1, ± 1 % |

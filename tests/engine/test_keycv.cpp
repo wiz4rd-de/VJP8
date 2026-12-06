@@ -436,9 +436,9 @@ TEST_CASE("AC-E5.2 pulse width", "[engine][E5]") {
       r.setB(B_MIX, vco == 0 ? 0 : 255);
       r.setW(vco == 0 ? W_VCO1_WAVE : W_VCO2_WAVE, 2);
     };
-    const int bytes[3] = {0, 128, 255};
-    const double duty[3] = {0.5, 0.747, 0.9921};
-    for (int i = 0; i < 3; ++i) {
+    const int bytes[4] = {0, 30, 128, 255};
+    const double duty[4] = {0.5, 0.5, 0.7136, 0.9921};
+    for (int i = 0; i < 4; ++i) {
       Rig r(96000.0);
       setup(r);
       r.setW(W_PWM_MODE, 1);
