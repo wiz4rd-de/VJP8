@@ -38,6 +38,7 @@ inline double volt(int field, double byte) {
     case B_ENV1_A: case B_ENV1_D: case B_ENV1_R:
     case B_ENV2_A: case B_ENV2_D: case B_ENV2_R:
       return 255.0 * potPullUp(byte / 255.0, k::kPotEnvTimePullUpOhm);
+    case B_LFO_DELAY: return 255.0 * potPullUp(byte / 255.0, k::kPotDelayPullUpOhm);
     case B_VCO_LFO: return 255.0 * potLoaded(byte / 255.0, k::kPotLfoModBaseOhm, k::kPotLfoModLoadOhm);
     case B_VCO_ENV: return 255.0 * potBase(byte / 255.0, k::kPotEnvModBaseOhm);
     default: return byte;
@@ -46,7 +47,8 @@ inline double volt(int field, double byte) {
 
 // ---------------------------------------------------------------- LFO (R-E11)
 inline double lfoRateHz(double b) { return k::kLfoMaxHz * fm::exp2(-k::kLfoSpanOct * (1.0 - b / 255.0)); }  // before ldev
-inline double lfoDelaySec(double b) { return k::kLfoDelayMax * b / 255.0; }
+inline double lfoDelaySec(double b) { return k::kLfoDelayMax * fm::exp2(-k::kLfoDelayOct * (1.0 - b / 255.0)); }  // ramp time Td
+inline double lfoDelayGain(double t, double td) { return ota(t < td ? t / td : 1.0); }  // g_delay at time t after the trigger
 
 // ---------------------------------------------------------------- VCO (R-E4, R-E5)
 inline double vcoLfoModOct(double b) { return k::kVcoLfoModOct * ota(b / 255.0); }  // peak, per unit LFO

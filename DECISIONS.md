@@ -323,3 +323,7 @@ The mixer uses `law::mixVco1 = g(1 - m)` and `law::mixVco2 = g(m)`; the voice ke
 ## D-057 LFO rate smoothing 5 ms (R-E1, AC-E1.2)
 
 `kTauSmoothLfoRate` 0.150 s → 0.005 s. The value is SCH; the earlier reading missed that the 10 uF node is loaded by the 560 Ohm posistor and 27 kOhm (about 530 Ohm source impedance). AC-E1.3 goldens regenerated (native = WASM).
+
+## D-058 LFO delay as an exponential ramp with a fade along it (R-E11, R-E16, AC-E11.2)
+
+The delay time is `Td = 4 s × 2^(-9.8 (1 - u))`, u from the 6.8 kOhm pull-up pot curve; `g_delay = g(min(1, t/Td))` with the control-stage function g. `kLfoDelayFade` (D, 0.2 s) is removed; `kLfoDelayOct = 9.8` (D) and the onset fraction 0.12 (D, the control-stage threshold) are new and are listed in §15.4. The "stored byte 0" special case is gone: byte 0 is a 4.5 ms ramp. The tooltip shows Td. AC-E1.3 goldens regenerated (native = WASM).

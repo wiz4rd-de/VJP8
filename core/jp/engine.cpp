@@ -300,13 +300,11 @@ void Engine::controlStep() {
       hd.lfoPhase -= std::floor(hd.lfoPhase);
       hd.lfoRandom = hd.lfoGen.uniform();
     }
-    // Delay (R-E11).
-    if (p.b[B_LFO_DELAY] == 0 || !hd.delayTriggered) {
+    // Delay (R-E11): the LFO fades in along the delay ramp.
+    if (!hd.delayTriggered) {
       hd.gDelay = 1.0;
     } else {
-      const double dt = law::lfoDelaySec(hd.smooth[B_LFO_DELAY]);
-      const double t = hd.delayTime;
-      hd.gDelay = t < dt ? 0.0 : std::min(1.0, (t - dt) / k::kLfoDelayFade);
+      hd.gDelay = law::lfoDelayGain(hd.delayTime, law::lfoDelaySec(hd.smooth[B_LFO_DELAY]));
     }
     if (hd.delayTriggered) hd.delayTime += stepSec;
   }
