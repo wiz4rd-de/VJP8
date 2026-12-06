@@ -45,19 +45,19 @@ TEST_CASE("AC-E11.1 LFO rates, shapes and the random sequence", "[engine][E11]")
     Rig r(44100.0);
     r.setB(B_LFO_RATE, byte);
     r.seconds(3.0);  // 20 x the 150 ms smoothing
-    const double want = byte == 0 ? 0.05 : (byte == 128 ? 1.433 : 40.0);
+    const double want = byte == 0 ? 0.03365 : (byte == 128 ? 1.0183 : 30.0);
     const double f = measureLfo(r, kUpper, 10.0, want);
     INFO("byte " << byte << " f " << f);
     CHECK(f == Catch::Approx(want).epsilon(0.02));
   }
-  // Shapes over one period at 1.433 Hz, sampled at every control step.
+  // Shapes over one period at 1.018 Hz, sampled at every control step.
   for (int wave = 0; wave < 3; ++wave) {
     Rig r(48000.0);
     r.setB(B_LFO_RATE, 128);
     r.setW(W_LFO_WAVE, wave);
     r.seconds(0.5);
     double worst = 0.0;
-    for (int s = 0; s < 1100; ++s) {
+    for (int s = 0; s < 1600; ++s) {
       r.render(k::kControlStep);
       const HalfDsp& h = r.eng->halves[kUpper];
       // the value of a step is taken before the phase advance: recompute the phase it used
@@ -77,7 +77,7 @@ TEST_CASE("AC-E11.1 LFO rates, shapes and the random sequence", "[engine][E11]")
   // RANDOM: one value per cycle; the first 8, starting with the value at prepare(), are the draws.
   {
     Rig r(48000.0);
-    r.setB(B_LFO_RATE, 200);  // 15.6 Hz
+    r.setB(B_LFO_RATE, 200);  // 6.9 Hz
     r.setW(W_LFO_WAVE, 3);
     r.reprepare();
     fm::XorShift32 g;
@@ -177,8 +177,8 @@ TEST_CASE("AC-E11.3 one LFO per half", "[engine][E11]") {
   s.patch(kLower).b[B_LFO_DELAY] = 255;
   s.patch(kUpper).b[B_LFO_DELAY] = 255;
   s.seconds(2.0);
-  CHECK(measureLfo(s, kLower, 10.0, 0.268) == Catch::Approx(0.268).epsilon(0.02));
-  CHECK(measureLfo(s, kUpper, 10.0, 7.47) == Catch::Approx(7.47).epsilon(0.02));
+  CHECK(measureLfo(s, kLower, 10.0, 0.1851) == Catch::Approx(0.1851).epsilon(0.02));
+  CHECK(measureLfo(s, kUpper, 10.0, 5.454) == Catch::Approx(5.454).epsilon(0.02));
   s.key(40);  // below the split point: the Lower pool
   s.render(k::kControlStep * 2);
   CHECK(s.eng->halves[kLower].gDelay == 0.0);
@@ -191,7 +191,7 @@ TEST_CASE("AC-E12.1 pad and bender", "[engine][E12]") {
     r.setPerf(PerfId::ModVcoSw, 1);
     r.setPerf(PerfId::ModRise, rise);
     r.setW(W_LFO_WAVE, 2);
-    r.setB(B_LFO_RATE, 0);  // 10 s per half
+    r.setB(B_LFO_RATE, 15);  // 10 s per half
   };
   auto press = [](Rig& r, int src, bool down) {
     Command c;

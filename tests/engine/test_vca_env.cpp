@@ -55,7 +55,7 @@ TEST_CASE("AC-E9.1 VCA level, tremolo and velocity", "[engine][E9]") {
     Rig r(96000.0);
     r.setW(W_VCO1_WAVE, 3);
     r.setW(W_LFO_WAVE, 2);
-    r.setB(B_LFO_RATE, 0);  // 0.05 Hz: 10 s per half
+    r.setB(B_LFO_RATE, 15);  // 0.05 Hz: 10 s per half
     r.setW(W_VCA_LFO, pos);
     r.play(0, 60);
     r.seconds(1.0);

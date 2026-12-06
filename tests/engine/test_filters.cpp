@@ -174,7 +174,7 @@ TEST_CASE("AC-E8.2 resonance peak frequency and cutoff modulation ratios", "[eng
     r.setB(B_VCF_FREQ, 102);
     r.setB(B_VCF_LFO, 255);
     r.setW(W_LFO_WAVE, 2);
-    r.setB(B_LFO_RATE, 0);  // 0.05 Hz: 10 s per half cycle
+    r.setB(B_LFO_RATE, 15);  // 0.05 Hz: 10 s per half cycle
     r.seconds(1.0);
     const double up = fcOf(r);  // first half: +1
     r.seconds(11.0);
@@ -202,7 +202,7 @@ TEST_CASE("AC-E8.2 resonance peak frequency and cutoff modulation ratios", "[eng
     Rig r(96000.0);
     r.setB(B_VCF_FREQ, 102);
     r.setW(W_LFO_WAVE, 2);
-    r.setB(B_LFO_RATE, 0);
+    r.setB(B_LFO_RATE, 15);
     r.setPerf(PerfId::ModVcf, 255);
     r.setPerf(PerfId::ModVcfSw, 1);
     r.setPerf(PerfId::ModRise, 0);
@@ -337,7 +337,7 @@ TEST_CASE("AC-E8.5 VCF modulation depths at mid-slider", "[engine][E8]") {
       r.setB(B_VCF_FREQ, 102);
       r.setB(B_VCF_LFO, b);
       r.setW(W_LFO_WAVE, 2);
-      r.setB(B_LFO_RATE, 0);  // 0.05 Hz: 10 s per half cycle
+      r.setB(B_LFO_RATE, 15);  // 0.05 Hz: 10 s per half cycle
       r.seconds(1.0);
       const double up = fcOf(r);  // first half: +1
       r.seconds(11.0);

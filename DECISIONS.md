@@ -315,3 +315,7 @@ The mixer uses `law::mixVco1 = g(1 - m)` and `law::mixVco2 = g(m)`; the voice ke
 ## D-055 VCA LEVEL through the control stage (R-E9, R-E16, AC-E9.1)
 
 `law::vcaLevelGain = g(u)`. Bytes 0-30 are silent, byte 128 is a gain of 0.434 (0.502 before), byte 255 is 1 as before.
+
+## D-056 LFO rate range from the calibration (R-E11, AC-E11.1, AC-E11.3)
+
+`kLfoMinHz = 0.05` and `kLfoRatio = 800` (D law over the printed 0.05-40 Hz) are replaced by `kLfoMaxHz = 30` (SN: calibration, 3 cycles in 100 ms at RATE 10) and `kLfoSpanOct = 9.8` (SCH). The rate is 0.0337 Hz at byte 0, 1.018 Hz at 128 and 30 Hz at 255. Tests that need a slow square LFO use rate byte 15 (0.0502 Hz). AC-E1.3 goldens regenerated (native = WASM).
