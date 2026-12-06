@@ -351,3 +351,9 @@ The seven original patches keep their engine values (times, depths, rates) under
 ## D-064 User guide and capture protocol text follow SPEC v1.4 (docs)
 
 The guide's reference values and the five recipes were converted to the corrected slider laws (same sounds, new settings), and it now says that depth and level controls do nothing below about 1.2. The capture protocol's "constants" texts name the new laws, and its slowest LFO step is longer (30 s per period).
+
+## D-065 Capture protocol: steps for the open questions of the service-notes review (§15.4, §14)
+
+New steps measure VCO LFO MOD depth against the slider (the control-stage sweep), the LFO delay onset and time to full depth, and the tremolo depth and polarity; `vjp8_capture measure moddepth` returns the two pitch plateaus of a square-LFO vibrato. Existing steps keep their numbers.
+
+Also: `moddelay` reads the times at 10, 50 and 90 % of full depth from the pitch track (starting 5 ms after note-on, clear of the attack edge) and extrapolates the onset and full-depth times along the line through 10 and 90 %; `modlevel` returns the two level plateaus of a square-LFO tremolo, and the tremolo steps add VCO LFO MOD 1.5 as a marker of the LFO's sign, so `loud_cents` > 0 says the level dips on the negative half (centre pitch from the quiet half, or the note's nominal pitch when that half is silent). The manual rows for the LFO delay and the tremolo depths became measured steps; a manual row keeps the delay-0 time (4.5 ms), which the 20 ms pitch track cannot resolve, and one adds the VCA envelope threshold at TP7.
