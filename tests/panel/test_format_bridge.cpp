@@ -59,6 +59,9 @@ TEST_CASE("AC-P4.1 core: value and engine texts for bytes 0, 128 and 255", "[for
   CHECK(engineText(patchCtl(B_VCF_RES), 255) == "3.80");
   CHECK(engineText(patchCtl(B_VCF_RES), 128) == "1.65");
   CHECK(engineText(patchCtl(B_VCF_RES), 30) == "0.00");
+  CHECK(engineText(patchCtl(B_VCF_ENV), 128) == "2.60 oct");
+  CHECK(engineText(patchCtl(B_VCF_LFO), 128) == "\xC2\xB1" "1.30 oct");
+  CHECK(engineText(patchCtl(B_VCF_KF), 128) == "52 %");
   CHECK(engineText(patchCtl(B_VCF_KF), 255) == "120 %");
   CHECK(engineText(patchCtl(B_PWM), 255) == "99 %");
   CHECK(engineText(patchCtl(B_PWM), 128) == "71 %");

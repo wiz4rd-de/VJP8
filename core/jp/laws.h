@@ -66,9 +66,9 @@ inline double hpfHz(double b) { return k::kHpfMinHz + k::kHpfSpanHz * ota(b / 25
 inline double vcfFreqOct(double b) { return k::kVcfSpanOct * b / 255.0; }   // octaves above kVcfBaseHz
 inline double vcfFreqHz(double b) { return k::kVcfBaseHz * fm::exp2(vcfFreqOct(b)); }  // note 60, no modulation
 inline double resK(double b) { return k::kResMax * ota(clamp(b / 255.0, 0.0, 1.0)); }  // before kdev
-inline double vcfEnvOct(double b) { return k::kVcfEnvOct * b / 255.0; }
-inline double vcfLfoOct(double b) { return k::kVcfLfoOct * (b / 255.0); }
-inline double vcfKeyFollow(double b) { return k::kVcfKeyFollowMax * (b / 255.0); }  // octaves per octave
+inline double vcfEnvOct(double b) { return k::kVcfEnvOct * ota(b / 255.0); }
+inline double vcfLfoOct(double b) { return k::kVcfLfoOct * ota(b / 255.0); }
+inline double vcfKeyFollow(double b) { return k::kVcfKeyFollowMax * ota(b / 255.0); }  // octaves per octave
 
 // ---------------------------------------------------------------- VCA, envelopes (R-E9, R-E10)
 inline double vcaLevelGain(double b) { return b / 255.0; }  // before kVcaConstant

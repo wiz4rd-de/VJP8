@@ -571,12 +571,12 @@ f  = fi / (1 + τh·fi)          clamped to 0.01 Hz … 0.45 × oversampled rate
 - **Cutoff:**
 
 ```
-fc = 36.80 · 2^( 8.966·F/255 + 6.0·(E/255)·esel + 3.0·(L/255)·lfo·g_delay
+fc = 36.80 · 2^( 8.966·F/255 + 6.0·g(E/255)·esel + 3.0·g(L/255)·lfo·g_delay
                  + 3.0·(mVCF/255)·lfo·g_pad + 3.0·(bVCF/255)·lever
-                 + 1.2·(K/255)·(nk − 60)/12 + cdev/1200 )  Hz
+                 + 1.2·g(K/255)·(nk − 60)/12 + cdev/1200 )  Hz
 ```
 
-  clamped to 10 Hz … 0.45 × oversampled rate, with F = B10s, E = B12s, L = B13s, K = B14s; esel = e1s (W9 = 0) or e2 (W9 = 1); mVCF = LFO mod VCF sensitivity, counted only when its switch is on; bVCF = bend VCF sensitivity, counted only when its switch is on; cdev the cutoff deviation of R-E14.
+  clamped to 10 Hz … 0.45 × oversampled rate, with F = B10s, E = B12s, L = B13s, K = B14s; esel = e1s (W9 = 0) or e2 (W9 = 1); mVCF = LFO mod VCF sensitivity, counted only when its switch is on; bVCF = bend VCF sensitivity, counted only when its switch is on; cdev the cutoff deviation of R-E14. g is the control stage of R-E16 on ENV MOD, LFO MOD and KEY FOLLOW (SCH); the cutoff, pad and bender terms are linear in their bytes.
   - SN: span 8.966 octaves (ratio 500); 442 Hz at slider 4 (byte 102); full ENV MOD is 6 octaves (500 Hz → 32 kHz); key follow is 1:1 at the calibration setting. OM: key follow 0–120 % about middle C.
   - D: 36.80 Hz follows from the two SN values with the key-follow term at zero; LFO, pad and bender depths of 3 octaves.
 
@@ -1065,9 +1065,10 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E6.1 | VCO-1 square 200 Hz, VCO-2 sine 300 Hz (forced); source mix 0, 64, 128, 255 | Component levels at the mixer output | VCO-1 gain 1, 0.715, 0.430, 0 and VCO-2 gain 0, 0.149, 0.434, 1, ± 1 % |
 | AC-E7.1 | White noise injected at the HPF input; B9 = 0, 64, 255 | Response | Within ± 0.5 dB of a one-pole high-pass at 8, 602 and 4000 Hz from 20 Hz to 20 kHz |
 | AC-E8.1 | White noise at −60 dBFS injected at the VCF input; (B10, B11) = (102, 0), (102, 128), (102, 255), (153, 255); both slopes | Response at the VCF output, from 40 Hz to 20 kHz or to where the analytic response is 60 dB below its maximum, whichever is lower | Within ± 0.75 dB up to 4 fc and ± 1.5 dB above, of H24 or H12 of R-E8 with fc = 442.0 Hz or 1532 Hz and k = 3.8 × g(B11/255) (0, 1.649 and 3.8) |
-| AC-E8.2 | As AC-E8.1 at (102, 255) and (191, 255), −24 dB; then B10 = 102 and the voice's fc read through the test interface | Peak frequency of the response; fc with ENV MOD 255 and the selected envelope forced 0 then 1, for ENV-1 normal and ENV-2, and from B10 = 191 for ENV-1 inverted; key follow 213 at notes 60 and 84; VCF LFO MOD 255 with a square LFO, delay 0; bend VCF 255, switch on, lever ±1; LFO mod VCF 255, switch on, pad held, rise 0 | Peaks at 437 Hz and 3819 Hz ± 1 %; fc ratio 64 (1/64 inverted); 4.013; 8 each side, for each of the three; every ratio ± 0.1 % |
+| AC-E8.2 | As AC-E8.1 at (102, 255) and (191, 255), −24 dB; then B10 = 102 and the voice's fc read through the test interface | Peak frequency of the response; fc with ENV MOD 255 and the selected envelope forced 0 then 1, for ENV-1 normal and ENV-2, and from B10 = 191 for ENV-1 inverted; key follow 218 at notes 60 and 84; VCF LFO MOD 255 with a square LFO, delay 0; bend VCF 255, switch on, lever ±1; LFO mod VCF 255, switch on, pad held, rise 0 | Peaks at 437 Hz and 3819 Hz ± 1 %; fc ratio 64 (1/64 inverted); 4.012; 8 each side, for each of the three; every ratio ± 0.1 % |
 | AC-E8.3 | RES 255, cutoff bytes 0, 102, 191, both slopes, a saw burst of amplitude 1.0 for 20/fc then silence at the VCF input | The ringing after the burst: the VCF output minus its moving average over 1/fc (this removes the slow tail of R-E8) | Its peak level 105/fc after the burst is at least 60 dB below its level 5/fc after the burst; with the test resonance switch at k = 4.5 it keeps oscillating instead (peak above −40 dB re 1.0 at 400/fc) at a frequency between 0.85 fc and 1.05 fc |
 | AC-E8.4 | White noise at −60 dBFS at the VCF input, B10 = 191, RES 255, both slopes | Gain at 100 Hz, VCF input → output | `0.4533 × (1 + 0.23 × 3.8)/(1 + 3.8)` = 0.177 ± 3 % for −24 dB and for −12 dB |
+| AC-E8.5 | B10 = 102; the voice's fc read through the test interface | ENV MOD 30 and 128 with ENV-1 forced 0 then 1; VCF LFO MOD 30 and 128 with a square LFO, delay 0; key follow 30 and 128 at notes 60 and 84 | fc ratios 1 and 6.081; 1 and 2.466 each side of the unmodulated cutoff; 1 and 2.059; every ratio ± 0.1 % |
 | AC-E9.1 | Test patch with VCO-1 square | VCA LEVEL 0, 128, 255; VCA LFO MOD 0–3 with a square LFO, delay 0; Velocity → VCA on with velocities 1, 64, 127 | Gains 0, 0.502, 1 ± 1 %; during the LFO's negative half the gain is 1, 0.7, 0.4, 0 ± 1 % and during the positive half 1; velocity gains (v/127)^0.5 ± 1 % |
 | AC-E10.1 | Sustain 128; A, D, R bytes 0, 128, 255; both envelopes | Times (attack 0 → 1; decay 1 → S + 0.0067(1 − S); release from level Lv to 0.0067 Lv) | A 1 ms / 313.6 ms / 5 s; D and R 1 ms / 500.7 ms / 10 s; ± 3 % or ± 2 host samples, whichever is larger |
 | AC-E10.2 | Attack byte 191 | Shape; gate-off at level 0.5 then gate-on | Matches 1.5(1 − e^(−t/τ)) within 1 % until 1.0; the new attack starts from the current level |
