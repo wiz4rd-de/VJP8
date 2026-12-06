@@ -1,9 +1,9 @@
 {
   "slot": 4,
   "name": "PAD",
-  "bytes": {"lfo_rate": 70, "pwm": 160, "vco2_range": 0, "vco2_fine": 132, "mix": 110, "vcf_freq": 110,
-            "vcf_res": 60, "vcf_env": 80, "vcf_lfo": 20,
-            "env1_a": 175, "env1_d": 185, "env1_s": 110, "env1_r": 175,
-            "env2_a": 165, "env2_d": 160, "env2_s": 255, "env2_r": 180},
+  "bytes": {"lfo_rate": 84, "pwm": 171, "vco2_range": 0, "vco2_fine": 132, "mix": 114, "vcf_freq": 110,
+            "vcf_res": 56, "vcf_env": 101, "vcf_lfo": 48,
+            "env1_a": 133, "env1_d": 149, "env1_s": 110, "env1_r": 133,
+            "env2_a": 117, "env2_d": 110, "env2_s": 255, "env2_r": 141},
   "switches": {"lfo_wave": 0, "pwm_mode": 0, "vco1_wave": 2, "vco2_wave": 1, "vcf_slope": 1}
 }
