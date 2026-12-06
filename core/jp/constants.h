@@ -87,6 +87,8 @@ constexpr double kTremDepth[4] = {0.0, 0.234, 0.532, 1.0};  // VCA LFO MOD 0..3:
 constexpr double kTremOffset = 1.427;            // IC13 offset against the LFO swing: 3 x R119/R117 = 3 x 390k/820k (SCH, revised board)
 constexpr double kVelocityExponent = 0.5;        // vel = (v/127)^0.5 with Velocity -> VCA on (D)
 constexpr double kVcaEnvThreshold = 0.06;         // ENV-2 level below which the VCA is shut: 0.6 V of 10 V (D)
+constexpr double kVcaLevelScale = 0.9622;         // LEVEL line: R92/(R91 + R92) = 560k/582k (SCH, module controller)
+constexpr double kVcaLevelBias = 0.1134;          // LEVEL line: 15 V x R91/(R91 + R92) = 0.567 V, over 5 V (SCH: R92 560k to +15 V)
 
 // ---------------------------------------------------------------- envelopes (R-E10)
 constexpr double kEnvAttackMin = 0.001;          // s (SN)
