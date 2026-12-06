@@ -303,3 +303,7 @@ The mixer uses `law::mixVco1 = g(1 - m)` and `law::mixVco2 = g(m)`; the voice ke
 ## D-052 HPF corner through the control stage (R-E7, R-E16, AC-E7.1)
 
 `law::hpfHz = 8 + 3992 g(u)` Hz. Bytes 0-30 stay at 8 Hz, byte 64 is 602 Hz (1010 Hz before), byte 255 is 4 kHz as before. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-053 Resonance through the control stage (R-E8, R-E16, AC-E8.1)
+
+`k = 3.8 g(u) kdev` replaces `k = 3.8 r^1.5 kdev`; `kResExponent` (D, 1.5) is removed, `kResMax` (D, 3.8) is unchanged. Byte 128 gives k = 1.649 (1.351 before), bytes 0-30 give 0. AC-E1.3 goldens regenerated (native = WASM).
