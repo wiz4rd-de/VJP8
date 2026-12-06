@@ -150,22 +150,23 @@ TEST_CASE("AC-E11.2 LFO delay", "[engine][E11]") {
   r.seconds(1.5);
   const double dt = k::kControlStep / r.fs;
   struct Ramp {
-    double lastZero = -1.0, firstOne = -1.0, worst = 0.0;
+    double lastTiny = -1.0, firstOne = -1.0, atKnee = -1.0, worst = 0.0;
   };
-  // Steps one control step at a time from the trigger, t counted from it, for at most 6 s.
+  // Steps one control step at a time from the trigger, t counted from it, for at most 6 s. Soft knee
+  // (R-E16): below 0.001 until 0.371 s (0.093 Td), 0.0158 at 0.48 s (0.12 Td), within 0.006 of the
+  // line (t/Td - 0.12)/0.88 from 0.8 s (0.2 Td), 1 from Td = 4 s.
   auto ramp = [&]() {
     Ramp m;
     for (long n = 1; n * dt < 6.0; ++n) {
       r.render(k::kControlStep);
       const double t = n * dt, g = r.eng->halves[kUpper].gDelay;
-      if (g == 0.0) {
-        m.lastZero = t;
-      } else if (g == 1.0) {
+      if (g < 0.001) m.lastTiny = t;
+      if (n == 720) m.atKnee = g;  // t = 0.48 s
+      if (g == 1.0) {
         m.firstOne = t;
         break;
-      } else {
-        m.worst = std::max(m.worst, std::abs(g - (t / 4.0 - 0.12) / 0.88));
       }
+      if (t >= 0.8) m.worst = std::max(m.worst, std::abs(g - (t / 4.0 - 0.12) / 0.88));
     }
     return m;
   };
@@ -173,9 +174,10 @@ TEST_CASE("AC-E11.2 LFO delay", "[engine][E11]") {
   r.key(60);
   r.render(1);
   Ramp m = ramp();
-  CHECK(m.lastZero == Catch::Approx(0.48).margin(0.02));
+  CHECK(m.lastTiny == Catch::Approx(0.371).margin(0.02));
+  CHECK(m.atKnee == Catch::Approx(0.0158).margin(0.001));
   CHECK(m.firstOne == Catch::Approx(4.0).margin(0.02));
-  CHECK(m.worst <= 0.01);
+  CHECK(m.worst <= 0.007);
   // A second note while the first is held does not restart it.
   r.key(64);
   r.render(k::kControlStep * 2);
@@ -217,7 +219,7 @@ TEST_CASE("AC-E11.3 one LFO per half", "[engine][E11]") {
   CHECK(measureLfo(s, kUpper, 10.0, 5.454) == Catch::Approx(5.454).epsilon(0.02));
   s.key(40);  // below the split point: the Lower pool
   s.render(k::kControlStep * 2);
-  CHECK(s.eng->halves[kLower].gDelay == 0.0);
+  CHECK(s.eng->halves[kLower].gDelay < 1e-9);  // 6e-13 one control step into a 4 s ramp (soft knee)
   CHECK(s.eng->halves[kUpper].gDelay == 1.0);
 }
 

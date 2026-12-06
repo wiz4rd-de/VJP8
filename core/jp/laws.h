@@ -29,8 +29,25 @@ inline double potLoaded(double x, double baseOhm, double loadOhm) {  // resistor
   const double par = rb * loadOhm / (rb + loadOhm);
   return par / (rt + par);
 }
-// Control stage: the OTA's control current behind a transistor threshold.
-inline double ota(double u) { return u > k::kOtaThreshold ? (u - k::kOtaThreshold) / (1.0 - k::kOtaThreshold) : 0.0; }
+// Control stage (R-E16): the OTA's control current from a common-base PNP whose emitter is fed through
+// a resistor. With x = I R / 5 V and the drive v (fraction of 5 V): v = x + n ln(1 + x/s), n = V_T / 5 V.
+// s makes x = 1 - kOtaVebFull at v = 1.
+inline double otaS() { return (1.0 - k::kOtaVebFull) / (fm::exp(k::kOtaVebFull / k::kOtaSlope) - 1.0); }
+// x(v) by Newton's method on w = ln(1 + x/s): the residual s (e^w - 1) + n w - v is convex and increasing
+// in w, and both start values are above the root, so the steps fall monotonically onto it.
+inline double otaX(double v) {
+  if (v <= 0.0) return 0.0;
+  const double n = k::kOtaSlope, s = otaS();
+  const double wLog = fm::log(1.0 + v / s), wLin = v / n;
+  double w = wLog < wLin ? wLog : wLin;
+  for (int i = 0; i < k::kOtaNewtonSteps; ++i) {
+    const double e = fm::exp(w);
+    w -= (s * (e - 1.0) + n * w - v) / (s * e + n);
+  }
+  return v - n * w;
+}
+// g(u): 0 at u <= 0, exactly 1 at u >= 1.
+inline double ota(double u) { return u >= 1.0 ? 1.0 : otaX(u) / (1.0 - k::kOtaVebFull); }
 
 // Voltage byte Vn = 255 u(Bn/255) of patch byte `field` (R-E16). A plain pot returns the byte itself, bit for bit.
 inline double volt(int field, double byte) {
