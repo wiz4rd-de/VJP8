@@ -95,7 +95,10 @@ inline double vcfLfoOct(double b) { return k::kVcfLfoOct * ota(b / 255.0); }
 inline double vcfKeyFollow(double b) { return k::kVcfKeyFollowMax * ota(b / 255.0); }  // octaves per octave
 
 // ---------------------------------------------------------------- VCA, envelopes (R-E9, R-E10)
-inline double vcaLevelGain(double b) { return ota(b / 255.0); }  // before kVcaConstant
+inline double vcaLevelGain(double b) {  // before kVcaConstant: biased input network, knee near byte 2 (R-E9)
+  if (b >= 255.0) return 1.0;
+  return otaX(k::kVcaLevelScale * (b / 255.0) + k::kVcaLevelBias) / otaX(k::kVcaLevelScale + k::kVcaLevelBias);
+}
 inline double envAttackSec(double b) { return k::kEnvAttackMin * fm::pow(k::kEnvAttackRatio, b / 255.0); }
 inline double envDecaySec(double b) { return k::kEnvDecayMin * fm::pow(k::kEnvDecayRatio, b / 255.0); }  // D and R
 inline double envSustain(double b) { return b / 255.0; }

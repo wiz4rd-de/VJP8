@@ -26,9 +26,9 @@ TEST_CASE("AC-P4.1 core: value and engine texts for bytes 0, 128 and 255", "[for
   CHECK(engineText(patchCtl(B_VCO2_RANGE), 170) == "4'");
   CHECK(engineText(patchCtl(B_VCO2_RANGE), 255) == "2'");
   CHECK(valueText(patchCtl(B_VCO2_RANGE), 255) == "+24");
-  CHECK(engineText(patchCtl(B_VCA_LEVEL), 0) == "-inf dB");
-  CHECK(engineText(patchCtl(B_VCA_LEVEL), 30) == "-37.1 dB");
-  CHECK(engineText(patchCtl(B_VCA_LEVEL), 128) == "-7.2 dB");
+  CHECK(engineText(patchCtl(B_VCA_LEVEL), 0) == "-40.2 dB");
+  CHECK(engineText(patchCtl(B_VCA_LEVEL), 30) == "-18.7 dB");
+  CHECK(engineText(patchCtl(B_VCA_LEVEL), 128) == "-6.1 dB");
   CHECK(engineText(patchCtl(B_VCA_LEVEL), 255) == "0.0 dB");
   CHECK(valueText(Ctl::Balance, 0) == "L 100 %");
   CHECK(valueText(Ctl::Balance, 128) == "CENTER");
