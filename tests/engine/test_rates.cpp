@@ -3,6 +3,7 @@
 
 #include <cmath>
 
+#include "jp/laws.h"
 #include "support/dsp.h"
 #include "support/rig.h"
 
@@ -78,4 +79,15 @@ TEST_CASE("AC-E1.2 control-voltage smoothing and unsmoothed fields", "[engine][E
   r.render(1);  // the boundary's control step runs before this sample
   CHECK(r.eng->halves[kUpper].ctl.w[W_VCO1_WAVE] == 3);
   CHECK(r.eng->halves[kUpper].smooth[B_VCO2_RANGE] == 170.0);
+  // The envelope times A, D, R take their voltage byte at the next control boundary; S keeps 10 ms.
+  r.toBoundary();
+  r.render(5);
+  r.setB(B_ENV1_A, 128);
+  r.setB(B_ENV2_R, 255);
+  r.render(k::kControlStep - 5);
+  CHECK(r.eng->halves[kUpper].smooth[B_ENV1_A] == 0.0);
+  r.render(1);
+  CHECK(r.eng->halves[kUpper].smooth[B_ENV1_A] == law::volt(B_ENV1_A, 128.0));
+  CHECK(r.eng->halves[kUpper].smooth[B_ENV2_R] == 255.0);
+  CHECK(stepTau(r, B_ENV1_S, 0, 255, 0.010) == Catch::Approx(0.010).epsilon(0.05));
 }
