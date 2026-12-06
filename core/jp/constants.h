@@ -15,7 +15,7 @@ namespace vjp8::k {
 // ---------------------------------------------------------------- rates (R-E1)
 constexpr int kControlStep = 32;                 // host samples per control step (spec, R-E1 / glossary)
 constexpr double kCornerClampRatio = 0.45;       // filter corners and VCO frequency clamp at 0.45 x rate (spec)
-constexpr double kTauSmoothLfoRate = 0.005;      // s, B0 smoothing (SCH: 10 uF loaded by the 560 Ohm posistor and 27 kOhm, about 530 Ohm)
+constexpr double kTauSmoothLfoRate = 0.0053;     // s, B0 smoothing (SCH: ~529 Ohm x 10 uF, 15 kOhm || 560 Ohm posistor || 27 kOhm)
 constexpr double kTauSmoothDefault = 0.010;      // s, other bytes (SCH: 1 kOhm, 10 uF)
 constexpr double kTauSmoothEnvTimes = 0.010;     // s, envelope time bytes B16-B19 except S, B20-B23 except S (D)
 constexpr double kDenormalOffset = 1e-20;        // added + / - on even / odd control steps (spec, R-E15)
@@ -64,7 +64,7 @@ constexpr double kDcBlockHz = 2.0;               // DC blocker after the mixer (
 
 // ---------------------------------------------------------------- HPF (R-E7)
 constexpr double kHpfMinHz = 8.0;                // (D)
-constexpr double kHpfSpanHz = 3992.0;            // 8 Hz ... 4 kHz, linear in the byte (D)
+constexpr double kHpfSpanHz = 3992.0;            // 8 Hz ... 4 kHz, linear in g(u), the control stage of R-E16 (D)
 
 // ---------------------------------------------------------------- VCF (R-E8)
 constexpr double kVcfVsat = 1.27;                // stage saturation (SCH: 122 x 52 mV)

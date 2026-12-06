@@ -67,7 +67,8 @@ TEST_CASE("AC-E5.1 waveform shapes at 100 Hz", "[engine][E5]") {
         r.capture(0, TAP_MIXER, a);
         r.capture(3, TAP_MIXER, b);
         r.seconds(0.1);
-        // The same noise; the other VCO is mixed in at (1 - m) of a smoothed m = 255, a few 1e-17.
+        // The same noise; VCO-1's gain law::mixVco1 is 0 at a smoothed m near 255 (control stage below
+        // its threshold, R-E6), so only VCO-2's gain law::mixVco2 passes the shared noise.
         REQUIRE(a.size() == b.size());
         double diff = 0.0;
         for (size_t i = 0; i < a.size(); ++i) diff = std::max(diff, std::fabs(a[i] - b[i]));

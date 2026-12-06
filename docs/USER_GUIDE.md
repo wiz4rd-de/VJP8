@@ -571,7 +571,7 @@ Work down this list:
 
 1. **Web page:** is the start card still there? Click it. Does the page show a message instead of the panel (wrong address, or *No audio output available*)? Open `http://localhost:5173` from `npm run web`.
 2. **Computer keyboard:** press `M` (keyboard play is off in the plugin, and M toggles it everywhere). Click the panel so VJP8 has focus; make sure no text field is being edited and no Ctrl, Alt or Cmd key is held.
-3. **Levels:** **VOLUME** up, **VCA LEVEL** above 0. In SPLIT or DUAL, **BALANCE** not turned fully away from the half you play.
+3. **Levels:** **VOLUME** up, **VCA LEVEL** above about 1.2 (below that it is silent). In SPLIT or DUAL, **BALANCE** not turned fully away from the half you play.
 4. **The patch:** ENV-2 with A, D and S all at 0 gives only a click. A very low VCF CUTOFF with no ENV MOD is nearly silent, more so with the HPF high. SOURCE MIX at VCO-2 with VCO-2 in LOW FREQ gives only ticks. Select memory 11 (INIT) to check that sound comes out at all.
 5. **The arpeggio:** if an ARPEGGIO MODE LED is lit with INT/EXT on EXT and no MIDI clock arriving, nothing plays. Click the lit mode button to turn it off.
 6. **MIDI:** omni is on by default; if you turned it off, the keyboard's channel must match the receive channel. In the web page, tick the input in Settings and use a browser with Web MIDI. In the standalone, check *Audio/MIDI devices…* for both the output and the MIDI input. Notes below MIDI 24 are ignored.
