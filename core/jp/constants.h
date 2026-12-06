@@ -87,9 +87,9 @@ constexpr double kVcaEnvThreshold = 0.06;         // ENV-2 level below which the
 
 // ---------------------------------------------------------------- envelopes (R-E10)
 constexpr double kEnvAttackMin = 0.001;          // s (SN)
-constexpr double kEnvAttackRatio = 5000.0;       // 1 ms ... 5 s (SN), exponential law (SCH)
+constexpr double kEnvAttackRatio = 6000.0;       // 1 ms ... 6 s (SN: calibration para 20, ATTACK 10 = 6 s, VR22), exponential law (SCH)
 constexpr double kEnvDecayMin = 0.001;           // s (SN)
-constexpr double kEnvDecayRatio = 10000.0;       // 1 ms ... 10 s (SN), exponential law (SCH)
+constexpr double kEnvDecayRatio = 12000.0;      // 1 ms ... 12 s (D: scaled with the attack by the one VR22 trim), exponential law (SCH)
 constexpr double kEnvAttackTarget = 1.5;         // attack charges toward 1.5, ends at 1.0 (D, IR3R01 model of VJN6)
 constexpr double kEnvTimeConstants = 5.0;        // a slider time is five time constants (D)
 constexpr double kEnvKeyFollowSemis = 60.0;      // times x 1/(1 + (nk - 36)/60): halved at the top key (D)

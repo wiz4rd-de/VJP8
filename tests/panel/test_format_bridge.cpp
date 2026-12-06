@@ -39,8 +39,8 @@ TEST_CASE("AC-P4.1 core: value and engine texts for bytes 0, 128 and 255", "[for
   CHECK(valueText(patchCtl(B_VCO2_FINE), 128) == "0.0");
   CHECK(valueText(Ctl::Tune, 0) == "-50.0");
   CHECK(engineText(patchCtl(B_VCF_FREQ), 102) == "442 Hz");
-  CHECK(engineText(patchCtl(B_ENV1_A), 128) == "314 ms");
-  CHECK(engineText(patchCtl(B_ENV2_D), 128) == "501 ms");
+  CHECK(engineText(patchCtl(B_ENV1_A), 128) == "355 ms");
+  CHECK(engineText(patchCtl(B_ENV2_D), 128) == "566 ms");
   CHECK(engineText(patchCtl(B_LFO_RATE), 0) == "0.0337 Hz");
   CHECK(engineText(patchCtl(B_LFO_RATE), 255) == "30.0 Hz");
   CHECK(engineText(patchCtl(B_HPF), 0) == "8.00 Hz");
@@ -57,8 +57,8 @@ TEST_CASE("AC-P4.1 core: value and engine texts for bytes 0, 128 and 255", "[for
   CHECK(engineText(patchCtl(B_XMOD), 128) == "\xC2\xB1" "1.51 oct");
   CHECK(engineText(patchCtl(B_XMOD), 255) == "\xC2\xB1" "3.47 oct");
   CHECK(engineText(patchCtl(B_ENV1_A), 0) == "1 ms");
-  CHECK(engineText(patchCtl(B_ENV1_A), 255) == "5.00 s");
-  CHECK(engineText(patchCtl(B_ENV1_D), 255) == "10.00 s");
+  CHECK(engineText(patchCtl(B_ENV1_A), 255) == "6.00 s");
+  CHECK(engineText(patchCtl(B_ENV1_D), 255) == "12.00 s");
   CHECK(engineText(patchCtl(B_ENV1_S), 128) == "50 %");
   CHECK(engineText(patchCtl(B_VCF_RES), 255) == "3.80");
   CHECK(engineText(patchCtl(B_VCF_RES), 128) == "1.65");
