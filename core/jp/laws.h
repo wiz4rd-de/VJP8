@@ -60,7 +60,7 @@ inline double fineCents(double b) { return clamp((b - 128.0) * k::kFineCents / 1
 // ---------------------------------------------------------------- mixer, HPF (R-E6, R-E7)
 inline double mixVco1(double b) { return ota(1.0 - b / 255.0); }  // VCO-1 gain
 inline double mixVco2(double b) { return ota(b / 255.0); }        // VCO-2 gain
-inline double hpfHz(double b) { return k::kHpfMinHz + k::kHpfSpanHz * (b / 255.0); }
+inline double hpfHz(double b) { return k::kHpfMinHz + k::kHpfSpanHz * ota(b / 255.0); }
 
 // ---------------------------------------------------------------- VCF (R-E8)
 inline double vcfFreqOct(double b) { return k::kVcfSpanOct * b / 255.0; }   // octaves above kVcfBaseHz
