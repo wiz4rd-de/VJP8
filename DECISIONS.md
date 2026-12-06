@@ -369,3 +369,9 @@ The B0 network is 15 kOhm ∥ 560 Ohm posistor ∥ 27 kOhm ≈ 529 Ohm into 10 u
 ## D-068 Version 0.1.1 (§9.3, §15.1)
 
 `VERSION` and the places that repeat it are raised to 0.1.1 for the slider-law corrections. The pull request from `develop` into `main` is opened only on the owner's go.
+
+## D-069 Development on Linux in an Ubuntu 24.04 image as well as on macOS; GCC 13 without loop unswitching (no behaviour change)
+
+Development moves from the owner's Mac to a Manjaro machine as the primary one; the Mac stays usable. On Linux everything builds and runs in an Ubuntu 24.04 image with CI's toolchain (`tools/dev/Dockerfile`: `tools/ci/linux_deps.sh`, Node.js 22, Emscripten 6.0.13, Playwright 1.65.2 with Chromium and WebKit). `tools/dev/docker.sh` builds the image (`vjp8-u24`) and runs commands in the mounted checkout as the host user. The container starts Xvfb, has host networking, and mounts the main `.git` in a worktree. `tools/gate.sh` is the one local gate for both machines (on Linux through `docker.sh`): the commands the step issues listed for macOS, with a summary and a log per step. `CLAUDE.md` holds the rules for working on either machine.
+
+The full gate on `develop` in that image found AC-P4.1 ("every tooltip engine value equals the engine's") failing 42 checks with GCC 13.3, Ubuntu 24.04's compiler and CI's Linux compiler. It failed only at -O3, and passed with `-fno-unswitch-loops`, with GCC 16 and with Clang at -O3; the test has no undefined behaviour, so this is taken as a wrong-code bug in GCC 13's unswitching of a `switch` inside a loop. `vjp8_flags` adds `-fno-unswitch-loops` for GCC 13, so the core library, the code that links it (plugin, tests) and the tests are built without that pass. GCC 14 and 15 were not tried. Output of the other compilers is unchanged, and the goldens are unchanged (they matched under GCC 13 before as well).
