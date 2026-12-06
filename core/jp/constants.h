@@ -88,9 +88,9 @@ constexpr double kVelocityExponent = 0.5;        // vel = (v/127)^0.5 with Veloc
 
 // ---------------------------------------------------------------- envelopes (R-E10)
 constexpr double kEnvAttackMin = 0.001;          // s (SN)
-constexpr double kEnvAttackRatio = 5000.0;       // 1 ms ... 5 s, exponential law (D)
+constexpr double kEnvAttackRatio = 5000.0;       // 1 ms ... 5 s (SN), exponential law (SCH)
 constexpr double kEnvDecayMin = 0.001;           // s (SN)
-constexpr double kEnvDecayRatio = 10000.0;       // 1 ms ... 10 s, exponential law (D)
+constexpr double kEnvDecayRatio = 10000.0;       // 1 ms ... 10 s (SN), exponential law (SCH)
 constexpr double kEnvAttackTarget = 1.5;         // attack charges toward 1.5, ends at 1.0 (D, IR3R01 model of VJN6)
 constexpr double kEnvTimeConstants = 5.0;        // a slider time is five time constants (D)
 constexpr double kEnvKeyFollowSemis = 60.0;      // times x 1/(1 + (nk - 36)/60): halved at the top key (D)

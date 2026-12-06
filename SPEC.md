@@ -590,7 +590,7 @@ fc = 36.80 · 2^( 8.966·F/255 + 6.0·(E/255)·esel + 3.0·(L/255)·lfo·g_delay
 
 | | Attack | Decay | Release |
 | --- | --- | --- | --- |
-| T(x) | `0.001 × 5000^u` s (1 ms…5 s) | `0.001 × 10000^u` s (1 ms…10 s) | `0.001 × 10000^u` s |
+| T(u) | `0.001 × 5000^u` s (1 ms…5 s) | `0.001 × 10000^u` s (1 ms…10 s) | `0.001 × 10000^u` s |
 
 (End points SN. The exponential law is SCH: the IR3R01 time inputs are fed through a posistor-compensated exponential converter. With the pull-up, slider 5 gives 314 ms attack and 501 ms decay.)
 
