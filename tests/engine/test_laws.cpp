@@ -35,13 +35,13 @@ TEST_CASE("AC-E16.2 control stage", "[engine][E16]") {
   const double g[] = {0.0, 0.0000003, 0.002915, 0.015817, 0.096786, 0.206915, 0.431818, 1.0};
   for (int i = 0; i < 8; ++i) {
     INFO("u " << u[i]);
-    CHECK(law::ota(u[i]) == Catch::Approx(g[i]).margin(1e-6));
+    CHECK(law::ota(u[i]) == Catch::Approx(g[i]).margin(1e-6).epsilon(0.0));
   }
   CHECK(law::ota(0.0) == 0.0);
   CHECK(law::ota(-0.01) == 0.0);
   CHECK(law::ota(1.0) == 1.0);
   // Full scale: the current at v = 1 is 1 - kOtaVebFull.
-  CHECK(law::otaX(1.0) == Catch::Approx(1.0 - k::kOtaVebFull).margin(1e-12));
+  CHECK(law::otaX(1.0) == Catch::Approx(1.0 - k::kOtaVebFull).margin(1e-12).epsilon(0.0));
   // The Newton steps have converged: x + n ln(1 + x/s) gives back the drive v.
   const double n = k::kOtaSlope, s = law::otaS();
   double worst = 0.0;
