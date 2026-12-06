@@ -331,3 +331,7 @@ The delay time is `Td = 4 s × 2^(-9.8 (1 - u))`, u from the 6.8 kOhm pull-up po
 ## D-059 LFO RANDOM values are Gaussian (R-E11, AC-E11.1)
 
 A RANDOM value is `clamp(0.433 × (u1 + u2 + u3 + u4), -1, 1)`: four draws of the half's LFO generator per cycle, a standard deviation of 0.5 (D), clipped. Before, it was one uniform draw. The hardware samples its noise generator; the later pink-noise source is not modelled.
+
+## D-060 Half-wave tremolo (R-E9, AC-E9.2)
+
+`trem = 1 - d × g_delay × max(0, -lfo)` (`law::tremGain`) replaces the full-wave form. The level dips on the LFO's negative half and is flat on the positive half; the depths 0.3, 0.6, 1.0 (D) are unchanged, and the polarity is D. AC-E9.2 reads the VCA control value of the test interface; AC-E9.1 keeps measuring the audio path with a square LFO.

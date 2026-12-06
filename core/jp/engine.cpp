@@ -446,7 +446,7 @@ void Engine::updateVoiceControl(int vi, double stepSec) {
   v.kCur = kk;
   v.k = kk;
 
-  const double trem = 1.0 - k::kTremDepth[p.sw(W_VCA_LFO)] * gd * (1.0 - lfo) * 0.5;
+  const double trem = law::tremGain(k::kTremDepth[p.sw(W_VCA_LFO)], gd, lfo);
   v.vcaPrev = v.vcaCur;
   v.vcaCur = k::kVcaConstant * law::vcaLevelGain(s[B_VCA_LEVEL]) * trem * v.gdev * v.vel;
 
