@@ -731,4 +731,4 @@ Open with **SETTINGS** or `Alt`+`,`. Changes apply at once and are saved.
 | `state.bin` | Standalone: everything (bank, both sounds, settings). Written automatically. |
 | `bank.vjp8bank` | Standalone: a copy of the bank written beside `state.bin`, for you to keep or share. |
 
-*Written for VJP8 0.1.0, from its [specification](../SPEC.md) (v1.3). Slider-to-value figures are calculated from the specified engine laws; the recipe settings are suggestions to start from.*
+*Written for VJP8 0.1.1, from its [specification](../SPEC.md) (v1.4). Slider-to-value figures are calculated from the specified engine laws; the recipe settings are suggestions to start from.*
