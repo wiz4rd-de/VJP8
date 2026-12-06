@@ -51,7 +51,7 @@ POSITIONS = [0.0, 2.5, 5.0, 7.5, 10.0]
 
 
 def byte(pos):
-    """Slider position 0-10 to the byte the hardware reads (linear pots, §4.1)."""
+    """Slider position 0-10 to the byte the hardware reads (the byte is slider travel, R-E16)."""
     return int(pos * 25.5 + 0.5)
 
 
@@ -73,7 +73,7 @@ def steps():
     s = []
     for slope, name in ((1, "24"), (0, "12")):
         for pos in POSITIONS:
-            s.append(step(f"res-{name}-{pos:g}", "Resonance maximum and law; compensation", "k = 3.8 r^1.5; 0.23",
+            s.append(step(f"res-{name}-{pos:g}", "Resonance maximum and law; compensation", "k = 3.8 g(u); 0.23",
                           {**NOISE, "vcf_freq": byte(5), "vcf_res": byte(pos), "vcf_slope": slope},
                           [("peak_hz", "Hz"), ("peak_db_re_100hz", "dB")], "spectrum", (1.0, 4.5)))
     for kf in (0.0, 10.0):
@@ -82,18 +82,18 @@ def steps():
                           {**NOISE, "vcf_freq": byte(pos), "vcf_res": byte(7.5), "vcf_kf": byte(kf)},
                           [("peak_hz", "Hz")], "spectrum", (1.0, 4.5)))
     for pos in POSITIONS:
-        s.append(step(f"hpf-{pos:g}", "HPF range and law", "8 Hz ... 4 kHz, linear", {**NOISE, "hpf": byte(pos)},
+        s.append(step(f"hpf-{pos:g}", "HPF range and law", "8 Hz ... 4 kHz, linear in g(u)", {**NOISE, "hpf": byte(pos)},
                       [("corner_hz", "Hz")], "spectrum", (1.0, 4.5)))
     for pos in POSITIONS:
-        s.append(step(f"env-attack-{pos:g}", "Envelope law, attack shape", "exponential; target 1.5",
+        s.append(step(f"env-attack-{pos:g}", "Envelope law, attack shape", "1 ms ... 5 s through the pull-up pot; target 1.5",
                       {**TONE, "env2_a": byte(pos), "env2_d": 0, "env2_s": 255, "env2_r": 0},
                       [("rise_10_90_s", "s")], "envelope", None, ((1.5, 13.5, 60),), 15.0))
     for pos in POSITIONS:
-        s.append(step(f"env-decay-{pos:g}", "Envelope law (decay)", "exponential in the slider",
+        s.append(step(f"env-decay-{pos:g}", "Envelope law (decay)", "1 ms ... 10 s through the pull-up pot",
                       {**TONE, "env2_a": 0, "env2_d": byte(pos), "env2_s": 0, "env2_r": 0},
                       [("fall_90_10_s", "s")], "envelope", None, ((1.5, 13.5, 60),), 15.0))
     for pos in POSITIONS:
-        s.append(step(f"env-release-{pos:g}", "Envelope law (release)", "exponential in the slider",
+        s.append(step(f"env-release-{pos:g}", "Envelope law (release)", "1 ms ... 10 s through the pull-up pot",
                       {**TONE, "env2_a": 0, "env2_d": 0, "env2_s": 255, "env2_r": byte(pos)},
                       [("fall_90_10_s", "s")], "envelope", None, ((1.5, 4.5, 60),), 18.0))
     for note in (36, 96):
@@ -101,11 +101,11 @@ def steps():
                       {**TONE, "env2_a": 0, "env2_d": byte(7.5), "env2_s": 0, "env2_r": 0, "env2_kf": 1},
                       [("fall_90_10_s", "s")], "envelope", None, ((1.5, 13.5, note),), 15.0))
     for pos in POSITIONS:
-        long = pos == 0.0  # 0.05 Hz: 20 s per period
-        s.append(step(f"lfo-rate-{pos:g}", "LFO rate law", "0.05 ... 40 Hz, exponential",
+        long = pos == 0.0  # 0.034 Hz: 30 s per period
+        s.append(step(f"lfo-rate-{pos:g}", "LFO rate law", "0.0337 ... 30 Hz, 9.8 octaves",
                       {**TONE, "lfo_rate": byte(pos), "lfo_wave": 2, "vca_lfo": 3},
-                      [("hz", "Hz")], "modrate", (0.5, 42.0 if long else 12.0),
-                      ((1.5, 44.5 if long else 14.5, 60),), 45.0 if long else 15.0))
+                      [("hz", "Hz")], "modrate", (0.5, 62.0 if long else 12.0),
+                      ((1.5, 64.5 if long else 14.5, 60),), 65.0 if long else 15.0))
     for rng in (0, 3):
         for note in (36, 48, 60, 72, 84, 96):
             s.append(step(f"pitch-{SWITCH_TEXT['vco1_range'][rng].strip(chr(39))}-{note}", "VCO errors after tuning",
@@ -125,15 +125,15 @@ def steps():
 
 # §15.4 rows that are not measured from these recordings.
 MANUAL = [
-    ("Slider laws are the identity", "§4.1", "Voltages at the module-controller test points, or a firmware disassembly"),
+    ("No firmware table between pot and DAC", "R-E16", "Voltage at TP2 while VCF CUTOFF is moved through 0, 2.5, 5, 7.5, 10"),
     ("VCF LFO, bender and pad depths", "3 octaves each", "Peak frequency at the LFO extremes, lever at both ends"),
-    ("LFO delay fade", "0.2 s", "Vibrato onset at delay 5 and 10"),
+    ("LFO delay span, onset and fade", "9.8 octaves; onset at 0.12 Td; linear", "Vibrato onset and time to full depth at delay 0, 5, 10"),
     ("LOW FREQ range", "2.04 Hz at 8'", "VCO-2 pulse at PWM 0 in LOW through cross mod; period at 16', 8', 4', 2'"),
-    ("Cross-mod polarity and law", "bipolar, linear", "VCO-1 pitch with VCO-2 in LOW at cross mod 2.5, 5, 7.5, 10"),
+    ("Cross-mod polarity and law", "bipolar; g(u) anchored at slider 5", "VCO-1 pitch with VCO-2 in LOW at cross mod 2.5, 5, 7.5, 10"),
     ("PWM in LFO and ENV-1 modes", "square <-> limit; signed envelope", "Scope the pulse at PWM 10 in each mode"),
     ("Waveform polarities; sine and triangle purity", "R-E5", "Scope VCO-1 and VCO-2 with sync on"),
-    ("VCA LFO MOD depths", "0.3, 0.6, 1.0", "Tremolo depth at positions 1-3 with a square LFO"),
-    ("Bender range, pad rise time, portamento range", "1500 cents; 3 s; 2 ms...1.5 s", "Lever, rise 10, glides"),
+    ("VCA LFO MOD depths", "0.3, 0.6, 1.0; dips on the negative half", "Tremolo depth at positions 1-3 with a square LFO"),
+    ("Bender range, pad rise time, portamento range", "1500 cents; audio taper, tau 7 ms ... 1.1 s; 2 ms...1.5 s", "Lever, rise 10, glides"),
     ("VCO errors 15 minutes after TUNE", "R-E14", "Repeat the pitch steps 15 minutes later"),
     ("Other voice deviations and LFO matching", "R-E14", "Per-voice level, cutoff and envelope times"),
     ("Assignment details", "§7.2", "Scripted note patterns in test mode and normal mode"),

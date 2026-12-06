@@ -347,3 +347,7 @@ The VCA gain is `max(0, e2 - 0.06)/0.94` in ENV-2 (`law::vcaEnvGain`, `kVcaEnvTh
 ## D-063 Default bank re-voiced for the corrected slider laws (§15.3, §14)
 
 The seven original patches keep their engine values (times, depths, rates) under the laws of SPEC v1.4: the affected bytes were converted by inverting the new laws, nothing was redesigned. `banks/vjp8-default.vjp8bank` and `core/src/default_bank_data.h` regenerated; AC-E1.3 goldens regenerated (native = WASM).
+
+## D-064 User guide and capture protocol text follow SPEC v1.4 (docs)
+
+The guide's reference values and the five recipes were converted to the corrected slider laws (same sounds, new settings), and it now says that depth and level controls do nothing below about 1.2. The capture protocol's "constants" texts name the new laws, and its slowest LFO step is longer (30 s per period).
