@@ -54,10 +54,12 @@ RUN set -eux; \
     chmod -R a+rwX "$PLAYWRIGHT_BROWSERS_PATH"; \
     rm -rf /var/lib/apt/lists/* /root/.npm
 
-# Any uid: a home for it (docker.sh mounts a named volume here), a passwd entry added by the
-# entrypoint (so tools that look the user up work), and git trusting the mounted checkout. There is
-# no sudo at run time: system packages belong in this file (or tools/ci/linux_deps.sh).
+# Any uid: an empty home (the root-run steps above leave caches there; docker.sh mounts a named
+# volume here), a passwd entry added by the entrypoint (so tools that look the user up work), and git
+# trusting the mounted checkout. There is no sudo at run time: system packages belong in this file
+# (or tools/ci/linux_deps.sh).
 RUN set -eux; \
+    rm -rf /home/dev; \
     mkdir -p /home/dev /tmp/.X11-unix; \
     chmod 1777 /home/dev /tmp/.X11-unix; \
     chmod 666 /etc/passwd /etc/group; \
