@@ -18,7 +18,7 @@ Before a pull request into `develop`, the whole local gate must pass:
 - macOS: `tools/gate.sh`
 - Linux: `tools/dev/docker.sh tools/gate.sh`
 
-It prints a summary and writes one log per step to `build-gate-logs/`. It takes about 30 minutes on the Linux machine. Single tests while editing: `build/tests/vjp8_tests "<name pattern>"` (on Linux, through `tools/dev/docker.sh`).
+It prints a summary and writes one log per step to `build-gate-logs/`. It takes about 10 minutes on the Linux machine (D-072). Single tests while editing: `build/tests/vjp8_tests "<name pattern>"` (on Linux, through `tools/dev/docker.sh`).
 
 What only one machine checks:
 
