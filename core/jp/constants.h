@@ -17,7 +17,6 @@ constexpr int kControlStep = 32;                 // host samples per control ste
 constexpr double kCornerClampRatio = 0.45;       // filter corners and VCO frequency clamp at 0.45 x rate (spec)
 constexpr double kTauSmoothLfoRate = 0.00025;    // s, B0 smoothing (SCH: C9 0.47 uF x 528 Ohm = 15 kOhm || 560 Ohm posistor || 27 kOhm || ~245 kOhm)
 constexpr double kTauSmoothDefault = 0.010;      // s, other bytes (SCH: 1 kOhm, 10 uF)
-constexpr double kTauSmoothEnvTimes = 0.010;     // s, envelope time bytes B16-B19 except S, B20-B23 except S (D)
 constexpr double kDenormalOffset = 1e-20;        // added + / - on even / odd control steps (spec, R-E15)
 
 // ---------------------------------------------------------------- slider laws (R-E16)

@@ -379,3 +379,7 @@ The full gate on `develop` in that image found AC-P4.1 ("every tooltip engine va
 ## D-070 LFO rate smoothing τ = 0.25 ms (R-E1, AC-E1.2; supersedes the capacitor of D-067)
 
 C9 on the LFO rate line is 0.47 uF (p.13; p.46 ".47/50"; p.48 lists no change), not 10 uF. With the 528 Ohm it sees (15 kOhm || 560 Ohm posistor R77 || 27 kOhm || about 245 kOhm), τ = 0.248 ms (SCH): `kTauSmoothLfoRate` 0.0053 → 0.00025. D-067's resistance reading stands; its capacitor value and its 5.3 ms are superseded. At 44.1-96 kHz the control step is longer than τ, so AC-E1.2 checks B0 against the exact one-pole value after each of 8 control steps instead of reading a 63 % time. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-071 Envelope A, D, R times are not smoothed (R-E1, R-E10, AC-E1.2)
+
+The A, D and R bytes of both envelopes take their voltage byte at each control step without a low-pass: on both controller boards their sample-and-hold outputs go straight to the module, and the IR3R01 time inputs (p.16) have series resistors only (22 k, 19 k, 19 k), no capacitor (SCH). `kTauSmoothEnvTimes` (D, 10 ms) is removed; the sustain bytes keep τ = 10 ms. AC-E1.2 checks that the times change at the next control boundary. AC-E1.3 goldens regenerated (native = WASM).

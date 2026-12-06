@@ -275,21 +275,22 @@ void Engine::controlStep() {
 
   const double aLfoRate = 1.0 - fm::exp(-stepSec / k::kTauSmoothLfoRate);
   const double aDefault = 1.0 - fm::exp(-stepSec / k::kTauSmoothDefault);
-  const double aEnvTime = 1.0 - fm::exp(-stepSec / k::kTauSmoothEnvTimes);
 
   for (int h = 0; h < 2; ++h) {
     HalfDsp& hd = halves[h];
     hd.ctl = *in_->patch[h];  // switch fields and B6 change at the control boundary
     const Patch& p = hd.ctl;
-    // Control-voltage smoothing (R-E1): B6 is not smoothed.
+    // Control-voltage smoothing (R-E1): B6 and the envelope times A, D, R are not smoothed.
     for (int i = 0; i < kNumBytes; ++i) {
       if (i == B_VCO2_RANGE) {
         hd.smooth[i] = p.b[i];
         continue;
       }
-      double a = aDefault;
-      if (i == B_LFO_RATE) a = aLfoRate;
-      else if (i >= B_ENV1_A && i != B_ENV1_S && i != B_ENV2_S) a = aEnvTime;
+      if (i >= B_ENV1_A && i != B_ENV1_S && i != B_ENV2_S) {  // B16, B17, B19, B20, B21, B23
+        hd.smooth[i] = law::volt(i, p.b[i]);
+        continue;
+      }
+      const double a = i == B_LFO_RATE ? aLfoRate : aDefault;
       hd.smooth[i] += (law::volt(i, p.b[i]) - hd.smooth[i]) * a + dcOff_;
     }
     // LFO (R-E11): the value of this step, then the phase advances to the next step.
