@@ -130,10 +130,12 @@ def steps():
         s.append(step(f"lfo-delay-{pos:g}", "LFO delay: span, onset threshold, fade shape",
                       "Td 4.5 ms ... 4 s (9.8 octaves); onset at 0.12 Td; linear",
                       {**TONE, **square_lfo, "lfo_rate": byte(7), "vco_lfo": byte(5), "lfo_delay": byte(pos)},
-                      [("vib_onset_s", "s"), ("vib_full_s", "s"), ("t10_s", "s"), ("t90_s", "s")], "moddelay",
+                      [("vib_onset_s", "s"), ("vib_full_s", "s"), ("t10_s", "s"), ("t50_s", "s"),
+                       ("t90_s", "s")], "moddelay",
                       (0.0, 8.0), ((1.5, 9.5, 60),), 10.0))
     for pos in (1, 2, 3):
-        # VCO LFO MOD 1.5 (+/-32 cents) marks the LFO's sign: loud_cents > 0 means the level dips on the negative half.
+        # VCO LFO MOD 1.5 (+/-32 cents) marks the LFO's sign: loud_cents > 0 means the level dips on the negative
+        # half. The centre pitch comes from the quiet half; at position 3 (silent) from the nominal 261.626 Hz.
         s.append(step(f"tremolo-{pos}", "VCA LFO MOD depths and polarity",
                       "0.3, 0.6, 1.0; dips on the LFO's negative half (loud half at +32 cents)",
                       {**TONE, **square_lfo, "lfo_rate": byte(5), "vca_lfo": pos, "vco_lfo": byte(1.5)},
@@ -148,6 +150,7 @@ def steps():
 MANUAL = [
     ("No firmware table between pot and DAC", "R-E16", "Voltage at TP2 while VCF CUTOFF is moved through 0, 2.5, 5, 7.5, 10"),
     ("VCA envelope threshold", "0.06", "Level of a slow release against ENV-2 at TP7"),
+    ("LFO delay at slider 0", "4.5 ms; onset at 0.54 ms", "Scope the vibrato onset at delay 0 (the lfo-delay steps resolve about 20 ms)"),
     ("VCF LFO, bender and pad depths", "3 octaves each", "Peak frequency at the LFO extremes, lever at both ends"),
     ("LOW FREQ range", "2.04 Hz at 8'", "VCO-2 pulse at PWM 0 in LOW through cross mod; period at 16', 8', 4', 2'"),
     ("Cross-mod polarity and law", "bipolar; g(u) anchored at slider 5", "VCO-1 pitch with VCO-2 in LOW at cross mod 2.5, 5, 7.5, 10"),

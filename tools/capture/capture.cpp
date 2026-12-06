@@ -12,7 +12,8 @@
 //   perf <PerfId name> <value>       performance setting, e.g. "perf Assign 0"
 //   note <on s> <off s> <note> <velocity>
 // Measurement windows (start, dur) are seconds after the onset: the first sample whose level reaches
-// -40 dB relative to the recording's peak; ref_hz is the note's nominal pitch (modlevel only).
+// -40 dB relative to the recording's peak; ref_hz is the note's nominal pitch (modlevel, used when
+// the quiet half of the tremolo is silent).
 // Results are printed as name=value lines.
 #include <algorithm>
 #include <cmath>
@@ -351,11 +352,15 @@ int measure(const std::string& kind, int argc, char** argv) {
   } else if (kind == "moddelay") {
     // LFO delay of a square-LFO vibrato on a note after silence. The full depth comes from the two
     // pitch plateaus of the last 1.5 s of the window; the deviation of each window from their
-    // centre, as a fraction of the full depth, ramps from 0 to 1. t10/t90: first windows at 10 % and
-    // 90 % of the full depth; vib_onset/vib_full: the straight line through those two points at 0 and 100 %
-    // (for a linear fade, the start of the vibrato and the time to full depth). Times are seconds
-    // after the onset (note-on), at the 5 ms resolution of the track.
-    const Track tr = trackOf(w, off, n);
+    // centre, as a fraction of the full depth, ramps from 0 to 1. t10/t50/t90: first windows at 10 %,
+    // 50 % and 90 % of the full depth (t50 against the mean of t10 and t90 shows the fade's shape);
+    // vib_onset/vib_full: the straight line through t10 and t90 at 0 and 100 % (for a linear fade,
+    // the start of the vibrato and the time to full depth). Times are seconds after the onset
+    // (note-on), at the 5 ms resolution of the track. The track starts 5 ms after the onset: a
+    // window over the attack edge counts it as a crossing and reads a false pitch.
+    const size_t first = onsetOf(w.x) + static_cast<size_t>(0.005 * w.fs);
+    const size_t skip = std::min(n, first > off ? first - off : 0);
+    const Track tr = trackOf(w, off + skip, n - skip);
     if (tr.t.empty()) fail("the window is shorter than one track window");
     std::vector<double> tail;
     for (size_t i = 0; i < tr.t.size(); ++i)
@@ -364,32 +369,39 @@ int measure(const std::string& kind, int argc, char** argv) {
     plateaus(tail, lo, hi);
     const double centre = std::sqrt(lo * hi), half = 600.0 * std::log2(hi / lo);
     if (half < 1.0) fail("no vibrato at the end of the window");
-    double t10 = -1.0, t90 = -1.0;
+    double t10 = -1.0, t50 = -1.0, t90 = -1.0;
     for (size_t i = 0; i < tr.t.size() && t90 < 0.0; ++i) {
       if (tr.hz[i] <= 0.0) continue;
       const double dev = std::fabs(1200.0 * std::log2(tr.hz[i] / centre)) / half;
       if (t10 < 0.0 && dev >= 0.1) t10 = tr.t[i];
+      if (t50 < 0.0 && dev >= 0.5) t50 = tr.t[i];
       if (dev >= 0.9) t90 = tr.t[i];
     }
     if (t10 < 0.0 || t90 < 0.0) fail("the vibrato does not reach full depth");
     const double ext = (t90 - t10) / 8.0;
-    std::printf("vib_onset_s=%.4f\nvib_full_s=%.4f\nt10_s=%.4f\nt90_s=%.4f\nhalf_depth_cents=%.3f\n",
-                std::max(0.0, t10 - ext), t90 + ext, t10, t90, half);
+    std::printf("vib_onset_s=%.4f\nvib_full_s=%.4f\nt10_s=%.4f\nt50_s=%.4f\nt90_s=%.4f\nhalf_depth_cents=%.3f\n",
+                std::max(0.0, t10 - ext), t90 + ext, t10, t50, t90, half);
   } else if (kind == "modlevel") {
     // Square-LFO tremolo of a held note: the two level plateaus of the short-time level track and
-    // their distance. With ref_hz (the note's nominal pitch) and a small vibrato on the same LFO as a
-    // marker of its sign, loud_cents is the median pitch of the loud windows against ref_hz: positive
-    // when the level stays up on the pitch-up (positive) half of the LFO, so it dips on the negative half.
+    // their distance. A small vibrato on the same LFO marks its sign: loud_cents is the median pitch
+    // of the loud windows against the centre pitch, positive when the level stays up on the pitch-up
+    // (positive) half of the LFO, so it dips on the negative half. The centre is the geometric mean
+    // of the loud and the quiet half's pitch while the quiet half is within 40 dB of the loud one;
+    // below that (VCA LFO MOD 3 silences it) it is ref_hz, the note's nominal pitch.
     const Track tr = trackOf(w, off, n);
     double lo = 0.0, hi = 0.0;
     plateaus(tr.db, lo, hi);
     std::printf("hi_dbfs=%.3f\nlo_dbfs=%.3f\ndepth_db=%.3f\n", hi, lo, hi - lo);
-    if (argc > 6) {
-      std::vector<double> loud;
-      for (size_t i = 0; i < tr.t.size(); ++i)
-        if (tr.db[i] >= 0.5 * (lo + hi) && tr.hz[i] > 0.0) loud.push_back(tr.hz[i]);
-      std::printf("loud_cents=%.3f\n", loud.empty() ? 0.0 : 1200.0 * std::log2(median(loud) / std::atof(argv[6])));
+    std::vector<double> loud, quiet;
+    for (size_t i = 0; i < tr.t.size(); ++i) {
+      if (tr.hz[i] <= 0.0) continue;
+      if (std::fabs(tr.db[i] - hi) < 0.25 * (hi - lo)) loud.push_back(tr.hz[i]);
+      else if (std::fabs(tr.db[i] - lo) < 0.25 * (hi - lo)) quiet.push_back(tr.hz[i]);
     }
+    double centre = 0.0;
+    if (hi - lo < 40.0 && !quiet.empty()) centre = std::sqrt(median(loud) * median(quiet));
+    else if (argc > 6) centre = std::atof(argv[6]);
+    if (!loud.empty() && centre > 0.0) std::printf("loud_cents=%.3f\n", 1200.0 * std::log2(median(loud) / centre));
   } else {
     fail("unknown measurement " + kind);
   }
