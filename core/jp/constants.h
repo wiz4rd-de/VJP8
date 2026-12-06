@@ -97,8 +97,8 @@ constexpr double kEnvDampedRelease = 0.001;      // s, POLY 2 damped release (D)
 constexpr double kFreeLevel = 0.001;             // a voice is free when ENV-2 < 0.001 with the gate off (spec)
 
 // ---------------------------------------------------------------- LFO (R-E11)
-constexpr double kLfoMinHz = 0.05;               // (SN)
-constexpr double kLfoRatio = 800.0;              // 0.05 ... 40 Hz, exponential law (D)
+constexpr double kLfoMaxHz = 30.0;               // rate at slider 10: 3 cycles in 100 ms (SN, calibration)
+constexpr double kLfoSpanOct = 9.8;              // exponential converter span over the slider (SCH: 15 kOhm into the 560 Ohm posistor)
 constexpr double kLfoDelayMax = 4.0;             // s (SN)
 constexpr double kLfoDelayFade = 0.2;            // s, linear fade after the delay (D)
 

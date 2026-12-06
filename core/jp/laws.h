@@ -45,7 +45,7 @@ inline double volt(int field, double byte) {
 }
 
 // ---------------------------------------------------------------- LFO (R-E11)
-inline double lfoRateHz(double b) { return k::kLfoMinHz * fm::pow(k::kLfoRatio, b / 255.0); }  // before ldev
+inline double lfoRateHz(double b) { return k::kLfoMaxHz * fm::exp2(-k::kLfoSpanOct * (1.0 - b / 255.0)); }  // before ldev
 inline double lfoDelaySec(double b) { return k::kLfoDelayMax * b / 255.0; }
 
 // ---------------------------------------------------------------- VCO (R-E4, R-E5)

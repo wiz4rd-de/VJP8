@@ -41,8 +41,8 @@ TEST_CASE("AC-P4.1 core: value and engine texts for bytes 0, 128 and 255", "[for
   CHECK(engineText(patchCtl(B_VCF_FREQ), 102) == "442 Hz");
   CHECK(engineText(patchCtl(B_ENV1_A), 128) == "314 ms");
   CHECK(engineText(patchCtl(B_ENV2_D), 128) == "501 ms");
-  CHECK(engineText(patchCtl(B_LFO_RATE), 0) == "0.0500 Hz");
-  CHECK(engineText(patchCtl(B_LFO_RATE), 255) == "40.0 Hz");
+  CHECK(engineText(patchCtl(B_LFO_RATE), 0) == "0.0337 Hz");
+  CHECK(engineText(patchCtl(B_LFO_RATE), 255) == "30.0 Hz");
   CHECK(engineText(patchCtl(B_HPF), 0) == "8.00 Hz");
   CHECK(engineText(patchCtl(B_HPF), 255) == "4000 Hz");
   CHECK(engineText(patchCtl(B_HPF), 64) == "602 Hz");

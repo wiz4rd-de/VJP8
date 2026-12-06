@@ -288,7 +288,7 @@ TEST_CASE("AC-E4.3 pitch modulation, bend and master tune", "[engine][E4]") {
     Rig r(96000.0);
     r.setB(B_VCO_LFO, 255);
     r.setW(W_LFO_WAVE, 2);
-    r.setB(B_LFO_RATE, 0);
+    r.setB(B_LFO_RATE, 15);
     r.setW(W_MOD_DEST, dest);
     r.play(0, 60);
     r.seconds(1.0);
@@ -344,7 +344,7 @@ TEST_CASE("AC-E4.5 VCO LFO MOD law", "[engine][E4]") {
     Rig r(48000.0);
     r.setB(B_VCO_LFO, bytes[i]);
     r.setW(W_LFO_WAVE, 2);
-    r.setB(B_LFO_RATE, 0);  // a slow square: about 10 s per half
+    r.setB(B_LFO_RATE, 15);  // a slow square: about 10 s per half
     r.play(0, 60);
     r.seconds(1.0);
     // VCO-2 over the same second as VCO-1.
@@ -463,7 +463,7 @@ TEST_CASE("AC-E5.2 pulse width", "[engine][E5]") {
       r.setW(W_PWM_MODE, 0);
       r.setB(B_PWM, 255);
       r.setW(W_LFO_WAVE, 2);
-      r.setB(B_LFO_RATE, 0);
+      r.setB(B_LFO_RATE, 15);
       r.play(0, 60);
       r.seconds(1.0);
       std::vector<double> a, b;
