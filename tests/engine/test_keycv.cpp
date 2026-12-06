@@ -370,6 +370,24 @@ TEST_CASE("AC-E4.5 VCO LFO MOD law", "[engine][E4]") {
   }
 }
 
+TEST_CASE("AC-E4.6 VCO ENV MOD law", "[engine][E4]") {
+  const int bytes[3] = {0, 18, 128};
+  const double wants[3] = {0.0, 0.0, 1670.6};
+  for (int i = 0; i < 3; ++i) {
+    Rig r(48000.0);
+    r.setB(B_VCO_ENV, bytes[i]);
+    r.eng->voices[0].env[0].force = true;
+    r.eng->voices[0].env[0].forced = 1.0;
+    r.play(0, 60);
+    r.seconds(1.0);
+    const double c = cents(meanFreq(r, 0, 0, 1.0), refPitch(24));
+    const double c2 = cents(meanFreq(r, 0, 1, 1.0), refPitch(24));
+    INFO("byte " << bytes[i] << " vco1 " << c << " vco2 " << c2);
+    CHECK(std::fabs(c - wants[i]) <= 3.0);
+    CHECK(std::fabs(c2 - wants[i]) <= 3.0);
+  }
+}
+
 TEST_CASE("AC-E4.4 LOW FREQ VCO-2 as a cross-mod source", "[engine][E4]") {
   for (int note : {36, 96}) {
     Rig r(48000.0);

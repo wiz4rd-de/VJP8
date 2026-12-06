@@ -283,3 +283,7 @@ The engine converts each patch byte to its voltage byte (`law::volt`) at the con
 ## D-047 VCO LFO MOD through its pot network and the control stage (R-E4, R-E16, AC-E4.5)
 
 `law::volt` gives B2 the loaded-pot curve (560 Ohm under the pot, 4.7 kOhm wiper to ground) and `law::vcoLfoModOct` passes the result through `law::ota`. Bytes 0-27 give no vibrato, byte 38 (slider 1.5) ±32.3 cents, byte 255 ±1200 cents as before. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-048 VCO ENV MOD through its pot network and the control stage (R-E4, R-E16, AC-E4.6)
+
+`law::volt` gives B3 the curve of a pot with 560 Ohm under it and `law::vcoEnvModOct` passes the result through `law::ota`. Bytes 0-18 give no pitch change, byte 128 gives 1.3922 octaves, byte 255 gives 3 octaves as before. AC-E1.3 goldens regenerated (native = WASM).
