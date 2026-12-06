@@ -71,8 +71,7 @@ constexpr double kVcfVsat = 1.27;                // stage saturation (SCH: 122 x
 constexpr double kVcfVfb = 0.70;                 // feedback saturation (SCH: 67.7 x 52 mV)
 constexpr double kVcfFbCouplingHz = 3.4;         // AC coupling of the resonance loop (SCH: 0.47 uF, 100 kOhm)
 constexpr double kResCompensation = 0.23;        // g_in = 0.4533 (1 + 0.23 k) (D, VJN6 model)
-constexpr double kResMax = 3.8;                  // k = 3.8 r^1.5 kdev (D)
-constexpr double kResExponent = 1.5;             // (D)
+constexpr double kResMax = 3.8;                  // k = 3.8 g(u) kdev: maximum (D), control stage of R-E16
 constexpr double kVcfBaseHz = 36.80;             // fc at byte 0, key follow term 0 (D, from SN span and tuning point)
 constexpr double kVcfSpanOct = 8.966;            // cutoff span (SN)
 constexpr double kVcfEnvOct = 6.0;               // full VCF ENV MOD (SN)
