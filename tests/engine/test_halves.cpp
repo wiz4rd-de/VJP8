@@ -30,14 +30,17 @@ double lfoRandomWant(fm::XorShift32& g) {
 double measureLfo(Rig& r, int half, double periods, double f) {
   const double dt = k::kControlStep / r.fs;
   double cycles = 0.0, prev = r.eng->halves[half].lfoPhase;
-  const long steps = static_cast<long>(periods / f / dt);
-  for (long s = 0; s < steps; ++s) {
+  // Round up, and keep going until at least `periods` full periods of the actual (deviated) rate have passed.
+  const long minSteps = static_cast<long>(std::ceil(periods / f / dt));
+  long steps = 0;
+  while (steps < minSteps || cycles < periods) {
     r.render(k::kControlStep);
     double ph = r.eng->halves[half].lfoPhase;
     double d = ph - prev;
     if (d < 0) d += 1.0;
     cycles += d;
     prev = ph;
+    ++steps;
   }
   return cycles / (steps * dt);
 }
@@ -55,7 +58,7 @@ TEST_CASE("AC-E11.1 LFO rates, shapes and the random sequence", "[engine][E11]")
   for (int byte : {0, 128, 255}) {
     Rig r(44100.0);
     r.setB(B_LFO_RATE, byte);
-    r.seconds(3.0);  // well past the 5 ms smoothing
+    r.seconds(3.0);  // well past the 5.3 ms smoothing
     const double want = byte == 0 ? 0.03365 : (byte == 128 ? 1.0183 : 30.0);
     const double f = measureLfo(r, kUpper, 10.0, want);
     INFO("byte " << byte << " f " << f);

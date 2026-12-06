@@ -89,6 +89,11 @@ TEST_CASE("AC-E9.1 VCA level, tremolo and velocity", "[engine][E9]") {
 }
 
 TEST_CASE("AC-E9.2 half-wave tremolo with a sine LFO", "[engine][E9]") {
+  // The depths below come from the engine's own table: pin the table itself to R-E9.
+  CHECK(k::kTremDepth[0] == 0.0);
+  CHECK(k::kTremDepth[1] == 0.3);
+  CHECK(k::kTremDepth[2] == 0.6);
+  CHECK(k::kTremDepth[3] == 1.0);
   for (int pos = 0; pos < 4; ++pos) {
     Rig r(48000.0);
     r.setW(W_LFO_WAVE, 0);

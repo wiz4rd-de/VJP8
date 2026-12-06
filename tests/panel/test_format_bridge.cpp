@@ -73,6 +73,7 @@ TEST_CASE("AC-P4.1 core: value and engine texts for bytes 0, 128 and 255", "[for
   CHECK(engineText(patchCtl(B_MIX), 128) == "VCO-1 43 % \xC2\xB7 VCO-2 43 %");
   CHECK(engineText(Ctl::Porta, 0) == "off");
   CHECK(engineText(Ctl::ModRise, 0) == "22 ms");
+  CHECK(engineText(Ctl::ModRise, 128) == "521 ms");
   CHECK(engineText(Ctl::ModRise, 255) == "3.32 s");
   CHECK(engineText(Ctl::Volume, 0) == "-inf dB");
   CHECK(engineText(Ctl::ArpRate, 128) == "4.50 steps/s");
