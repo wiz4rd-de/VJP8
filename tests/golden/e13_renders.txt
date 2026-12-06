@@ -15,5 +15,5 @@ slot6_poly1 2786df3b2cc83487
 slot6_unison 2bcb4dee5a397d87
 slot7_poly1 dd753b2bc5839807
 slot7_unison 1dec2d0f110bbd8f
-slot8_poly1 2d72d61a017e79e7
-slot8_unison 3c475b7b43511c6f
+slot8_poly1 c0f408265b874bbf
+slot8_unison c73c362f3db54e67

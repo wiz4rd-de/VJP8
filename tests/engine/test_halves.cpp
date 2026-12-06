@@ -2,6 +2,7 @@
 // R-E1 oversampling change, R-E9 velocity through note-ons.
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
 #include <cmath>
 
 #include "jp/laws.h"
@@ -121,25 +122,33 @@ TEST_CASE("AC-E11.2 LFO delay", "[engine][E11]") {
   r.setB(B_LFO_DELAY, 255);
   r.seconds(1.5);
   const double dt = k::kControlStep / r.fs;
-  auto zeroTime = [&]() {
-    // control steps while g_delay stays 0, then the time to reach 1
-    long zero = 0, ramp = 0;
-    while (r.eng->halves[kUpper].gDelay == 0.0 && zero < 1000000) {
+  struct Ramp {
+    double lastZero = -1.0, firstOne = -1.0, worst = 0.0;
+  };
+  // Steps one control step at a time from the trigger, t counted from it, for at most 6 s.
+  auto ramp = [&]() {
+    Ramp m;
+    for (long n = 1; n * dt < 6.0; ++n) {
       r.render(k::kControlStep);
-      ++zero;
+      const double t = n * dt, g = r.eng->halves[kUpper].gDelay;
+      if (g == 0.0) {
+        m.lastZero = t;
+      } else if (g == 1.0) {
+        m.firstOne = t;
+        break;
+      } else {
+        m.worst = std::max(m.worst, std::abs(g - (t / 4.0 - 0.12) / 0.88));
+      }
     }
-    while (r.eng->halves[kUpper].gDelay < 1.0 && ramp < 1000000) {
-      r.render(k::kControlStep);
-      ++ramp;
-    }
-    return std::pair<double, double>(zero * dt, ramp * dt);
+    return m;
   };
   CHECK(r.eng->halves[kUpper].gDelay == 1.0);  // before the first trigger
   r.key(60);
   r.render(1);
-  auto t = zeroTime();
-  CHECK(t.first == Catch::Approx(4.0).margin(0.02));
-  CHECK(t.second == Catch::Approx(0.2).margin(0.02));
+  Ramp m = ramp();
+  CHECK(m.lastZero == Catch::Approx(0.48).margin(0.02));
+  CHECK(m.firstOne == Catch::Approx(4.0).margin(0.02));
+  CHECK(m.worst <= 0.01);
   // A second note while the first is held does not restart it.
   r.key(64);
   r.render(k::kControlStep * 2);
@@ -151,14 +160,14 @@ TEST_CASE("AC-E11.2 LFO delay", "[engine][E11]") {
   r.key(67);
   r.render(1);
   CHECK(r.eng->halves[kUpper].gDelay == 0.0);
-  t = zeroTime();
-  CHECK(t.first == Catch::Approx(4.0).margin(0.02));
-  // Delay 0: 1 at all times.
+  m = ramp();
+  CHECK(m.firstOne == Catch::Approx(4.0).margin(0.02));
+  // Delay 0: a 4.5 ms ramp, so 1 from the 11th control step on (7 ms).
   Rig r0(48000.0);
   r0.key(60);
-  for (int s = 0; s < 2000; ++s) {
+  for (int s = 1; s <= 2000; ++s) {
     r0.render(k::kControlStep);
-    REQUIRE(r0.eng->halves[kUpper].gDelay == 1.0);
+    if (s >= 11) REQUIRE(r0.eng->halves[kUpper].gDelay == 1.0);
   }
 }
 
