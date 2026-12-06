@@ -1,6 +1,7 @@
 // R-E9 VCA and R-E10 envelopes.
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
 #include <cmath>
 
 #include "jp/laws.h"
@@ -85,6 +86,34 @@ TEST_CASE("AC-E9.1 VCA level, tremolo and velocity", "[engine][E9]") {
     CHECK(g.meanGain(0, g.y.size()) == Catch::Approx(std::pow(vel / 127.0, k::kVelocityExponent)).epsilon(0.01));
   }
   CHECK(Engine::velocityGain(64, false) == 1.0);
+}
+
+TEST_CASE("AC-E9.2 half-wave tremolo with a sine LFO", "[engine][E9]") {
+  for (int pos = 0; pos < 4; ++pos) {
+    Rig r(48000.0);
+    r.setW(W_LFO_WAVE, 0);
+    r.setW(W_VCA_LFO, pos);
+    r.play(0, 60);
+    r.seconds(1.0);
+    const double d = k::kTremDepth[pos];
+    const long steps = static_cast<long>(std::floor(8.0 / law::lfoRateHz(128.0) * r.fs / k::kControlStep));
+    double gMin = 1e9, gSum = 0.0, worst = 0.0;
+    for (long n = 0; n < steps; ++n) {
+      r.render(k::kControlStep);
+      const double lfo = r.eng->halves[kUpper].lfo;
+      // With the test patch LEVEL, the voice deviation and the velocity gain are all 1.
+      const double g = r.eng->voices[0].vcaCur / k::kVcaConstant;
+      const double expect = lfo < 0.0 ? 1.0 + d * lfo : 1.0;
+      worst = std::max(worst, std::fabs(g - expect));
+      gMin = std::min(gMin, g);
+      gSum += g;
+    }
+    const double gMean = gSum / static_cast<double>(steps);
+    INFO("position " << pos << " steps " << steps << " min " << gMin << " mean " << gMean << " worst " << worst);
+    CHECK(worst <= 1e-9);
+    CHECK(gMin == Catch::Approx(1.0 - d).epsilon(0.01).margin(pos == 3 ? 0.01 : 0.0));
+    CHECK(gMean == Catch::Approx(1.0 - d / kPi).epsilon(0.01));
+  }
 }
 
 namespace {
