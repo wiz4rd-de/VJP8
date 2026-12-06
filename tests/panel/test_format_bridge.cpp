@@ -57,6 +57,8 @@ TEST_CASE("AC-P4.1 core: value and engine texts for bytes 0, 128 and 255", "[for
   CHECK(engineText(patchCtl(B_VCF_RES), 255) == "3.80");
   CHECK(engineText(patchCtl(B_VCF_KF), 255) == "120 %");
   CHECK(engineText(patchCtl(B_PWM), 255) == "99 %");
+  CHECK(engineText(patchCtl(B_PWM), 128) == "71 %");
+  CHECK(engineText(patchCtl(B_PWM), 30) == "50 %");
   CHECK(engineText(patchCtl(B_MIX), 128) == "VCO-1 50 % \xC2\xB7 VCO-2 50 %");
   CHECK(engineText(Ctl::Porta, 0) == "off");
   CHECK(engineText(Ctl::Volume, 0) == "-inf dB");
