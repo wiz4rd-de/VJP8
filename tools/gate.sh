@@ -52,7 +52,7 @@ run() {
     failed=1
     return
   fi
-  printf '%-14s ...\r' "$name"
+  if [ -t 1 ]; then printf '%-14s ...\r' "$name"; fi
   local t0=$SECONDS rc
   bash -c "$*" > "$logs/$name.log" 2>&1
   rc=$?
