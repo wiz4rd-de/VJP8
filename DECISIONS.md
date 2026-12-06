@@ -311,3 +311,7 @@ The mixer uses `law::mixVco1 = g(1 - m)` and `law::mixVco2 = g(m)`; the voice ke
 ## D-054 VCF ENV MOD, LFO MOD and KEY FOLLOW through the control stage (R-E8, R-E16, AC-E8.2, AC-E8.5)
 
 `law::vcfEnvOct`, `law::vcfLfoOct` and `law::vcfKeyFollow` are their full-scale values times g(u). Bytes 0-30 give nothing; byte 128 gives 2.60 octaves, ±1.30 octaves and 52 %. Key follow is 1:1 at byte 218 (213 before), so AC-E8.2 uses 218. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-055 VCA LEVEL through the control stage (R-E9, R-E16, AC-E9.1)
+
+`law::vcaLevelGain = g(u)`. Bytes 0-30 are silent, byte 128 is a gain of 0.434 (0.502 before), byte 255 is 1 as before.

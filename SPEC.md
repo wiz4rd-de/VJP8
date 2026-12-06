@@ -580,8 +580,9 @@ fc = 36.80 · 2^( 8.966·F/255 + 6.0·g(E/255)·esel + 3.0·g(L/255)·lfo·g_del
   - SN: span 8.966 octaves (ratio 500); 442 Hz at slider 4 (byte 102); full ENV MOD is 6 octaves (500 Hz → 32 kHz); key follow is 1:1 at the calibration setting. OM: key follow 0–120 % about middle C.
   - D: 36.80 Hz follows from the two SN values with the key-follow term at zero; LFO, pad and bender depths of 3 octaves.
 
-**R-E9 VCA.** `out = y × 0.662 × e2 × (B15s/255) × trem × gdev × vel`.
+**R-E9 VCA.** `out = y × 0.662 × e2 × g(B15s/255) × trem × gdev × vel`.
 
+- LEVEL passes the control stage g of R-E16 (SCH: TR17 at the module controller): silent for bytes 0–30.
 - e2 is ENV-2 (R-E10). The gain is linear in the envelope (SCH: BA662 control current from ENV-2 × LEVEL).
 - `trem = 1 − d × g_delay × (1 − lfo)/2`, d = 0, 0.3, 0.6, 1.0 for W10 = 0…3 (OM: three progressively deeper levels; values D).
 - vel = 1, or `(velocity/127)^0.5` with Velocity → VCA on, using the note-on velocity of the key the voice is playing (for an arpeggio step, the velocity of the listed key).
@@ -1069,7 +1070,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E8.3 | RES 255, cutoff bytes 0, 102, 191, both slopes, a saw burst of amplitude 1.0 for 20/fc then silence at the VCF input | The ringing after the burst: the VCF output minus its moving average over 1/fc (this removes the slow tail of R-E8) | Its peak level 105/fc after the burst is at least 60 dB below its level 5/fc after the burst; with the test resonance switch at k = 4.5 it keeps oscillating instead (peak above −40 dB re 1.0 at 400/fc) at a frequency between 0.85 fc and 1.05 fc |
 | AC-E8.4 | White noise at −60 dBFS at the VCF input, B10 = 191, RES 255, both slopes | Gain at 100 Hz, VCF input → output | `0.4533 × (1 + 0.23 × 3.8)/(1 + 3.8)` = 0.177 ± 3 % for −24 dB and for −12 dB |
 | AC-E8.5 | B10 = 102; the voice's fc read through the test interface | ENV MOD 30 and 128 with ENV-1 forced 0 then 1; VCF LFO MOD 30 and 128 with a square LFO, delay 0; key follow 30 and 128 at notes 60 and 84 | fc ratios 1 and 6.081; 1 and 2.466 each side of the unmodulated cutoff; 1 and 2.059; every ratio ± 0.1 % |
-| AC-E9.1 | Test patch with VCO-1 square | VCA LEVEL 0, 128, 255; VCA LFO MOD 0–3 with a square LFO, delay 0; Velocity → VCA on with velocities 1, 64, 127 | Gains 0, 0.502, 1 ± 1 %; during the LFO's negative half the gain is 1, 0.7, 0.4, 0 ± 1 % and during the positive half 1; velocity gains (v/127)^0.5 ± 1 % |
+| AC-E9.1 | Test patch with VCO-1 square | VCA LEVEL 0, 30, 128, 255; VCA LFO MOD 0–3 with a square LFO, delay 0; Velocity → VCA on with velocities 1, 64, 127 | Gains 0, 0, 0.434, 1 ± 1 %; during the LFO's negative half the gain is 1, 0.7, 0.4, 0 ± 1 % and during the positive half 1; velocity gains (v/127)^0.5 ± 1 % |
 | AC-E10.1 | Sustain 128; A, D, R bytes 0, 128, 255; both envelopes | Times (attack 0 → 1; decay 1 → S + 0.0067(1 − S); release from level Lv to 0.0067 Lv) | A 1 ms / 313.6 ms / 5 s; D and R 1 ms / 500.7 ms / 10 s; ± 3 % or ± 2 host samples, whichever is larger |
 | AC-E10.2 | Attack byte 191 | Shape; gate-off at level 0.5 then gate-on | Matches 1.5(1 − e^(−t/τ)) within 1 % until 1.0; the new attack starts from the current level |
 | AC-E10.3 | Key follow on for each envelope; D = 128; notes 36, 66, 96 | Decay time | × 1.0, 0.667, 0.5 ± 3 %; with key follow off × 1.0 for all |

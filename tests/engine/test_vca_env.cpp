@@ -33,10 +33,10 @@ struct GainProbe {
 }  // namespace
 
 TEST_CASE("AC-E9.1 VCA level, tremolo and velocity", "[engine][E9]") {
-  // LEVEL 0, 128, 255.
-  const int levels[3] = {0, 128, 255};
-  const double gains[3] = {0.0, 0.502, 1.0};
-  for (int i = 0; i < 3; ++i) {
+  // LEVEL 0, 30, 128, 255.
+  const int levels[4] = {0, 30, 128, 255};
+  const double gains[4] = {0.0, 0.0, 0.4340, 1.0};
+  for (int i = 0; i < 4; ++i) {
     Rig r(96000.0);
     r.setW(W_VCO1_WAVE, 3);
     r.setB(B_VCA_LEVEL, levels[i]);
