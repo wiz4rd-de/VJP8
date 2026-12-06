@@ -1,5 +1,7 @@
 // Slider laws (SPEC R-E16): the pot stage and the control stage (AC-E16.1, AC-E16.2).
 #include <catch_amalgamated.hpp>
+#include <algorithm>
+#include <cmath>
 
 #include "jp/laws.h"
 
@@ -29,13 +31,32 @@ TEST_CASE("AC-E16.1 pot-stage curves", "[engine][E16]") {
 }
 
 TEST_CASE("AC-E16.2 control stage", "[engine][E16]") {
-  const double u[] = {0.0, 0.12, 0.121, 0.3, 0.5, 1.0};
-  const double g[] = {0.0, 0.0, 0.001136, 0.204545, 0.431818, 1.0};
-  for (int i = 0; i < 6; ++i) {
+  const double u[] = {0.0, 0.05, 0.1, 0.12, 0.2, 0.3, 0.5, 1.0};
+  const double g[] = {0.0, 0.0000003, 0.002915, 0.015817, 0.096786, 0.206915, 0.431818, 1.0};
+  for (int i = 0; i < 8; ++i) {
     INFO("u " << u[i]);
     CHECK(law::ota(u[i]) == Catch::Approx(g[i]).margin(1e-6));
   }
-  CHECK(law::ota(0.12) == 0.0);
   CHECK(law::ota(0.0) == 0.0);
+  CHECK(law::ota(-0.01) == 0.0);
   CHECK(law::ota(1.0) == 1.0);
+  // Full scale: the current at v = 1 is 1 - kOtaVebFull.
+  CHECK(law::otaX(1.0) == Catch::Approx(1.0 - k::kOtaVebFull).margin(1e-12));
+  // The Newton steps have converged: x + n ln(1 + x/s) gives back the drive v.
+  const double n = k::kOtaSlope, s = law::otaS();
+  double worst = 0.0;
+  for (int i = 100; i <= 1100; ++i) {
+    const double v = i / 1000.0, x = law::otaX(v);
+    worst = std::max(worst, std::fabs(x + n * std::log1p(x / s) - v));
+  }
+  CHECK(worst < 1e-12);
+  // Strictly increasing over the travel.
+  bool increasing = true;
+  double prev = 0.0;
+  for (int i = 1; i <= 1000; ++i) {
+    const double gi = law::ota(i / 1000.0);
+    if (!(gi > prev)) increasing = false;
+    prev = gi;
+  }
+  CHECK(increasing);
 }

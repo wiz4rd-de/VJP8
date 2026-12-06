@@ -26,7 +26,9 @@ constexpr double kPotLfoModBaseOhm = 560.0;      // VCO LFO MOD: under the pot (
 constexpr double kPotLfoModLoadOhm = 4700.0;     // VCO LFO MOD: wiper to ground (SCH: panel C R2)
 constexpr double kPotEnvModBaseOhm = 560.0;      // VCO ENV MOD: under the pot (SCH: panel C R4)
 constexpr double kPotEnvTimePullUpOhm = 4700.0;  // ENV-1/2 A, D, R: wiper to the pot supply (SCH: panel D R1-R6)
-constexpr double kOtaThreshold = 0.12;           // control-stage threshold, 0.6 V of 5 V; linear above it (D)
+constexpr double kOtaSlope = 0.0051704;          // control stage: V_T / 5 V, V_T = 25.852 mV (kT/q at 300 K) (SCH: 2SA1015 common base)
+constexpr double kOtaVebFull = 0.1276417;        // control stage: V_EB at full-scale current / 5 V (0.638 V); g(0.5) = 0.38/0.88 (D: knee at 0.12)
+constexpr int kOtaNewtonSteps = 8;               // Newton steps of the control-stage solve (R-E16, §9.4)
 
 // ---------------------------------------------------------------- levels (R-E2)
 constexpr double kVcfPassbandGain = 0.4533;      // 68 kOhm / 150 kOhm (SCH)

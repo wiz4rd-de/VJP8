@@ -52,7 +52,7 @@ std::complex<double> hAnalytic(double f, double fc, double kk, bool slope24) {
 
 TEST_CASE("AC-E7.1 HPF response", "[engine][E7]") {
   const int bytes[3] = {0, 64, 255};
-  const double fcs[3] = {8.0, 602.2, 4000.0};
+  const double fcs[3] = {8.0, 616.9, 4000.0};
   for (int i = 0; i < 3; ++i) {
     Rig r(96000.0);
     r.setB(B_HPF, bytes[i]);
@@ -166,7 +166,7 @@ TEST_CASE("AC-E8.2 resonance peak frequency and cutoff modulation ratios", "[eng
     const double f60 = fcOf(r);
     r.play(0, 84);
     settle(r);
-    CHECK(fcOf(r) / f60 == Catch::Approx(4.0119).epsilon(0.001));
+    CHECK(fcOf(r) / f60 == Catch::Approx(4.0094).epsilon(0.001));
   }
   // VCF LFO MOD 255 with a square LFO, delay 0: 8 each side.
   {
@@ -329,7 +329,7 @@ TEST_CASE("AC-E8.5 VCF modulation depths at mid-slider", "[engine][E8]") {
       settle(r);
       const double f1 = fcOf(r);
       INFO("ENV MOD " << b << " ratio " << f1 / f0);
-      CHECK(f1 / f0 == Catch::Approx(i == 0 ? 1.0 : 6.0809).epsilon(0.001));
+      CHECK(f1 / f0 == Catch::Approx(i == 0 ? 1.0595 : 6.0806).epsilon(0.001));
     }
     // VCF LFO MOD with a square LFO, delay 0.
     {
@@ -343,7 +343,7 @@ TEST_CASE("AC-E8.5 VCF modulation depths at mid-slider", "[engine][E8]") {
       r.seconds(11.0);
       const double down = fcOf(r);
       const double base = vcfFc(102);
-      const double want = i == 0 ? 1.0 : 2.4659;
+      const double want = i == 0 ? 1.0293 : 2.4659;
       INFO("VCF LFO MOD " << b);
       CHECK(up / base == Catch::Approx(want).epsilon(0.001));
       CHECK(base / down == Catch::Approx(want).epsilon(0.001));
@@ -360,7 +360,7 @@ TEST_CASE("AC-E8.5 VCF modulation depths at mid-slider", "[engine][E8]") {
       r.play(0, 84);
       settle(r);
       INFO("KEY FOLLOW " << b);
-      CHECK(fcOf(r) / f60 == Catch::Approx(i == 0 ? 1.0 : 2.0587).epsilon(0.001));
+      CHECK(fcOf(r) / f60 == Catch::Approx(i == 0 ? 1.0234 : 2.0586).epsilon(0.001));
     }
   }
 }
