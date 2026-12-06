@@ -25,7 +25,7 @@ Every engine constant in §7 carries a provenance, and the provenance decides wh
 | Mix, HPF | two-OTA crossfade; one-pole OTA high-pass with a tap that feeds the resonance compensation | HPF range and law, noise level |
 | VCF | IR3109, four stages 68 kΩ / 560 Ω / 240 pF; input through 150 kΩ; −12 dB output is stage 2 of the same resonant four-stage loop; resonance loop AC-coupled at 3.4 Hz; cutoff span 8.97 octaves; 442 Hz at slider 4; ENV MOD 6 octaves; key follow 0–120 % about middle C; **no self-oscillation** | resonance maximum, compensation strength, LFO and bender depths |
 | VCA | BA662 OTA, ENV-2 × LEVEL; 3 Vp-p voice output for a 10 Vp-p square; LFO MOD switch 0–3, half-wave; shut below about 6 % of the envelope | tremolo depths and polarity, envelope threshold value |
-| Envelopes | two IR3R01 per voice; A 1 ms–5 s, D and R 1 ms–10 s, exponential in the time voltage; key follow shortens A, D, R with pitch, with a duty that is linear in the key voltage | attack shape, key-follow amount |
+| Envelopes | two IR3R01 per voice; A 1 ms–6 s (calibration: ATTACK 10 = 6 s), exponential in the time voltage; key follow shortens A, D, R with pitch, with a duty that is linear in the key voltage | attack shape, key-follow amount, D and R maxima (12 s, scaled with the attack) |
 | LFO | one per half; sine, falling saw, square, random; exponential rate over 9.8 octaves, 30 Hz at slider 10 by calibration (0.034–30 Hz); delay time exponential in the slider, 4 s at slider 10, the LFO fading in along the delay ramp | delay span and onset threshold, random distribution |
 | Assign, arpeggio | Solo (low-note priority), Unison, Poly 1, Poly 2; Dual / Split / Whole; arpeggio Up / Down / U&D / Random, 1–4 octaves, 1–20 Hz, order as played, up to 8 notes; Hold | details the manual leaves open (unison spread, random algorithm, gate length) |
 | Panel, memory | complete control inventory and legends; 64 patches (11–88), 8 patch presets, 4-digit display; all pots 10 kΩ linear read at 8 bits; nine of them loaded by resistors; depths and levels set through OTA control stages with a transistor threshold (R-E16) | no firmware table between pot and voltage; the threshold value and the law above it; colours not named in the manual |
@@ -591,9 +591,9 @@ fc = 36.80 · 2^( 8.966·F/255 + 6.0·g(E/255)·esel + 3.0·g(L/255)·lfo·g_del
 
 | | Attack | Decay | Release |
 | --- | --- | --- | --- |
-| T(u) | `0.001 × 5000^u` s (1 ms…5 s) | `0.001 × 10000^u` s (1 ms…10 s) | `0.001 × 10000^u` s |
+| T(u) | `0.001 × 6000^u` s (1 ms…6 s) | `0.001 × 12000^u` s (1 ms…12 s) | `0.001 × 12000^u` s |
 
-(End points SN. The exponential law is SCH: the IR3R01 time inputs are fed through a posistor-compensated exponential converter. With the pull-up, slider 5 gives 314 ms attack and 501 ms decay.)
+(Attack end points SN: calibration ¶20, p.36, trims VR22, the envelope total-time trimmer, so that ATTACK 10 with D, S and R at 0 takes 6 s from gate-on to the end of the attack; the printed 5 s and 10 s are superseded. Decay and release reach 12 s: D, scaled with the attack because the one trimmer scales all three times. The exponential law is SCH: the IR3R01 time inputs are fed through a posistor-compensated exponential converter. With the pull-up, slider 5 gives 355 ms attack and 566 ms decay.)
 
 - **Shape** (per sample): attack charges toward 1.5 with τA = TA / ln 3 and ends when the level reaches 1.0 (D, the IR3R01 model of VJN6); decay `e' = (S − e)/τD`, τD = TD/5; release `e' = −e/τR`, τR = TR/5 (D: a slider time is five time constants).
 - **Key follow** (W11 for ENV-1, W13 for ENV-2): TA, TD and TR are multiplied by `1 / (1 + (clamp(nk, 36, 132) − 36)/60)`: 1.0 at the lowest key, 0.5 at the highest (OM: shorter with higher pitch; SCH: the modulating duty is linear in the key voltage; the amount is D).
@@ -1073,7 +1073,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E9.1 | Test patch with VCO-1 square | VCA LEVEL 0, 30, 128, 255; VCA LFO MOD 0–3 with a square LFO, delay 0; Velocity → VCA on with velocities 1, 64, 127 | Gains 0, 0, 0.434, 1 ± 1 %; during the LFO's negative half the gain is 1, 0.7, 0.4, 0 ± 1 % and during the positive half 1; velocity gains (v/127)^0.5 ± 1 % |
 | AC-E9.2 | Test patch, sine LFO at rate byte 128, delay 0; the VCA control value read through the test interface at every control step | VCA LFO MOD 0–3, over 8 LFO cycles | The gain is 1 wherever lfo ≥ 0 and `1 + d × lfo` wherever lfo < 0, within 1e−9; its minimum is 1 − d ± 1 %; its mean is 1 − d/π = 1, 0.905, 0.809, 0.682 ± 1 % |
 | AC-E9.3 | Test patch with VCO-1 square, ENV-2 forced to 0.03, 0.06, 0.10, 0.50, 1.0 | Gain measured as in AC-E9.1 | 0, 0, 0.0426, 0.4681, 1, each ± 1 % (± 0.01 absolute where the value is 0) |
-| AC-E10.1 | Sustain 128; A, D, R bytes 0, 128, 255; both envelopes | Times (attack 0 → 1; decay 1 → S + 0.0067(1 − S); release from level Lv to 0.0067 Lv) | A 1 ms / 313.6 ms / 5 s; D and R 1 ms / 500.7 ms / 10 s; ± 3 % or ± 2 host samples, whichever is larger |
+| AC-E10.1 | Sustain 128; A, D, R bytes 0, 128, 255; both envelopes | Times (attack 0 → 1; decay 1 → S + 0.0067(1 − S); release from level Lv to 0.0067 Lv) | A 1 ms / 354.7 ms / 6 s; D and R 1 ms / 566.2 ms / 12 s; ± 3 % or ± 2 host samples, whichever is larger |
 | AC-E10.2 | Attack byte 191 | Shape; gate-off at level 0.5 then gate-on | Matches 1.5(1 − e^(−t/τ)) within 1 % until 1.0; the new attack starts from the current level |
 | AC-E10.3 | Key follow on for each envelope; D = 128; notes 36, 66, 96 | Decay time | × 1.0, 0.667, 0.5 ± 3 %; with key follow off × 1.0 for all |
 | AC-E10.4 | ENV-1 polarity inverted | e1s read | −e1 exactly; ENV-2 unaffected |
@@ -1279,7 +1279,7 @@ Each row is a D constant or something CI cannot check. Measurements are made on 
 | Cutoff end points and key-follow condition of the 442 Hz tuning point | 36.80 Hz, 8.966 octaves | Resonance-peak frequency at cutoff 0, 2, 4, 6, 8, 10 with key follow 0 and 10, middle C |
 | VCF LFO, bender and pad depths | 3 octaves each | Peak frequency at the LFO extremes (square LFO), lever at both ends |
 | HPF range and law | 8 Hz … 4 kHz, linear in g(u) | Noise sweeps at HPF 0, 2.5, 5, 7.5, 10 |
-| Envelope end points, attack shape, key follow | 1 ms…5 s and 1 ms…10 s (SN para 20 trims for a "6-sec attack period" without naming a slider position); target 1.5; halves at the top key | ENV-2 through the VCA with a square at A/D/R 0, 2.5, 5, 7.5, 10; the same at the lowest and highest key with key follow on |
+| Envelope end points, attack shape, key follow | 1 ms…6 s (SN para 20: ATTACK 10 = 6 s) and 1 ms…12 s (D, scaled with the attack); target 1.5; halves at the top key | ENV-2 through the VCA with a square at A/D/R 0, 2.5, 5, 7.5, 10; the same at the lowest and highest key with key follow on |
 | LFO rate span | 9.8 octaves below 30 Hz | Period at rate 0…10 |
 | LFO delay: span, onset threshold, fade shape | 9.8 octaves (4.5 ms at slider 0); onset at 0.12 of the delay time; linear | Scope the vibrato onset and the time to full depth at delay 0, 5, 10 |
 | LOW FREQ range | 2.04 Hz at 8′ | VCO-2 pulse at PWM 0 in LOW through cross mod; period at 16′, 8′, 4′, 2′ |

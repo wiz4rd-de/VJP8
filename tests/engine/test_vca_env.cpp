@@ -162,8 +162,8 @@ void checkTime(long samples, double fs, double want) {
 
 TEST_CASE("AC-E10.1 attack, decay and release times", "[engine][E10]") {
   const int bytes[3] = {0, 128, 255};
-  const double attack[3] = {0.001, 0.3136, 5.0};
-  const double decay[3] = {0.001, 0.5007, 10.0};
+  const double attack[3] = {0.001, 0.3547, 6.0};
+  const double decay[3] = {0.001, 0.5662, 12.0};
   const double fs = 48000.0;
   for (int envIdx = 0; envIdx < 2; ++envIdx) {
     for (int i = 0; i < 3; ++i) {
