@@ -84,6 +84,7 @@ constexpr double kVcfMinHz = 10.0;               // cutoff clamp (spec)
 // ---------------------------------------------------------------- VCA (R-E9)
 constexpr double kTremDepth[4] = {0.0, 0.3, 0.6, 1.0};  // VCA LFO MOD 0..3 (D)
 constexpr double kVelocityExponent = 0.5;        // vel = (v/127)^0.5 with Velocity -> VCA on (D)
+constexpr double kVcaEnvThreshold = 0.06;         // ENV-2 level below which the VCA is shut: 0.6 V of 10 V (D)
 
 // ---------------------------------------------------------------- envelopes (R-E10)
 constexpr double kEnvAttackMin = 0.001;          // s (SN)

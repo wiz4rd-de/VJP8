@@ -335,3 +335,7 @@ A RANDOM value is `clamp(0.433 × (u1 + u2 + u3 + u4), -1, 1)`: four draws of th
 ## D-060 Half-wave tremolo (R-E9, AC-E9.2)
 
 `trem = 1 - d × g_delay × max(0, -lfo)` (`law::tremGain`) replaces the full-wave form. The level dips on the LFO's negative half and is flat on the positive half; the depths 0.3, 0.6, 1.0 (D) are unchanged, and the polarity is D. AC-E9.2 reads the VCA control value of the test interface; AC-E9.1 keeps measuring the audio path with a square LFO.
+
+## D-061 VCA envelope threshold (R-E9, AC-E9.3)
+
+The VCA gain is `max(0, e2 - 0.06)/0.94` in ENV-2 (`law::vcaEnvGain`, `kVcaEnvThreshold = 0.06`, D) instead of e2. Full level is unchanged. The free-voice test still uses ENV-2 < 0.001, so assignment is unchanged. AC-E1.3 goldens regenerated (native = WASM).
