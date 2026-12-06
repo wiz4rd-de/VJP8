@@ -155,18 +155,18 @@ TEST_CASE("AC-E8.2 resonance peak frequency and cutoff modulation ratios", "[eng
     INFO("mode " << mode << " ratio " << f1 / f0);
     CHECK(f1 / f0 == Catch::Approx(want).epsilon(0.001));
   }
-  // Key follow 218 at notes 60 and 84.
+  // Key follow 191 (slider 7.5, 1:1 by calibration) at notes 60 and 84: exactly two octaves.
   {
     Rig r(96000.0);
     r.setB(B_VCF_FREQ, 102);
-    r.setB(B_VCF_KF, 218);
+    r.setB(B_VCF_KF, 191);
     r.seconds(1.0);
     r.play(0, 60);
     settle(r);
     const double f60 = fcOf(r);
     r.play(0, 84);
     settle(r);
-    CHECK(fcOf(r) / f60 == Catch::Approx(4.0094).epsilon(0.001));
+    CHECK(fcOf(r) / f60 == Catch::Approx(4.0).epsilon(0.001));
   }
   // VCF LFO MOD 255 with a square LFO, delay 0: 8 each side.
   {
@@ -360,7 +360,7 @@ TEST_CASE("AC-E8.5 VCF modulation depths at mid-slider", "[engine][E8]") {
       r.play(0, 84);
       settle(r);
       INFO("KEY FOLLOW " << b);
-      CHECK(fcOf(r) / f60 == Catch::Approx(i == 0 ? 1.0234 : 2.0586).epsilon(0.001));
+      CHECK(fcOf(r) / f60 == Catch::Approx(i == 0 ? 1.0273 : 2.3219).epsilon(0.001));
     }
   }
 }

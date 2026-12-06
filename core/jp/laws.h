@@ -92,7 +92,7 @@ inline double vcfFreqHz(double b) { return k::kVcfBaseHz * fm::exp2(vcfFreqOct(b
 inline double resK(double b) { return k::kResMax * ota(clamp(b / 255.0, 0.0, 1.0)); }  // before kdev
 inline double vcfEnvOct(double b) { return k::kVcfEnvOct * ota(b / 255.0); }
 inline double vcfLfoOct(double b) { return k::kVcfLfoOct * ota(b / 255.0); }
-inline double vcfKeyFollow(double b) { return k::kVcfKeyFollowMax * ota(b / 255.0); }  // octaves per octave
+inline double vcfKeyFollow(double b) { return ota(b / 255.0) / ota(k::kVcfKeyFollowAt / 255.0); }  // octaves per octave, 1 at 191
 
 // ---------------------------------------------------------------- VCA, envelopes (R-E9, R-E10)
 inline double vcaLevelGain(double b) {  // before kVcaConstant: biased input network, knee near byte 2 (R-E9)

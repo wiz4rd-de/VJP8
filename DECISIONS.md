@@ -411,3 +411,7 @@ Every OTA depth and level is set by a common-base PNP (2SA1015) whose emitter is
 ## D-078 VCA LEVEL through its biased input network (R-E9, R-E16, AC-E9.1, AC-P4.1)
 
 The LEVEL line (p.13, p.46) is fed through R91 22 kOhm and pulled to +15 V by R92 560 kOhm before R212 10 kOhm drives TR17's emitter: Thevenin 0.962 V + 0.567 V. `law::vcaLevelGain(u) = x(0.9622 u + 0.1134)/x(1.0756)` with the control-stage current x of R-E16 (`kVcaLevelScale`, `kVcaLevelBias`, SCH), exactly 1 at byte 255. The knee moves from byte 30 to about byte 2; byte 128 is 0.498 (0.434 before); LEVEL 0 leaves about 1 % (-40 dB), a consequence of the soft knee (D). The guide's "VCA LEVEL above about 1.2 (below that it is silent)" (D-066) is reverted to "above 0". Goldens unchanged (all renders use LEVEL 255).
+
+## D-079 VCF key follow 1:1 at slider 7.5, from the calibration (R-E8, AC-E8.2, AC-E8.5)
+
+Calibration ¶13 (p.35) sets KEY FOLLOW to 7.5 for exact 1:1 tracking (one cycle at C2, four at C4). The key-follow term is `g(K/255)/g(191/255)` (`kVcfKeyFollowAt = 191`, SN), exactly 1 at byte 191; full scale is 1/g(191/255) = 1.40. `kVcfKeyFollowMax` (OM, 1.2 from the printed 0-120 %) is removed; the printed figure is superseded. D-054's "1:1 at byte 218" no longer holds; AC-E8.2 uses 191 and expects exactly 4 over two octaves. The default bank keeps its bytes until step 11 re-voices it. AC-E1.3 goldens regenerated (native = WASM).
