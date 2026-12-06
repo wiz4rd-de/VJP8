@@ -44,7 +44,7 @@ TEST_CASE("AC-E11.1 LFO rates, shapes and the random sequence", "[engine][E11]")
   for (int byte : {0, 128, 255}) {
     Rig r(44100.0);
     r.setB(B_LFO_RATE, byte);
-    r.seconds(3.0);  // 20 x the 150 ms smoothing
+    r.seconds(3.0);  // well past the 5 ms smoothing
     const double want = byte == 0 ? 0.03365 : (byte == 128 ? 1.0183 : 30.0);
     const double f = measureLfo(r, kUpper, 10.0, want);
     INFO("byte " << byte << " f " << f);
