@@ -391,3 +391,7 @@ The A, D and R bytes of both envelopes take their voltage byte at each control s
 ## D-073 Envelope maxima from the calibration: attack 6 s, decay and release 12 s (R-E10, AC-E10.1)
 
 Calibration para 20 (p.36) trims VR22, the envelope total-time trimmer, so that ATTACK 10 with D, S and R at 0 takes 6 s from gate-on to the end of the attack: `kEnvAttackRatio` 5000 → 6000 (SN). The one trimmer scales all three times, so `kEnvDecayRatio` 10000 → 12000 (D: the manual gives no figure for decay and release). The minimum stays 1 ms; the printed 5 s / 10 s are superseded. Slider 5 gives 355 ms attack (314 before) and 566 ms decay (501 before). The default bank keeps its bytes until step 11 re-voices it. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-074 LFO delay time from the differential-pair converter (R-E11, AC-E11.2)
+
+`Td = 4 s × (1 + e^(9.369 u))/(1 + e^9.369)` replaces `4 s × 2^(-9.8 (1 - u))`: `kLfoDelayOct` (D, 9.8) is removed and `kLfoDelayExp = 9.369` (SCH) is new. Revised board (p.46): R148 11 kOhm into the 560 Ohm posistor puts 0.242 V = 9.369 V_T on the matched PNP pair TR25 at slider 10; its output current I_tail/(1 + e^(V/V_T)) charges the timing capacitor, so the time is exponential near the top and flattens near slider 0, where the pair balances. VR8 at balance is D (its ±18 mV give 11.9-12.9 octaves). Calibration step 21 keeps 4 s at slider 10. Slider 0 is 0.68 ms (4.5 ms before), slider 5 132 ms (337 ms). The default bank's delays are about 20 % shorter until step 11 re-voices it. AC-E1.3 goldens regenerated (native = WASM).
