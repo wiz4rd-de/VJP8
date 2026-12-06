@@ -55,12 +55,12 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/* /root/.npm
 
 # Any uid: a home for it (docker.sh mounts a named volume here), a passwd entry added by the
-# entrypoint (so tools that look the user up work), sudo for it, and git trusting the mounted checkout.
+# entrypoint (so tools that look the user up work), and git trusting the mounted checkout. There is
+# no sudo at run time: system packages belong in this file (or tools/ci/linux_deps.sh).
 RUN set -eux; \
     mkdir -p /home/dev /tmp/.X11-unix; \
     chmod 1777 /home/dev /tmp/.X11-unix; \
     chmod 666 /etc/passwd /etc/group; \
-    echo 'ALL ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/vjp8-dev; \
     git config --system --add safe.directory '*'
 
 COPY tools/dev/entrypoint.sh /usr/local/bin/vjp8-entrypoint
