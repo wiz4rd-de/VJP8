@@ -578,9 +578,11 @@ void Engine::vcoStep(Voice& v, const Patch& p, double ca, double e1s, double dut
   const int wave2 = p.sw(W_VCO2_WAVE);
   const bool sync = p.sw(W_SYNC) == 1;
 
-  // Pitch (R-E4); cross-mod uses w2 of the previous oversampled sample (D).
+  // Pitch (R-E4); cross-mod uses VCO-2's level from 0 V (saw and pulse 0..+10 V) of the previous
+  // oversampled sample (D).
   const double xmod = lerp(v.xmodPrev, v.xmodCur, ca);
-  const double x1 = lerp(a.xPrev, a.xCur, ca) + lerp(a.envPrev, a.envCur, ca) * e1s + xmod * b.naive;
+  const double x1 =
+      lerp(a.xPrev, a.xCur, ca) + lerp(a.envPrev, a.envCur, ca) * e1s + xmod * law::xmodLevel(wave2, b.naive);
   const double x2 = lerp(b.xPrev, b.xCur, ca) + lerp(b.envPrev, b.envCur, ca) * e1s;
   auto freqOf = [&](const Vco& c, double x) {
     const double fi = 440.0 * fm::exp2(c.S * x + (c.O + c.P) / 1200.0);

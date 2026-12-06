@@ -399,3 +399,7 @@ Calibration para 20 (p.36) trims VR22, the envelope total-time trimmer, so that 
 ## D-075 Full-wave tremolo with an offset (R-E9, AC-E9.1, AC-E9.2; reverses D-060)
 
 `trem = 1 - d × (c - g_delay × lfo)/(1 + c)`, c = `kTremOffset` = 1.427 (SCH: 3 × R119/R117, revised board), d = `kTremDepth` = 0, 0.234, 0.532, 1.0 (relative depths SCH: 47k + 180k and 2 × (47k + 470k), shunted by TR18-20). IC13 (p.13, p.46) sums the delayed LFO with an offset from -15 V, and D15 never conducts for a ±5 V LFO, so the half-wave law of D-060 is reversed. The full depth at position 3 and the deeper half (negative) are D: the op-amp pin drawings contradict each other. The offset is not delayed, so switching the tremolo on lowers the mean level to 1 - 0.588 d. Goldens unchanged (no golden render uses the tremolo).
+
+## D-076 Cross mod from VCO-2's voltage: saw and pulse modulate upward only (R-E4, R-E5, AC-E4.4, AC-E4.7)
+
+The cross-mod term is `1.5 × g(u)/g(0.5) × c2` with c2 VCO-2's level from 0 V in units of 5 V (`law::xmodLevel`): w2 + 1 for saw and pulse (0..+10 V at the mux, p.15), w2 for sine (±5 V) and noise (AC-coupled, p.14). The path is DC-coupled (R102A into IC18A); calibration ¶9 nulls it at 0 V and ¶10 sets +3 octaves for a held-high square at slider 5 (p.33). "Bipolar" (D) is replaced by the circuit's polarity (SCH). At slider 5 a saw or pulse moves VCO-1 from its own pitch up 3 octaves, a sine ±1.5 octaves. The tooltip shows octaves per 10 V (`3.02 oct` at 128). Goldens unchanged (XMOD BELL uses the sine).

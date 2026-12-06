@@ -54,8 +54,8 @@ TEST_CASE("AC-P4.1 core: value and engine texts for bytes 0, 128 and 255", "[for
   CHECK(engineText(patchCtl(B_VCO_LFO), 51) == "\xC2\xB1" "70.4 cents");
   CHECK(engineText(patchCtl(B_VCO_ENV), 0) == "+0.00 oct");
   CHECK(engineText(patchCtl(B_VCO_ENV), 128) == "+1.39 oct");
-  CHECK(engineText(patchCtl(B_XMOD), 128) == "\xC2\xB1" "1.51 oct");
-  CHECK(engineText(patchCtl(B_XMOD), 255) == "\xC2\xB1" "3.47 oct");
+  CHECK(engineText(patchCtl(B_XMOD), 128) == "3.02 oct");
+  CHECK(engineText(patchCtl(B_XMOD), 255) == "6.95 oct");
   CHECK(engineText(patchCtl(B_ENV1_A), 0) == "1 ms");
   CHECK(engineText(patchCtl(B_ENV1_A), 255) == "6.00 s");
   CHECK(engineText(patchCtl(B_ENV1_D), 255) == "12.00 s");
@@ -150,7 +150,7 @@ TEST_CASE("AC-P4.1 core: every tooltip engine value equals the engine's", "[form
         case B_VCO_LFO: ok = shows(t, kPm, 1200.0 * law::vcoLfoModOct(x), 0.1, " cents"); break;
         case B_VCO_ENV: ok = shows(t, "+", law::vcoEnvModOct(x), 0.01, " oct"); break;
         case B_PWM: ok = showsPct(t, law::pwmDuty(x)); break;
-        case B_XMOD: ok = shows(t, kPm, law::xmodOct(x), 0.01, " oct"); break;
+        case B_XMOD: ok = shows(t, "", 2.0 * law::xmodOct(x), 0.01, " oct"); break;
         case B_VCO2_RANGE: {
           const double s = law::vco2RangeSemis(x);
           ok = s == -12.0 ? t == "16'" : s == 0.0 ? t == "8'" : s == 12.0 ? t == "4'" : s == 24.0 ? t == "2'"

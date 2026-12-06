@@ -409,8 +409,36 @@ TEST_CASE("AC-E4.4 LOW FREQ VCO-2 as a cross-mod source", "[engine][E4]") {
       lo = std::min(lo, f);
       hi = std::max(hi, f);
     }
-    INFO("note " << note << " octaves " << std::log2(hi / lo));
+    INFO("note " << note << " octaves " << std::log2(hi / lo) << " low " << lo);
     CHECK(std::fabs(1200.0 * (std::log2(hi / lo) - 3.0155)) <= 5.0);
+    // The pulse is at 0 V in its low half: the lower pitch is VCO-1's own (R-E4).
+    CHECK(std::fabs(1200.0 * std::log2(lo / refPitch(note - 36))) <= 5.0);
+  }
+}
+
+TEST_CASE("AC-E4.7 cross-mod level per VCO-2 waveform", "[engine][E4]") {
+  // VCO-2 in LOW FREQ, cross mod 128, note 60: VCO-1's lowest and highest pitch against its own.
+  const int waves[3] = {0, 1, 2};  // sine, saw, pulse (PWM 0)
+  const double lo[3] = {-1809.3, 0.0, 0.0}, hi[3] = {1809.3, 3618.6, 3618.6};
+  for (int i = 0; i < 3; ++i) {
+    Rig r(48000.0);
+    r.setW(W_VCO2_MODE, 1);
+    r.setW(W_VCO2_WAVE, waves[i]);
+    r.setB(B_PWM, 0);
+    r.setW(W_SYNC, 0);
+    r.setB(B_XMOD, 128);
+    r.play(0, 60);
+    r.seconds(1.0);
+    double cmin = 1e9, cmax = -1e9;
+    for (int n = 0; n < 48000; ++n) {  // 1 s, two cycles of VCO-2 at 2.04 Hz
+      r.render(1);
+      const double c = cents(r.eng->voices[0].vco[0].freq, refPitch(24));
+      cmin = std::min(cmin, c);
+      cmax = std::max(cmax, c);
+    }
+    INFO("wave " << waves[i] << " min " << cmin << " max " << cmax);
+    CHECK(std::fabs(cmin - lo[i]) <= 3.0);
+    CHECK(std::fabs(cmax - hi[i]) <= 3.0);
   }
 }
 

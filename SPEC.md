@@ -21,7 +21,7 @@ Every engine constant in §7 carries a provenance, and the provenance decides wh
 | --- | --- | --- |
 | Architecture | 8 voices on 4 boards; two halves (Upper voices 1–4, Lower 5–8), each with its own LFO, noise source and patch control voltages; one key CV per VCO | — |
 | Key CV, tuning | 1 V/octave, lowest key 1 V; auto-tune fits a line through measurements at 3 V and 8 V per VCO; 14-bit DAC over 10 V (12-bit on early units); analog portamento as a one-pole lag per VCO | size of VCO scale, offset and high-frequency errors; portamento time range |
-| VCO | saw-core, 10 Vp-p; VCO-1 triangle/saw/pulse/square, 16′–2′; VCO-2 sine/saw/pulse/noise, 16′–2′ in semitones, ±50 cents fine, LOW FREQ; hard sync (VCO-1 master); cross-mod is exponential FM by VCO-2's selected waveform, 3 octaves at slider 5; pulse space 30 µs at middle C at full PWM; ENV-1 to pitch 3 octaves; LFO to pitch 2-octave swing | waveform polarities, LOW FREQ frequency, bipolar cross-mod, PWM mapping in LFO and ENV-1 modes |
+| VCO | saw-core, 10 Vp-p; VCO-1 triangle/saw/pulse/square, 16′–2′; VCO-2 sine/saw/pulse/noise, 16′–2′ in semitones, ±50 cents fine, LOW FREQ; hard sync (VCO-1 master); cross-mod is exponential FM by VCO-2's selected waveform, DC-coupled, +3 octaves at slider 5 for a held-high square (saw and pulse run 0…+10 V, so they modulate upward only); pulse space 30 µs at middle C at full PWM; ENV-1 to pitch 3 octaves; LFO to pitch 2-octave swing | waveform polarities, LOW FREQ frequency, PWM mapping in LFO and ENV-1 modes |
 | Mix, HPF | two-OTA crossfade; one-pole OTA high-pass with a tap that feeds the resonance compensation | HPF range and law, noise level |
 | VCF | IR3109, four stages 68 kΩ / 560 Ω / 240 pF; input through 150 kΩ; −12 dB output is stage 2 of the same resonant four-stage loop; resonance loop AC-coupled at 3.4 Hz; cutoff span 8.97 octaves; 442 Hz at slider 4; ENV MOD 6 octaves; key follow 0–120 % about middle C; **no self-oscillation** | resonance maximum, compensation strength, LFO and bender depths |
 | VCA | BA662 OTA, ENV-2 × LEVEL; 3 Vp-p voice output for a 10 Vp-p square; LFO MOD switch 0–3, full-wave with an offset, relative depths 0.234 : 0.532 : 1; shut below about 6 % of the envelope | tremolo full depth and polarity, envelope threshold value |
@@ -532,7 +532,7 @@ f  = fi / (1 + τh·fi)          clamped to 0.01 Hz … 0.45 × oversampled rate
   - `dv × 1.0 × g(B2s/255) × lfo × g_delay` (SN: full LFO MOD is a 2-octave swing; pot network of B2 and g: R-E16. Sliders below 1.1 give nothing, 1.5 gives about ±32 cents, 5 about ±300 cents);
   - `dv × 3.0 × g(B3s/255) × e1s` (SN: full ENV MOD is 3 octaves; e1s is the signed ENV-1 of R-E10; pot network of B3 and g: R-E16. Sliders below 0.7 give nothing, 5 gives 1.39 octaves);
   - `1.0 × (LFO mod VCO sensitivity/255) × lfo × g_pad`, both VCOs, when the LFO mod VCO switch is on (R-E12; depth D);
-  - VCO-1 only: `1.5 × g(B5s/255)/g(0.5) × w2`, w2 = VCO-2's selected waveform of R-E5 (SN: CROSS MOD at 5 moves VCO-1 by 3 octaves for a 10 Vp-p square, so ±1.5 octaves there; g: R-E16; bipolar is D). Full scale is ±3.47 octaves; sliders below 1.2 give nothing.
+  - VCO-1 only: `1.5 × g(B5s/255)/g(0.5) × c2`, with c2 VCO-2's selected waveform w2 of R-E5 measured from 0 V in units of 5 V: `c2 = w2 + 1` (0…2, that is 0…+10 V) for saw and pulse, `c2 = w2` (±1, ±5 V) for sine and noise (SCH: at the VCO-2 mux, p.15, the saw runs 0…+10 V, the pulse switches between 0 and +10 V, the sine is ±5 V and the noise is AC-coupled through C1, p.14; the cross-mod path, R102A 100 kΩ into OTA IC18A, is DC-coupled; SN: calibration ¶9, p.33, nulls its balance at 0 V input and ¶10 sets VR11 so that a held-high square, +10 V, raises VCO-1 by 3 octaves at slider 5; g: R-E16). So at slider 5 a saw or pulse moves VCO-1 between its own pitch and 3 octaves above it, a sine ±1.5 octaves. Full scale is 6.95 octaves per 10 V; sliders below 1.2 give nothing.
 - **VCO-2 LOW FREQ** (W6 = 1): the term `(Vv − 3.75)` is replaced by −7.75, so VCO-2 ignores the keyboard and runs at 2.04 Hz at 8′ (1.02 Hz at 16′, 8.18 Hz at 2′) before fine tune and modulation (OM: keyboard-independent low-frequency signals; the frequency is D).
 - lfo is the LFO of the voice's half (R-E11).
 
@@ -549,7 +549,7 @@ f  = fi / (1 + τh·fi)          clamped to 0.01 Hz … 0.45 × oversampled rate
 
 - **Pulse width.** `duty = clamp(0.5 + ddev + 0.4921·cv, 0.0079, 0.9921)` for both VCOs, ddev the voice's duty-centre deviation of R-E14 (SN: at full PWM the space is 30 µs at middle C with A = 442 Hz, 0.79 % of the period; OM: slider 0 is a square). cv by PWM mode: MANUAL `g(B4s/255)`; LFO `g(B4s/255) × (1 + lfo)/2`, lfo not delayed (OM: the pulse swings from the square to the limit set by the slider and back; mapping D); ENV-1 `g(B4s/255) × e1s` (D: with inverted polarity the duty goes below 50 %). g is the control stage of R-E16 (SCH: voice board TR14A).
 - **Sync** (W5 = 1): at each wrap of VCO-1, VCO-2's phase is set to 0 at the same sub-sample instant (SCH: VCO-1's reset pulse resets VCO-2's integrator). It also applies in LOW FREQ.
-- **Cross-modulation** uses w2 from the previous oversampled sample (D).
+- **Cross-modulation** uses VCO-2's level c2 of R-E4 from the previous oversampled sample (D).
 - **Band-limiting.** Every step and slope discontinuity (resets, pulse and square edges, sync resets of any waveform) is band-limited: with sync and cross-modulation off, at a 96 kHz host rate and 2× oversampling, all alias components of a saw below 20 kHz are more than 70 dB below its fundamental (AC-E5.4). The hardware's ≈1 µs reset time and the notch it leaves on the triangle are not modelled (§12).
 
 **R-E6 Noise and source mix.**
@@ -742,7 +742,7 @@ A CC that changes a patch field is an external change (R-S2). Changing the recei
 | Control | Engine value in the tooltip |
 | --- | --- |
 | LFO RATE, DELAY TIME | Hz; s |
-| VCO LFO MOD, ENV MOD, CROSS MOD | ± cents; + octaves; ± octaves |
+| VCO LFO MOD, ENV MOD, CROSS MOD | ± cents; + octaves; octaves per 10 V of VCO-2 (the shift of a full saw or pulse; a sine swings ± half of it) |
 | PULSE WIDTH MOD | duty % at cv = g(B4/255) |
 | VCO-2 RANGE | v shown and typed as semitones `-12`…`+24`; engine value the same, with `16'`, `8'`, `4'`, `2'` at −12, 0, +12, +24 |
 | VCO-2 FINE TUNE, MASTER TUNE | v shown and typed in cents, one decimal, −50.0…+50.0 |
@@ -1056,9 +1056,10 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E4.1 | Test patch; VCO-1 ranges 16′–2′; notes 36, 60, 96 | VCO-1 fundamental | `440 × 2^((n − 69)/12 + r)` ± 0.5 cent |
 | AC-E4.2 | Source mix 255, VCO-2 saw | B6 = 0, 85, 88, 170, 255; B7 = 0, 1, 128, 255 | Offsets −12, 0, 0, +12, +24 semitones ± 0.5 cent; fine −50, −50, 0, +50 cents ± 0.5 |
 | AC-E4.3 | Test patch | ENV MOD 255 with ENV-1 forced to 1, both polarities; LFO MOD 255 with a square LFO, delay 0; destination VCO-1 / BOTH / VCO-2; bend VCO sensitivity 34 and 255 with lever ±1 and each bend switch; master tune 0, 128, 255 | ±3 octaves ± 3 cents; ±1 octave ± 3 cents; only the selected VCOs move; ±200 and ±1500 cents ± 2 cents on the switched VCOs only; −50, 0, +50 cents ± 0.5 |
-| AC-E4.4 | VCO-2 LOW FREQ, pulse with PWM 0 (a square), range byte 85, sync off, cross mod 128 | VCO-1 pitch observed; notes 36 and 96 | VCO-1 alternates between two pitches 3.015 octaves apart ± 5 cents; VCO-2 runs at 2.044 Hz ± 0.5 % for both notes |
+| AC-E4.4 | VCO-2 LOW FREQ, pulse with PWM 0 (a square), range byte 85, sync off, cross mod 128 | VCO-1 pitch observed; notes 36 and 96 | VCO-1 alternates between its own pitch and 3.015 octaves above it, each ± 5 cents; VCO-2 runs at 2.044 Hz ± 0.5 % for both notes |
 | AC-E4.5 | Test patch, square LFO, delay 0 | VCO LFO MOD bytes 0, 27, 38, 128 | Pitch swing of both VCOs 0, 0, ±32.3, ±298.3 cents, each ± 1 cent |
 | AC-E4.6 | Test patch, ENV-1 forced to 1 | VCO ENV MOD bytes 0, 18, 128 | Pitch of both VCOs raised by 0, 0, 1670.6 cents (1.3922 octaves), each ± 3 cents |
+| AC-E4.7 | Test patch, VCO-2 LOW FREQ, sync off, cross mod 128, PWM 0; VCO-2 sine, saw, pulse | VCO-1's frequency read at every host sample for 1 s | Lowest and highest pitch against VCO-1's own: sine −1809.3 and +1809.3 cents; saw and pulse 0 and +3618.6 cents; each ± 3 cents |
 | AC-E5.1 | Each waveform of each VCO, forced frequency 100 Hz, phase forced to 0 | One period at the mixer output | Matches the R-E5 definition within 2 % of full scale outside 2 % of the period around each discontinuity; the saw rises; the triangle and the sine are at +1 at the reset |
 | AC-E5.2 | Pulse on VCO-1 and VCO-2; PWM MANUAL bytes 0, 30, 128, 255; LFO mode byte 255 with a square LFO; ENV-1 mode byte 255, ENV-1 forced to 1, both polarities | Duty measured; low time at note 60 | 50.0 %, 50.0 %, 71.36 %, 99.21 % ± 0.3 %; low time 30 µs ± 2 µs at byte 255; LFO mode alternates 50.0 % and 99.21 %; ENV-1 99.21 % (normal) and 0.79 % (inverted) |
 | AC-E5.3 | Sync on, VCO-1 at 220 Hz, VCO-2 saw at 330 Hz and at 150 Hz | Spectrum at the mixer output with source mix 255 | Below 20 kHz only harmonics of 220 Hz (other components more than 70 dB below the fundamental); fundamental 220 Hz ± 0.1 cent |
@@ -1283,7 +1284,7 @@ Each row is a D constant or something CI cannot check. Measurements are made on 
 | LFO rate span | 9.8 octaves below 30 Hz | Period at rate 0…10 |
 | LFO delay: span, onset threshold, fade shape | differential pair at balance, 12.5 octaves (0.68 ms at slider 0, 132 ms at 5); onset at 0.12 of the delay time; linear | Scope the vibrato onset and the time to full depth at delay 0, 5, 10 |
 | LOW FREQ range | 2.04 Hz at 8′ | VCO-2 pulse at PWM 0 in LOW through cross mod; period at 16′, 8′, 4′, 2′ |
-| Cross-mod polarity and law | bipolar; g(u), anchored at 3 octaves at slider 5 | VCO-1 pitch with VCO-2 in LOW (pulse at PWM 0) at cross mod 2.5, 5, 7.5, 10 |
+| Cross-mod law | g(u), anchored at +3 octaves for a held-high square at slider 5 (the polarity, from 0 V for saw and pulse, is SCH) | VCO-1 pitch with VCO-2 in LOW (pulse at PWM 0) at cross mod 2.5, 5, 7.5, 10: both pitches, against VCO-1's own |
 | PWM in LFO and ENV-1 modes | square ↔ limit; signed envelope | Scope the pulse at PWM 10 in each mode |
 | Waveform polarities; sine and triangle purity | R-E5 | Scope VCO-1 and VCO-2 with sync on |
 | VCA LFO MOD full depth and polarity | level 0 at the LFO's negative peak at position 3, negative half deeper (both D); relative depths 0.234, 0.532, 1 and offset 1.427 (SCH) | Level on both halves of a square LFO, and with the switch on before the delay has let the LFO in, at positions 1–3 |
