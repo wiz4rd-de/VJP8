@@ -327,3 +327,7 @@ The mixer uses `law::mixVco1 = g(1 - m)` and `law::mixVco2 = g(m)`; the voice ke
 ## D-058 LFO delay as an exponential ramp with a fade along it (R-E11, R-E16, AC-E11.2)
 
 The delay time is `Td = 4 s × 2^(-9.8 (1 - u))`, u from the 6.8 kOhm pull-up pot curve; `g_delay = g(min(1, t/Td))` with the control-stage function g. `kLfoDelayFade` (D, 0.2 s) is removed; `kLfoDelayOct = 9.8` (D) and the onset fraction 0.12 (D, the control-stage threshold) are new and are listed in §15.4. The "stored byte 0" special case is gone: byte 0 is a 4.5 ms ramp. The tooltip shows Td. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-059 LFO RANDOM values are Gaussian (R-E11, AC-E11.1)
+
+A RANDOM value is `clamp(0.433 × (u1 + u2 + u3 + u4), -1, 1)`: four draws of the half's LFO generator per cycle, a standard deviation of 0.5 (D), clipped. Before, it was one uniform draw. The hardware samples its noise generator; the later pink-noise source is not modelled.

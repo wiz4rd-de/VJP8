@@ -50,6 +50,13 @@ inline double vco2Naive(int wave, double p, double duty, double noise) {
   }
 }
 
+// One value of the LFO's RANDOM wave (R-E11): roughly Gaussian, clipped.
+inline double lfoRandomValue(fm::XorShift32& g) {
+  double acc = 0.0;
+  for (int d = 0; d < k::kLfoRandomDraws; ++d) acc += g.uniform();
+  return clampd(k::kLfoRandomScale * acc, -1.0, 1.0);
+}
+
 }  // namespace
 
 Engine::Engine() = default;
@@ -89,7 +96,7 @@ void Engine::reset(bool restartCounter) {
     hd.ctl = p;
     for (int i = 0; i < kNumBytes; ++i) hd.smooth[i] = law::volt(i, p.b[i]);
     hd.lfoPhase = 0.0;
-    hd.lfoRandom = hd.lfoGen.uniform();  // the first draw at prepare() (R-E11)
+    hd.lfoRandom = lfoRandomValue(hd.lfoGen);  // the first draw at prepare() (R-E11)
     hd.delayTime = 0.0;
     hd.delayTriggered = false;
     hd.gDelay = 1.0;
@@ -298,7 +305,7 @@ void Engine::controlStep() {
     hd.lfoPhase += f * stepSec;
     if (hd.lfoPhase >= 1.0) {
       hd.lfoPhase -= std::floor(hd.lfoPhase);
-      hd.lfoRandom = hd.lfoGen.uniform();
+      hd.lfoRandom = lfoRandomValue(hd.lfoGen);
     }
     // Delay (R-E11): the LFO fades in along the delay ramp.
     if (!hd.delayTriggered) {

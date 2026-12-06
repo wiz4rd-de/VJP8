@@ -101,6 +101,8 @@ constexpr double kLfoMaxHz = 30.0;               // rate at slider 10: 3 cycles 
 constexpr double kLfoSpanOct = 9.8;              // exponential converter span over the slider (SCH: 15 kOhm into the 560 Ohm posistor)
 constexpr double kLfoDelayMax = 4.0;             // s, ramp time at slider 10 (SN)
 constexpr double kLfoDelayOct = 9.8;             // ramp-time span over the slider: 4.5 ms at 0 (D; same converter topology as the rate)
+constexpr int kLfoRandomDraws = 4;               // RANDOM: sum of 4 uniform draws per value (D)
+constexpr double kLfoRandomScale = 0.433;        // times the sum: sigma 0.5, then clipped to +/-1 (D)
 
 // ---------------------------------------------------------------- bender, pad (R-E12)
 constexpr double kPadRiseMax = 3.0;              // s, rise time at byte 255 (D)
