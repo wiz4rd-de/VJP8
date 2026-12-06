@@ -318,8 +318,7 @@ void Engine::controlStep() {
 
   // Pad (R-E12).
   if (padHeld) {
-    const double rise = law::padRiseSec(perf.modRise);
-    gPad = rise <= 0.0 ? 1.0 : std::min(1.0, padTime / rise);
+    gPad = 1.0 - fm::exp(-padTime / law::padTauSec(perf.modRise));
     padTime += stepSec;
   } else {
     gPad = 0.0;

@@ -106,7 +106,10 @@ constexpr int kLfoRandomDraws = 4;               // RANDOM: sum of 4 uniform dra
 constexpr double kLfoRandomScale = 0.433;        // times the sum: sigma 0.5, then clipped to +/-1 (D)
 
 // ---------------------------------------------------------------- bender, pad (R-E12)
-constexpr double kPadRiseMax = 3.0;              // s, rise time at byte 255 (D)
+constexpr double kPadRiseSeriesOhm = 3300.0;     // (SCH: bender board R35)
+constexpr double kPadRisePotOhm = 500000.0;      // rise-time pot, audio taper (SCH: VR4)
+constexpr double kPadRiseFarad = 2.2e-6;         // (SCH: C5)
+constexpr double kPadTaperBase = 32.11;          // audio taper A(x) = (b^x - 1)/(b - 1): 15 % at the centre (D)
 
 // ---------------------------------------------------------------- arpeggio (R-A4)
 constexpr double kArpRateRatio = 20.0;           // f = 20^(rate/255) steps/s (SN: 1-20 Hz; law D)

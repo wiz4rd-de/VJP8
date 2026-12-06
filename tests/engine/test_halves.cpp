@@ -238,15 +238,15 @@ TEST_CASE("AC-E12.1 pad and bender", "[engine][E12]") {
     r.cmd(c);
   };
   const double base = 440.0 * std::pow(2.0, (60 - 69) / 12.0);
-  // Each source, rise 0: +-1 octave at once, 0 on release.
+  // Each source, rise 0 (tau = 7.3 ms): +-1 octave from 0.1 s after the press, 0 on release.
   for (int src : {0, 2, 3}) {
     Rig r(48000.0);
     setup(r, 0);
     r.key(60);
     r.seconds(0.5);
     press(r, src, true);
-    r.render(k::kControlStep * 2);
-    CHECK(r.eng->gPad == 1.0);
+    r.seconds(0.1);
+    CHECK(r.eng->gPad > 0.9999);
     CHECK(std::fabs(cents(meanFreq(r, 0, 0, 1.0), base) - 1200.0) <= 3.0);
     r.seconds(9.0);  // into the negative half of the LFO
     CHECK(std::fabs(cents(meanFreq(r, 0, 0, 1.0), base) + 1200.0) <= 3.0);
@@ -255,21 +255,23 @@ TEST_CASE("AC-E12.1 pad and bender", "[engine][E12]") {
     CHECK(r.eng->gPad == 0.0);
     CHECK(std::fabs(cents(meanFreq(r, 0, 0, 0.5), base)) <= 3.0);
   }
-  // Rise 128: g_pad ramps linearly to 1 over 1.506 s.
+  // Rise 128: g_pad follows 1 - e^(-t/tau), tau = 0.1736 s, and passes 63.2 % at 0.174 s.
   {
     Rig r(48000.0);
     setup(r, 128);
     press(r, 0, true);
     const double dt = k::kControlStep / r.fs;
-    long steps = 0;
-    double worstLin = 0.0;
-    while (r.eng->gPad < 1.0 && steps < 1000000) {
+    const long total = static_cast<long>(1.0 / dt);
+    double worst = 0.0;
+    double t632 = -1.0;
+    for (long steps = 1; steps <= total; ++steps) {
       r.render(k::kControlStep);
-      ++steps;
-      worstLin = std::max(worstLin, std::fabs(r.eng->gPad - std::min(1.0, (steps - 1) * dt / 1.506)));
+      const double t = (steps - 1) * dt;
+      worst = std::max(worst, std::fabs(r.eng->gPad - (1.0 - std::exp(-t / 0.17363))));
+      if (t632 < 0.0 && r.eng->gPad >= 0.632) t632 = t;
     }
-    CHECK(steps * dt == Catch::Approx(1.506).margin(0.02));
-    CHECK(worstLin < 0.01);
+    CHECK(worst < 0.01);
+    CHECK(t632 == Catch::Approx(0.1736).margin(0.02));
   }
   // Two sources: releasing the mouse leaves g_pad unchanged; CC1 = 0 sets it to 0.
   {
@@ -277,10 +279,10 @@ TEST_CASE("AC-E12.1 pad and bender", "[engine][E12]") {
     setup(r, 0);
     press(r, 0, true);
     press(r, 3, true);
-    r.render(k::kControlStep * 2);
+    r.seconds(0.1);
     press(r, 0, false);
     r.render(k::kControlStep * 2);
-    CHECK(r.eng->gPad == 1.0);
+    CHECK(r.eng->gPad > 0.9999);
     press(r, 3, false);
     r.render(k::kControlStep * 2);
     CHECK(r.eng->gPad == 0.0);

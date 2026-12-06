@@ -339,3 +339,7 @@ A RANDOM value is `clamp(0.433 × (u1 + u2 + u3 + u4), -1, 1)`: four draws of th
 ## D-061 VCA envelope threshold (R-E9, AC-E9.3)
 
 The VCA gain is `max(0, e2 - 0.06)/0.94` in ENV-2 (`law::vcaEnvGain`, `kVcaEnvThreshold = 0.06`, D) instead of e2. Full level is unchanged. The free-voice test still uses ENV-2 < 0.001, so assignment is unchanged. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-062 Pad rise as an RC charge (R-E12, AC-E12.1)
+
+`g_pad = 1 - e^(-t/τ)`, `τ = (3.3 kOhm + 500 kOhm × A(rise/255)) × 2.2 uF` (SCH), with an audio taper `A(x) = (32.11^x - 1)/31.11`, 15 % at the centre (D). `kPadRiseMax` (D, 3 s linear) is removed. Rise 0 is τ = 7.3 ms, no longer instant. The tooltip shows 3τ, the time to 95 %.
