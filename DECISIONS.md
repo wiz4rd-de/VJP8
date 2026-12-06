@@ -287,3 +287,7 @@ The engine converts each patch byte to its voltage byte (`law::volt`) at the con
 ## D-048 VCO ENV MOD through its pot network and the control stage (R-E4, R-E16, AC-E4.6)
 
 `law::volt` gives B3 the curve of a pot with 560 Ohm under it and `law::vcoEnvModOct` passes the result through `law::ota`. Bytes 0-18 give no pitch change, byte 128 gives 1.3922 octaves, byte 255 gives 3 octaves as before. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-049 Cross mod through the control stage, anchored at slider 5 (R-E4, R-E16, AC-E4.4)
+
+`kXmodOct = 3.0` (full scale, linear) is replaced by `kXmodOctAtFive = 1.5` (SN: 3 octaves of swing at slider 5) and `law::xmodOct = 1.5 g(u)/g(0.5)`. Byte 128 gives a swing of 3.0155 octaves (3.012 before), byte 255 ±3.47 octaves (±3 before), bytes 0-30 nothing. AC-E1.3 goldens regenerated (native = WASM).

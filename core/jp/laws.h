@@ -51,7 +51,7 @@ inline double lfoDelaySec(double b) { return k::kLfoDelayMax * b / 255.0; }
 // ---------------------------------------------------------------- VCO (R-E4, R-E5)
 inline double vcoLfoModOct(double b) { return k::kVcoLfoModOct * ota(b / 255.0); }  // peak, per unit LFO
 inline double vcoEnvModOct(double b) { return k::kVcoEnvModOct * ota(b / 255.0); }  // per unit ENV-1
-inline double xmodOct(double b) { return k::kXmodOct * (b / 255.0); }            // per unit VCO-2 output
+inline double xmodOct(double b) { return k::kXmodOctAtFive * ota(b / 255.0) / ota(0.5); }  // per unit VCO-2 output
 inline double pwmDutySpan(double b) { return k::kPwmDutySpan * (b / 255.0); }    // duty above the centre at cv = b/255
 inline double pwmDuty(double b) { return k::kPwmDutyCentre + pwmDutySpan(b); }   // MANUAL duty, no deviation
 inline double vco2RangeSemis(double b) { return fm::roundHalfUp(b * 36.0 / 255.0) - 12.0; }

@@ -410,7 +410,7 @@ TEST_CASE("AC-E4.4 LOW FREQ VCO-2 as a cross-mod source", "[engine][E4]") {
       hi = std::max(hi, f);
     }
     INFO("note " << note << " octaves " << std::log2(hi / lo));
-    CHECK(std::fabs(1200.0 * (std::log2(hi / lo) - 3.012)) <= 5.0);
+    CHECK(std::fabs(1200.0 * (std::log2(hi / lo) - 3.0155)) <= 5.0);
   }
 }
 

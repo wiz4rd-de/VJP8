@@ -532,7 +532,7 @@ f  = fi / (1 + τh·fi)          clamped to 0.01 Hz … 0.45 × oversampled rate
   - `dv × 1.0 × g(B2s/255) × lfo × g_delay` (SN: full LFO MOD is a 2-octave swing; pot network of B2 and g: R-E16. Sliders below 1.1 give nothing, 1.5 gives about ±32 cents, 5 about ±300 cents);
   - `dv × 3.0 × g(B3s/255) × e1s` (SN: full ENV MOD is 3 octaves; e1s is the signed ENV-1 of R-E10; pot network of B3 and g: R-E16. Sliders below 0.7 give nothing, 5 gives 1.39 octaves);
   - `1.0 × (LFO mod VCO sensitivity/255) × lfo × g_pad`, both VCOs, when the LFO mod VCO switch is on (R-E12; depth D);
-  - VCO-1 only: `3.0 × (B5s/255) × w2`, w2 = VCO-2's selected waveform of R-E5 (SN: CROSS MOD at 5 moves VCO-1 by 3 octaves for a 10 Vp-p square; bipolar is D).
+  - VCO-1 only: `1.5 × g(B5s/255)/g(0.5) × w2`, w2 = VCO-2's selected waveform of R-E5 (SN: CROSS MOD at 5 moves VCO-1 by 3 octaves for a 10 Vp-p square, so ±1.5 octaves there; g: R-E16; bipolar is D). Full scale is ±3.47 octaves; sliders below 1.2 give nothing.
 - **VCO-2 LOW FREQ** (W6 = 1): the term `(Vv − 3.75)` is replaced by −7.75, so VCO-2 ignores the keyboard and runs at 2.04 Hz at 8′ (1.02 Hz at 16′, 8.18 Hz at 2′) before fine tune and modulation (OM: keyboard-independent low-frequency signals; the frequency is D).
 - lfo is the LFO of the voice's half (R-E11).
 
@@ -1055,7 +1055,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E4.1 | Test patch; VCO-1 ranges 16′–2′; notes 36, 60, 96 | VCO-1 fundamental | `440 × 2^((n − 69)/12 + r)` ± 0.5 cent |
 | AC-E4.2 | Source mix 255, VCO-2 saw | B6 = 0, 85, 88, 170, 255; B7 = 0, 1, 128, 255 | Offsets −12, 0, 0, +12, +24 semitones ± 0.5 cent; fine −50, −50, 0, +50 cents ± 0.5 |
 | AC-E4.3 | Test patch | ENV MOD 255 with ENV-1 forced to 1, both polarities; LFO MOD 255 with a square LFO, delay 0; destination VCO-1 / BOTH / VCO-2; bend VCO sensitivity 34 and 255 with lever ±1 and each bend switch; master tune 0, 128, 255 | ±3 octaves ± 3 cents; ±1 octave ± 3 cents; only the selected VCOs move; ±200 and ±1500 cents ± 2 cents on the switched VCOs only; −50, 0, +50 cents ± 0.5 |
-| AC-E4.4 | VCO-2 LOW FREQ, pulse with PWM 0 (a square), range byte 85, sync off, cross mod 128 | VCO-1 pitch observed; notes 36 and 96 | VCO-1 alternates between two pitches 3.012 octaves apart ± 5 cents; VCO-2 runs at 2.044 Hz ± 0.5 % for both notes |
+| AC-E4.4 | VCO-2 LOW FREQ, pulse with PWM 0 (a square), range byte 85, sync off, cross mod 128 | VCO-1 pitch observed; notes 36 and 96 | VCO-1 alternates between two pitches 3.015 octaves apart ± 5 cents; VCO-2 runs at 2.044 Hz ± 0.5 % for both notes |
 | AC-E4.5 | Test patch, square LFO, delay 0 | VCO LFO MOD bytes 0, 27, 38, 128 | Pitch swing of both VCOs 0, 0, ±32.3, ±298.3 cents, each ± 1 cent |
 | AC-E4.6 | Test patch, ENV-1 forced to 1 | VCO ENV MOD bytes 0, 18, 128 | Pitch of both VCOs raised by 0, 0, 1670.6 cents (1.3922 octaves), each ± 3 cents |
 | AC-E5.1 | Each waveform of each VCO, forced frequency 100 Hz, phase forced to 0 | One period at the mixer output | Matches the R-E5 definition within 2 % of full scale outside 2 % of the period around each discontinuity; the saw rises; the triangle and the sine are at +1 at the reset |
