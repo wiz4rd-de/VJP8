@@ -92,7 +92,7 @@ struct Voice {
   double xmodPrev = 0.0, xmodCur = 0.0;     // cross-mod depth, octaves per unit w2
   double dutyPrev = 0.5, dutyCur = 0.5;     // duty without the ENV-1 term
   double pwmEnvPrev = 0.0, pwmEnvCur = 0.0; // duty per unit e1s (PWM mode ENV-1)
-  double mixPrev = 0.0, mixCur = 0.0;       // source mix m
+  double mix1Prev = 1.0, mix1Cur = 1.0, mix2Prev = 0.0, mix2Cur = 0.0;  // source-mix gains of VCO-1 and VCO-2
   double hpfGPrev = 0.0, hpfGCur = 0.0;     // HPF TPT coefficient g
   double fcExpPrev = 0.0, fcExpCur = 0.0;   // cutoff exponent without the envelope term
   double fcEnvPrev = 0.0, fcEnvCur = 0.0;   // cutoff octaves per unit selected envelope

@@ -58,7 +58,8 @@ inline double vco2RangeSemis(double b) { return fm::roundHalfUp(b * 36.0 / 255.0
 inline double fineCents(double b) { return clamp((b - 128.0) * k::kFineCents / 127.0, -k::kFineCents, k::kFineCents); }
 
 // ---------------------------------------------------------------- mixer, HPF (R-E6, R-E7)
-inline double mixVco2(double b) { return b / 255.0; }  // VCO-2 share m; VCO-1 gets 1 - m
+inline double mixVco1(double b) { return ota(1.0 - b / 255.0); }  // VCO-1 gain
+inline double mixVco2(double b) { return ota(b / 255.0); }        // VCO-2 gain
 inline double hpfHz(double b) { return k::kHpfMinHz + k::kHpfSpanHz * (b / 255.0); }
 
 // ---------------------------------------------------------------- VCF (R-E8)

@@ -117,7 +117,8 @@ void Engine::reset(bool restartCounter) {
     v.xmodPrev = v.xmodCur;
     v.dutyPrev = v.dutyCur;
     v.pwmEnvPrev = v.pwmEnvCur;
-    v.mixPrev = v.mixCur;
+    v.mix1Prev = v.mix1Cur;
+    v.mix2Prev = v.mix2Cur;
     v.hpfGPrev = v.hpfGCur;
     v.fcExpPrev = v.fcExpCur;
     v.fcEnvPrev = v.fcEnvCur;
@@ -411,8 +412,10 @@ void Engine::updateVoiceControl(int vi, double stepSec) {
       break;
   }
 
-  v.mixPrev = v.mixCur;
-  v.mixCur = law::mixVco2(s[B_MIX]);
+  v.mix1Prev = v.mix1Cur;
+  v.mix2Prev = v.mix2Cur;
+  v.mix1Cur = law::mixVco1(s[B_MIX]);
+  v.mix2Cur = law::mixVco2(s[B_MIX]);
 
   const double fsOs = hostRate_ * os_;
   const double fh = std::min(law::hpfHz(s[B_HPF]), k::kCornerClampRatio * fsOs);
@@ -700,8 +703,7 @@ double Engine::renderVoiceSample(Voice& v, int half, const Patch& p, double ca, 
   vcoStep(v, p, ca, e1s, duty, half, w1, w2);
 
   // Mixer (R-E6).
-  const double m = lerp(v.mixPrev, v.mixCur, ca);
-  double x = (1.0 - m) * v.vco[0].lv * w1 + m * v.vco[1].lv * w2;
+  double x = lerp(v.mix1Prev, v.mix1Cur, ca) * v.vco[0].lv * w1 + lerp(v.mix2Prev, v.mix2Cur, ca) * v.vco[1].lv * w2;
 #ifdef VJP8_TEST_BUILD
   VoiceTaps& tp = v.taps;
   auto tap = [&](int point, double& sig) {
@@ -808,7 +810,7 @@ const char* Engine::findSubnormal() const {
       if (sub(v.vcfS[i]) || sub(v.vcfT[i])) return "vcf stage";
     for (double y : v.y)
       if (sub(y)) return "vcf output";
-    if (sub(v.xmodCur) || sub(v.dutyCur) || sub(v.pwmEnvCur) || sub(v.mixCur) || sub(v.hpfGCur) ||
+    if (sub(v.xmodCur) || sub(v.dutyCur) || sub(v.pwmEnvCur) || sub(v.mix1Cur) || sub(v.mix2Cur) || sub(v.hpfGCur) ||
         sub(v.fcExpCur) || sub(v.fcEnvCur) || sub(v.kCur) || sub(v.vcaCur) || sub(v.vcfGHost) || sub(v.e1s))
       return "voice control value";
   }

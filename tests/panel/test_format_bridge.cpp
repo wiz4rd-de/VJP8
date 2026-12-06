@@ -59,7 +59,7 @@ TEST_CASE("AC-P4.1 core: value and engine texts for bytes 0, 128 and 255", "[for
   CHECK(engineText(patchCtl(B_PWM), 255) == "99 %");
   CHECK(engineText(patchCtl(B_PWM), 128) == "71 %");
   CHECK(engineText(patchCtl(B_PWM), 30) == "50 %");
-  CHECK(engineText(patchCtl(B_MIX), 128) == "VCO-1 50 % \xC2\xB7 VCO-2 50 %");
+  CHECK(engineText(patchCtl(B_MIX), 128) == "VCO-1 43 % \xC2\xB7 VCO-2 43 %");
   CHECK(engineText(Ctl::Porta, 0) == "off");
   CHECK(engineText(Ctl::Volume, 0) == "-inf dB");
   CHECK(engineText(Ctl::ArpRate, 128) == "4.50 steps/s");
@@ -145,10 +145,9 @@ TEST_CASE("AC-P4.1 core: every tooltip engine value equals the engine's", "[form
         }
         case B_VCO2_FINE: ok = shows(t, "", law::fineCents(x), 0.1, " cents"); break;
         case B_MIX: {
-          const double m = law::mixVco2(x);
           const size_t dot = t.find(" \xC2\xB7 ");
-          ok = dot != std::string::npos && shows(t.substr(0, dot), "VCO-1 ", (1.0 - m) * 100.0, 1.0, " %") &&
-               shows(t.substr(dot + 4), "VCO-2 ", m * 100.0, 1.0, " %");
+          ok = dot != std::string::npos && shows(t.substr(0, dot), "VCO-1 ", law::mixVco1(x) * 100.0, 1.0, " %") &&
+               shows(t.substr(dot + 4), "VCO-2 ", law::mixVco2(x) * 100.0, 1.0, " %");
           break;
         }
         case B_HPF: ok = showsHz(t, law::hpfHz(x)); break;

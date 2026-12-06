@@ -295,3 +295,7 @@ The engine converts each patch byte to its voltage byte (`law::volt`) at the con
 ## D-050 PWM depth through the control stage (R-E5, R-E16, AC-E5.2)
 
 `law::pwmDutySpan = 0.4921 g(u)`. Bytes 0-30 leave a square, byte 128 gives a duty of 71.36 % in MANUAL (74.7 % before), byte 255 gives 99.21 % as before. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-051 Source mix as two control-stage gains (R-E6, R-E16, AC-E6.1)
+
+The mixer uses `law::mixVco1 = g(1 - m)` and `law::mixVco2 = g(m)`; the voice keeps the two gains per control step and ramps each. At the centre both are 0.43 (0.498 and 0.502 before); the ends are unchanged. The complementary drive of the two stages is D. AC-E1.3 goldens regenerated (native = WASM).
