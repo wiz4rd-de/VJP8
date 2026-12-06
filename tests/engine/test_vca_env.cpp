@@ -49,9 +49,14 @@ TEST_CASE("AC-E9.1 VCA level, tremolo and velocity", "[engine][E9]") {
     if (gains[i] == 0.0) CHECK(std::fabs(g.meanGain(0, g.y.size())) <= 0.01);
     else CHECK(g.meanGain(0, g.y.size()) == Catch::Approx(gains[i]).epsilon(0.01));
   }
-  // VCA LFO MOD 0..3 with a square LFO, delay 0.
-  // 1 - d for d of constants.h (0, 0.3, 0.6, 1.0)
-  const double neg[4] = {1.0 - k::kTremDepth[0], 1.0 - k::kTremDepth[1], 1.0 - k::kTremDepth[2], 1.0 - k::kTremDepth[3]};
+  // VCA LFO MOD 0..3 with a square LFO, delay 0: 1 - d on the negative half (1, 0.766, 0.468, 0) and
+  // 1 - d (c - 1)/(c + 1) on the positive half (1, 0.959, 0.906, 0.824); d and c = kTremOffset of constants.h.
+  const double c = k::kTremOffset;
+  double neg[4], posHalf[4];
+  for (int i = 0; i < 4; ++i) {
+    neg[i] = 1.0 - k::kTremDepth[i];
+    posHalf[i] = 1.0 - k::kTremDepth[i] * (c - 1.0) / (c + 1.0);
+  }
   for (int pos = 0; pos < 4; ++pos) {
     Rig r(96000.0);
     r.setW(W_VCO1_WAVE, 3);
@@ -69,7 +74,7 @@ TEST_CASE("AC-E9.1 VCA level, tremolo and velocity", "[engine][E9]") {
     r.seconds(0.5);
     const double gNeg = g.meanGain(0, g.y.size());
     INFO("position " << pos << " positive " << gPos << " negative " << gNeg);
-    CHECK(gPos == Catch::Approx(1.0).epsilon(0.01));
+    CHECK(gPos == Catch::Approx(posHalf[pos]).epsilon(0.01));
     if (neg[pos] == 0.0) CHECK(std::fabs(gNeg) <= 0.01);
     else CHECK(gNeg == Catch::Approx(neg[pos]).epsilon(0.01));
   }
@@ -88,12 +93,14 @@ TEST_CASE("AC-E9.1 VCA level, tremolo and velocity", "[engine][E9]") {
   CHECK(Engine::velocityGain(64, false) == 1.0);
 }
 
-TEST_CASE("AC-E9.2 half-wave tremolo with a sine LFO", "[engine][E9]") {
-  // The depths below come from the engine's own table: pin the table itself to R-E9.
+TEST_CASE("AC-E9.2 tremolo with a sine LFO", "[engine][E9]") {
+  // The depths and the offset below come from the engine's own constants: pin them to R-E9.
   CHECK(k::kTremDepth[0] == 0.0);
-  CHECK(k::kTremDepth[1] == 0.3);
-  CHECK(k::kTremDepth[2] == 0.6);
+  CHECK(k::kTremDepth[1] == 0.234);
+  CHECK(k::kTremDepth[2] == 0.532);
   CHECK(k::kTremDepth[3] == 1.0);
+  CHECK(k::kTremOffset == 1.427);
+  const double c = k::kTremOffset;
   for (int pos = 0; pos < 4; ++pos) {
     Rig r(48000.0);
     r.setW(W_LFO_WAVE, 0);
@@ -108,7 +115,7 @@ TEST_CASE("AC-E9.2 half-wave tremolo with a sine LFO", "[engine][E9]") {
       const double lfo = r.eng->halves[kUpper].lfo;
       // With the test patch LEVEL, the voice deviation and the velocity gain are all 1.
       const double g = r.eng->voices[0].vcaCur / k::kVcaConstant;
-      const double expect = lfo < 0.0 ? 1.0 + d * lfo : 1.0;
+      const double expect = 1.0 - d * (c - lfo) / (1.0 + c);  // full wave with an offset (R-E9)
       worst = std::max(worst, std::fabs(g - expect));
       gMin = std::min(gMin, g);
       gSum += g;
@@ -117,7 +124,7 @@ TEST_CASE("AC-E9.2 half-wave tremolo with a sine LFO", "[engine][E9]") {
     INFO("position " << pos << " steps " << steps << " min " << gMin << " mean " << gMean << " worst " << worst);
     CHECK(worst <= 1e-9);
     CHECK(gMin == Catch::Approx(1.0 - d).epsilon(0.01).margin(pos == 3 ? 0.01 : 0.0));
-    CHECK(gMean == Catch::Approx(1.0 - d / kPi).epsilon(0.01));
+    CHECK(gMean == Catch::Approx(1.0 - d * c / (1.0 + c)).epsilon(0.01));  // 1, 0.862, 0.687, 0.412
   }
 }
 

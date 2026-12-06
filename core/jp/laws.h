@@ -80,7 +80,9 @@ inline double envAttackSec(double b) { return k::kEnvAttackMin * fm::pow(k::kEnv
 inline double envDecaySec(double b) { return k::kEnvDecayMin * fm::pow(k::kEnvDecayRatio, b / 255.0); }  // D and R
 inline double envSustain(double b) { return b / 255.0; }
 inline double vcaEnvGain(double e2) { return e2 > k::kVcaEnvThreshold ? (e2 - k::kVcaEnvThreshold) / (1.0 - k::kVcaEnvThreshold) : 0.0; }
-inline double tremGain(double depth, double gDelay, double lfo) { return 1.0 - depth * gDelay * (lfo < 0.0 ? -lfo : 0.0); }  // half-wave (R-E9)
+inline double tremGain(double depth, double gDelay, double lfo) {  // full wave with an offset (R-E9)
+  return 1.0 - depth * (k::kTremOffset - gDelay * lfo) / (1.0 + k::kTremOffset);
+}
 
 // ---------------------------------------------------------------- performance (R-E12, R-E13, R-A4, R-E3)
 inline double volumeGain(double b) { return (b / 255.0) * (b / 255.0); }
