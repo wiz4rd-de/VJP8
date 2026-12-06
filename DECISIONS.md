@@ -419,3 +419,7 @@ Calibration ¶13 (p.35) sets KEY FOLLOW to 7.5 for exact 1:1 tracking (one cycle
 ## D-080 VCO LFO MOD depth = g^1.5 (R-E4, R-E16, AC-E4.5; deliberate deviation)
 
 `law::vcoLfoModOct = 1.0 × g(u)^1.5` (`kVcoLfoModExponent = 1.5`, D) for VCO LFO MOD only. The circuit is linear in g above the knee; the owner's listening against factory patches (MID STRINGS at 2.0, CHORUS ORGAN at 2.2) puts their vibrato at about ±17 and ±22 cents, which the linear law reaches only at 1.3 and 1.4. The power matches both (hard knee: 17.0 and 22.5 cents; with the soft knee of R-E16: 20.6 and 25.9) and keeps the knee and ±1200 cents at slider 10 (adjustment 22). §15.4 asks for a hardware measurement at 1.0, 1.5, 2.0 and 3.0. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-081 Default bank re-voiced for the second-pass laws (§15.3, §14)
+
+The seven original patches keep the engine values they had before the second pass (1384083): envelope times, LFO delay times, key follow and every control-stage depth were converted by inverting the laws of steps 01-10 to the nearest byte (`revoice.py`). VCO LFO MOD (B2) keeps its slider positions on purpose, so the vibrato follows the owner's g^1.5 law (shallower than before). Delay 0 stays 0 (4.5 ms → 0.68 ms, inaudible). Rows where byte rounding leaves more than 2 % use the closest byte. `banks/vjp8-default.vjp8bank` and `core/src/default_bank_data.h` regenerated; AC-E1.3 goldens regenerated (native = WASM).
