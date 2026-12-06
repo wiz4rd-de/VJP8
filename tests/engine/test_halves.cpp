@@ -16,6 +16,16 @@ using namespace tst;
 namespace {
 double lfoHz(int byte) { return law::lfoRateHz(byte); }
 
+// The next RANDOM value of an LFO generator (R-E11), with the engine's arithmetic.
+double lfoRandomWant(fm::XorShift32& g) {
+  double acc = 0.0;
+  acc += g.uniform();
+  acc += g.uniform();
+  acc += g.uniform();
+  acc += g.uniform();
+  return std::min(1.0, std::max(-1.0, k::kLfoRandomScale * acc));
+}
+
 // Frequency of a half's LFO from its phase over the next `periods` periods.
 double measureLfo(Rig& r, int half, double periods, double f) {
   const double dt = k::kControlStep / r.fs;
@@ -75,7 +85,8 @@ TEST_CASE("AC-E11.1 LFO rates, shapes and the random sequence", "[engine][E11]")
     INFO("wave " << wave << " worst " << worst);
     CHECK(worst <= 0.01);  // 1 % of full scale (1.0)
   }
-  // RANDOM: one value per cycle; the first 8, starting with the value at prepare(), are the draws.
+  // RANDOM: one value per cycle; the first 8, starting with the value at prepare(), follow the R-E11
+  // formula from the generator's first 32 draws, four per value.
   {
     Rig r(48000.0);
     r.setB(B_LFO_RATE, 200);  // 6.9 Hz
@@ -96,23 +107,36 @@ TEST_CASE("AC-E11.1 LFO rates, shapes and the random sequence", "[engine][E11]")
       }
       (void)prevPhase;
     }
-    for (int i = 0; i < 8; ++i) CHECK(seen[i] == g.uniform());
-    // the value changes only at a wrap: within one cycle it is constant
+    for (int i = 0; i < 8; ++i) CHECK(seen[i] == lfoRandomWant(g));
+    // the value changes only at a wrap: within one cycle it is constant. Two successive values can
+    // both clip to the same bound (values 25 and 26 of this seed are both +1), so a wrap need not
+    // change the value: no change away from a wrap, and after each wrap the next formula value.
     Rig r2(48000.0);
     r2.setB(B_LFO_RATE, 200);
     r2.setW(W_LFO_WAVE, 3);
     r2.reprepare();
-    int wraps = 0, changes = 0;
+    fm::XorShift32 g2;
+    g2.seed(k::kSeedLfoUpper);
+    double want = lfoRandomWant(g2);
+    int wraps = 0, offWrapChanges = 0, wrongValues = 0;
     double ph = 0.0, v = r2.eng->halves[kUpper].lfoRandom;
+    CHECK(v == want);
     for (int s = 0; s < 20000; ++s) {
       r2.render(k::kControlStep);
       const HalfDsp& h = r2.eng->halves[kUpper];
-      if (h.lfoPhase < ph) ++wraps;
-      if (h.lfoRandom != v) ++changes;
+      if (h.lfoPhase < ph) {
+        ++wraps;
+        want = lfoRandomWant(g2);
+      } else if (h.lfoRandom != v) {
+        ++offWrapChanges;
+      }
+      if (h.lfoRandom != want) ++wrongValues;
       ph = h.lfoPhase;
       v = h.lfoRandom;
     }
-    CHECK(changes == wraps);
+    CHECK(wraps >= 90);
+    CHECK(offWrapChanges == 0);
+    CHECK(wrongValues == 0);
     (void)changesWithinCycle;
   }
 }
