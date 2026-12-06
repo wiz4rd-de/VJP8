@@ -134,7 +134,7 @@ std::string engineText(Ctl c, int b) {
     case B_VCO_LFO: return swingCents(1200.0 * law::vcoLfoModOct(pv));
     case B_VCO_ENV: return "+" + oct(law::vcoEnvModOct(pv));
     case B_PWM: return pct(law::pwmDuty(pv));
-    case B_XMOD: return swingOct(law::xmodOct(pv));
+    case B_XMOD: return oct(2.0 * law::xmodOct(pv));  // octaves per 10 V of VCO-2 (R-P4)
     case B_VCO2_RANGE: {
       const int s = roundInt(b * 36.0 / 255.0) - 12;
       if (s == -12) return "16'";
