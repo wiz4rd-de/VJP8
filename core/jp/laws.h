@@ -70,7 +70,10 @@ inline double lfoDelaySec(double b) {  // ramp time Td: differential-pair conver
 inline double lfoDelayGain(double t, double td) { return ota(t < td ? t / td : 1.0); }  // g_delay at time t after the trigger
 
 // ---------------------------------------------------------------- VCO (R-E4, R-E5)
-inline double vcoLfoModOct(double b) { return k::kVcoLfoModOct * ota(b / 255.0); }  // peak, per unit LFO
+inline double vcoLfoModOct(double b) {  // peak, per unit LFO: g^1.5 (R-E4, D)
+  const double g = ota(b / 255.0);
+  return g > 0.0 ? k::kVcoLfoModOct * fm::pow(g, k::kVcoLfoModExponent) : 0.0;
+}
 inline double vcoEnvModOct(double b) { return k::kVcoEnvModOct * ota(b / 255.0); }  // per unit ENV-1
 inline double xmodOct(double b) { return k::kXmodOctAtFive * ota(b / 255.0) / ota(0.5); }  // per 5 V of VCO-2
 // VCO-2's waveform w2 (R-E5) as its voltage from 0 V, in units of 5 V: saw and pulse run 0..+10 V,

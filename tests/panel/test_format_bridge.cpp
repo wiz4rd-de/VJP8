@@ -50,8 +50,8 @@ TEST_CASE("AC-P4.1 core: value and engine texts for bytes 0, 128 and 255", "[for
   CHECK(engineText(patchCtl(B_LFO_DELAY), 255) == "4.00 s");
   CHECK(engineText(patchCtl(B_LFO_DELAY), 128) == "132 ms");
   CHECK(engineText(patchCtl(B_LFO_DELAY), 0) == "1 ms");
-  CHECK(engineText(patchCtl(B_VCO_LFO), 27) == "\xC2\xB1" "17.7 cents");
-  CHECK(engineText(patchCtl(B_VCO_LFO), 51) == "\xC2\xB1" "79.8 cents");
+  CHECK(engineText(patchCtl(B_VCO_LFO), 27) == "\xC2\xB1" "2.1 cents");
+  CHECK(engineText(patchCtl(B_VCO_LFO), 51) == "\xC2\xB1" "20.6 cents");
   CHECK(engineText(patchCtl(B_VCO_ENV), 0) == "+0.00 oct");
   CHECK(engineText(patchCtl(B_VCO_ENV), 128) == "+1.39 oct");
   CHECK(engineText(patchCtl(B_XMOD), 128) == "3.02 oct");
