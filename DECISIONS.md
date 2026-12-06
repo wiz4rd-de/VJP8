@@ -299,3 +299,7 @@ The engine converts each patch byte to its voltage byte (`law::volt`) at the con
 ## D-051 Source mix as two control-stage gains (R-E6, R-E16, AC-E6.1)
 
 The mixer uses `law::mixVco1 = g(1 - m)` and `law::mixVco2 = g(m)`; the voice keeps the two gains per control step and ramps each. At the centre both are 0.43 (0.498 and 0.502 before); the ends are unchanged. The complementary drive of the two stages is D. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-052 HPF corner through the control stage (R-E7, R-E16, AC-E7.1)
+
+`law::hpfHz = 8 + 3992 g(u)` Hz. Bytes 0-30 stay at 8 Hz, byte 64 is 602 Hz (1010 Hz before), byte 255 is 4 kHz as before. AC-E1.3 goldens regenerated (native = WASM).

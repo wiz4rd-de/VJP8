@@ -52,7 +52,7 @@ std::complex<double> hAnalytic(double f, double fc, double kk, bool slope24) {
 
 TEST_CASE("AC-E7.1 HPF response", "[engine][E7]") {
   const int bytes[3] = {0, 64, 255};
-  const double fcs[3] = {8.0, 1010.0, 4000.0};
+  const double fcs[3] = {8.0, 602.2, 4000.0};
   for (int i = 0; i < 3; ++i) {
     Rig r(96000.0);
     r.setB(B_HPF, bytes[i]);

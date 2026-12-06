@@ -1,12 +1,12 @@
 # AC-E1.3 goldens: FNV-1a 64 of the float output (L, R interleaved), 48 kHz, 2 s per render.
 presetD_poly1 be84d066d7f5c143
-presetE_poly1 9a78cc7b580bb17f
+presetE_poly1 133b5fb41218249b
 slot1_poly1 8bd8a5e52f01fd63
 slot1_unison ddbfc419490b80ab
 slot2_poly1 8de9b2f0cefb97af
 slot2_unison d4f8dc50cc59093f
-slot3_poly1 528483053edcfa77
-slot3_unison bf77e511e5e5240f
+slot3_poly1 dd46d18abc895313
+slot3_unison 7afa70b251aaf89f
 slot4_poly1 846c37f78f742abf
 slot4_unison 88debdd52f9e4577
 slot5_poly1 fe07507669fd77e7
