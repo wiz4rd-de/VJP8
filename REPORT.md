@@ -1,5 +1,7 @@
 # VJP8 build report
 
+**Update (2026-12-06):** PR #11 was merged and 0.1.0 is released as `v0.1.0`. With the release-readiness pull request for 0.1.1 merged, `develop` is ready for 0.1.1; see the section "0.1.1: slider laws corrected against the service notes" at the end. The 0.1.0 report below is kept as written.
+
 **Status (2026-12-05, `develop` at 387ae8e plus this report):** every slice is merged into `develop`, the full local suite passes, step 5 (manual testing) is complete, and pull request #11 (`develop` → `main`, "VJP8 0.1.0") is open and unmerged. Its CI run 47503861755 passed every job on macOS, Windows, Ubuntu and WASM, so every CI-only criterion below passed in CI. No criterion is reported as passed unless it ran.
 
 ## 1. What was built
@@ -446,6 +448,7 @@ Manual check (web): `npm run web` (with `VJP8_TEST=1` for the level hook) was dr
 | new | `kPadRiseSeriesOhm`, `kPadRisePotOhm`, `kPadRiseFarad` | 3.3 kΩ, 500 kΩ, 2.2 µF | SCH |
 | new | `kPadTaperBase` | 32.11 (15 % at the centre) | D |
 | new | `kXmodOctAtFive` | 1.5 (3 octaves of swing at slider 5) | SN, D |
+| retagged (PR #49) | `kEnvAttackRatio`, `kEnvDecayRatio` | 5000, 10000 (unchanged) | D → SN, exponential law SCH |
 
 ### Not run locally, left to CI on the pull request into `main`
 
