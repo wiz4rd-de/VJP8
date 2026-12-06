@@ -79,7 +79,7 @@ constexpr double kVcfEnvOct = 6.0;               // full VCF ENV MOD (SN)
 constexpr double kVcfLfoOct = 3.0;               // VCF LFO MOD depth (D)
 constexpr double kVcfPadOct = 3.0;               // pad (LFO mod VCF) depth (D)
 constexpr double kVcfBendOct = 3.0;              // bend VCF depth (D)
-constexpr double kVcfKeyFollowMax = 1.2;         // 0-120 % about middle C (OM)
+constexpr double kVcfKeyFollowAt = 191.0;        // byte (slider 7.5) of 1:1 key follow (SN: calibration para 13); full scale 1/g(191/255) = 1.40
 constexpr double kVcfMinHz = 10.0;               // cutoff clamp (spec)
 
 // ---------------------------------------------------------------- VCA (R-E9)
