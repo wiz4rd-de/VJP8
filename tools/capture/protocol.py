@@ -14,7 +14,7 @@ Writes into the output directory (default build/capture):
   protocol.json        the steps: panel settings, notes, measurement
   results.csv          the results template: one row per measured quantity; model and hardware
                        columns empty (analyze.py fills them); the §15.4 items that are not audio
-                       measurements are listed as manual rows
+                       measurements (TP2, TP7, scope and observation items) are listed as manual rows
 
 Usage: tools/capture/protocol.py [--out DIR]
 """
@@ -118,6 +118,27 @@ def steps():
                   (1.0, 4.5)))
     s.append(step("level-unison", "Output level reference", "-24 dBFS per voice", {}, [("dbfs", "dBFS")], "level",
                   (1.0, 4.5), assign=1))
+    # Steps for the open questions of the service-notes review, appended so earlier steps keep their numbers.
+    square_lfo = {"lfo_wave": 2, "lfo_delay": 0}
+    for pos in (1.0, 1.5, 2.0, 3.0, 5.0, 7.0, 10.0):
+        s.append(step(f"vco-lfo-{pos:g}", "Control-stage threshold and the law above it",
+                      "theta = 0.12, linear above; +/-1 octave at 10",
+                      {**TONE, **square_lfo, "lfo_rate": byte(5), "vco_lfo": byte(pos)},
+                      [("lo_hz", "Hz"), ("hi_hz", "Hz"), ("swing_cents", "cents")], "moddepth", (1.0, 6.0),
+                      ((1.5, 9.5, 60),), 11.0))
+    for pos in (0.0, 5.0, 10.0):
+        s.append(step(f"lfo-delay-{pos:g}", "LFO delay: span, onset threshold, fade shape",
+                      "Td 4.5 ms ... 4 s (9.8 octaves); onset at 0.12 Td; linear",
+                      {**TONE, **square_lfo, "lfo_rate": byte(7), "vco_lfo": byte(5), "lfo_delay": byte(pos)},
+                      [("vib_onset_s", "s"), ("vib_full_s", "s"), ("t10_s", "s"), ("t90_s", "s")], "moddelay",
+                      (0.0, 8.0), ((1.5, 9.5, 60),), 10.0))
+    for pos in (1, 2, 3):
+        # VCO LFO MOD 1.5 (+/-32 cents) marks the LFO's sign: loud_cents > 0 means the level dips on the negative half.
+        s.append(step(f"tremolo-{pos}", "VCA LFO MOD depths and polarity",
+                      "0.3, 0.6, 1.0; dips on the LFO's negative half (loud half at +32 cents)",
+                      {**TONE, **square_lfo, "lfo_rate": byte(5), "vca_lfo": pos, "vco_lfo": byte(1.5)},
+                      [("hi_dbfs", "dBFS"), ("lo_dbfs", "dBFS"), ("depth_db", "dB"), ("loud_cents", "cents")],
+                      "modlevel", (1.0, 6.0, 261.626), ((1.5, 9.5, 60),), 11.0))
     for i, st in enumerate(s):
         st["file"] = f"{i + 1:02d}-{st['id']}"
     return s
@@ -126,13 +147,12 @@ def steps():
 # §15.4 rows that are not measured from these recordings.
 MANUAL = [
     ("No firmware table between pot and DAC", "R-E16", "Voltage at TP2 while VCF CUTOFF is moved through 0, 2.5, 5, 7.5, 10"),
+    ("VCA envelope threshold", "0.06", "Level of a slow release against ENV-2 at TP7"),
     ("VCF LFO, bender and pad depths", "3 octaves each", "Peak frequency at the LFO extremes, lever at both ends"),
-    ("LFO delay span, onset and fade", "9.8 octaves; onset at 0.12 Td; linear", "Vibrato onset and time to full depth at delay 0, 5, 10"),
     ("LOW FREQ range", "2.04 Hz at 8'", "VCO-2 pulse at PWM 0 in LOW through cross mod; period at 16', 8', 4', 2'"),
     ("Cross-mod polarity and law", "bipolar; g(u) anchored at slider 5", "VCO-1 pitch with VCO-2 in LOW at cross mod 2.5, 5, 7.5, 10"),
     ("PWM in LFO and ENV-1 modes", "square <-> limit; signed envelope", "Scope the pulse at PWM 10 in each mode"),
     ("Waveform polarities; sine and triangle purity", "R-E5", "Scope VCO-1 and VCO-2 with sync on"),
-    ("VCA LFO MOD depths", "0.3, 0.6, 1.0; dips on the negative half", "Tremolo depth at positions 1-3 with a square LFO"),
     ("Bender range, pad rise time, portamento range", "1500 cents; audio taper, tau 7 ms ... 1.1 s; 2 ms...1.5 s", "Lever, rise 10, glides"),
     ("VCO errors 15 minutes after TUNE", "R-E14", "Repeat the pitch steps 15 minutes later"),
     ("Other voice deviations and LFO matching", "R-E14", "Per-voice level, cutoff and envelope times"),
