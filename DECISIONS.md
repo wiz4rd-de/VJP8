@@ -307,3 +307,7 @@ The mixer uses `law::mixVco1 = g(1 - m)` and `law::mixVco2 = g(m)`; the voice ke
 ## D-053 Resonance through the control stage (R-E8, R-E16, AC-E8.1)
 
 `k = 3.8 g(u) kdev` replaces `k = 3.8 r^1.5 kdev`; `kResExponent` (D, 1.5) is removed, `kResMax` (D, 3.8) is unchanged. Byte 128 gives k = 1.649 (1.351 before), bytes 0-30 give 0. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-054 VCF ENV MOD, LFO MOD and KEY FOLLOW through the control stage (R-E8, R-E16, AC-E8.2, AC-E8.5)
+
+`law::vcfEnvOct`, `law::vcfLfoOct` and `law::vcfKeyFollow` are their full-scale values times g(u). Bytes 0-30 give nothing; byte 128 gives 2.60 octaves, ±1.30 octaves and 52 %. Key follow is 1:1 at byte 218 (213 before), so AC-E8.2 uses 218. AC-E1.3 goldens regenerated (native = WASM).

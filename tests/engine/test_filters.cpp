@@ -155,18 +155,18 @@ TEST_CASE("AC-E8.2 resonance peak frequency and cutoff modulation ratios", "[eng
     INFO("mode " << mode << " ratio " << f1 / f0);
     CHECK(f1 / f0 == Catch::Approx(want).epsilon(0.001));
   }
-  // Key follow 213 at notes 60 and 84.
+  // Key follow 218 at notes 60 and 84.
   {
     Rig r(96000.0);
     r.setB(B_VCF_FREQ, 102);
-    r.setB(B_VCF_KF, 213);
+    r.setB(B_VCF_KF, 218);
     r.seconds(1.0);
     r.play(0, 60);
     settle(r);
     const double f60 = fcOf(r);
     r.play(0, 84);
     settle(r);
-    CHECK(fcOf(r) / f60 == Catch::Approx(4.013).epsilon(0.001));
+    CHECK(fcOf(r) / f60 == Catch::Approx(4.0119).epsilon(0.001));
   }
   // VCF LFO MOD 255 with a square LFO, delay 0: 8 each side.
   {
@@ -305,4 +305,62 @@ TEST_CASE("AC-E8.4 resonance compensation: gain at 100 Hz", "[engine][E8]") {
   const double want = 0.4533 * (1.0 + k::kResCompensation * k::kResMax) / (1.0 + k::kResMax);
   CHECK(std::abs(t24.at(100.0)) == Catch::Approx(want).epsilon(0.03));
   CHECK(std::abs(t12.at(100.0)) == Catch::Approx(want).epsilon(0.03));
+}
+
+TEST_CASE("AC-E8.5 VCF modulation depths at mid-slider", "[engine][E8]") {
+  auto fcOf = [](Rig& r) { return r.eng->voices[0].fc; };
+  auto settle = [](Rig& r) { r.seconds(0.2); };
+  const int bytes[2] = {30, 128};
+  for (int i = 0; i < 2; ++i) {
+    const int b = bytes[i];
+    // ENV MOD, ENV-1 normal, envelope forced 0 then 1.
+    {
+      Rig r(96000.0);
+      r.setB(B_VCF_FREQ, 102);
+      r.setB(B_VCF_ENV, b);
+      r.setW(W_VCF_ENV_SEL, 0);
+      r.setW(W_ENV1_POL, 0);
+      Env& e = r.eng->voices[0].env[0];
+      e.force = true;
+      e.forced = 0.0;
+      r.seconds(1.0);
+      const double f0 = fcOf(r);
+      e.forced = 1.0;
+      settle(r);
+      const double f1 = fcOf(r);
+      INFO("ENV MOD " << b << " ratio " << f1 / f0);
+      CHECK(f1 / f0 == Catch::Approx(i == 0 ? 1.0 : 6.0809).epsilon(0.001));
+    }
+    // VCF LFO MOD with a square LFO, delay 0.
+    {
+      Rig r(96000.0);
+      r.setB(B_VCF_FREQ, 102);
+      r.setB(B_VCF_LFO, b);
+      r.setW(W_LFO_WAVE, 2);
+      r.setB(B_LFO_RATE, 0);  // 0.05 Hz: 10 s per half cycle
+      r.seconds(1.0);
+      const double up = fcOf(r);  // first half: +1
+      r.seconds(11.0);
+      const double down = fcOf(r);
+      const double base = vcfFc(102);
+      const double want = i == 0 ? 1.0 : 2.4659;
+      INFO("VCF LFO MOD " << b);
+      CHECK(up / base == Catch::Approx(want).epsilon(0.001));
+      CHECK(base / down == Catch::Approx(want).epsilon(0.001));
+    }
+    // KEY FOLLOW at notes 60 and 84.
+    {
+      Rig r(96000.0);
+      r.setB(B_VCF_FREQ, 102);
+      r.setB(B_VCF_KF, b);
+      r.seconds(1.0);
+      r.play(0, 60);
+      settle(r);
+      const double f60 = fcOf(r);
+      r.play(0, 84);
+      settle(r);
+      INFO("KEY FOLLOW " << b);
+      CHECK(fcOf(r) / f60 == Catch::Approx(i == 0 ? 1.0 : 2.0587).epsilon(0.001));
+    }
+  }
 }
