@@ -189,12 +189,12 @@ TEST_CASE("AC-E11.2 LFO delay", "[engine][E11]") {
   CHECK(r.eng->halves[kUpper].gDelay == 0.0);
   m = ramp();
   CHECK(m.firstOne == Catch::Approx(4.0).margin(0.02));
-  // Delay 0: a 4.5 ms ramp, so 1 from the 11th control step on (7 ms).
+  // Delay 0: a 0.68 ms ramp, so 1 from the 3rd control step after the trigger; checked from the 5th (2.7 ms).
   Rig r0(48000.0);
   r0.key(60);
   for (int s = 1; s <= 2000; ++s) {
     r0.render(k::kControlStep);
-    if (s >= 11) REQUIRE(r0.eng->halves[kUpper].gDelay == 1.0);
+    if (s >= 5) REQUIRE(r0.eng->halves[kUpper].gDelay == 1.0);
   }
 }
 
