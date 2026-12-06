@@ -81,7 +81,8 @@ constexpr double kVcfKeyFollowMax = 1.2;         // 0-120 % about middle C (OM)
 constexpr double kVcfMinHz = 10.0;               // cutoff clamp (spec)
 
 // ---------------------------------------------------------------- VCA (R-E9)
-constexpr double kTremDepth[4] = {0.0, 0.3, 0.6, 1.0};  // VCA LFO MOD 0..3 (D)
+constexpr double kTremDepth[4] = {0.0, 0.234, 0.532, 1.0};  // VCA LFO MOD 0..3: relative depths (SCH: 47k + 180k, 2 x (47k + 470k), TR18-20); full depth at 3 (D)
+constexpr double kTremOffset = 1.427;            // IC13 offset against the LFO swing: 3 x R119/R117 = 3 x 390k/820k (SCH, revised board)
 constexpr double kVelocityExponent = 0.5;        // vel = (v/127)^0.5 with Velocity -> VCA on (D)
 constexpr double kVcaEnvThreshold = 0.06;         // ENV-2 level below which the VCA is shut: 0.6 V of 10 V (D)
 
