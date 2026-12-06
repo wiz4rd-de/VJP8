@@ -63,7 +63,7 @@ double stepTau(Rig& r, int field, int from, int to, double tau) {
 TEST_CASE("AC-E1.2 control-voltage smoothing and unsmoothed fields", "[engine][E1]") {
   Rig r(96000.0);
   CHECK(stepTau(r, B_VCF_FREQ, 0, 255, 0.010) == Catch::Approx(0.010).epsilon(0.05));
-  CHECK(stepTau(r, B_LFO_RATE, 0, 255, 0.150) == Catch::Approx(0.150).epsilon(0.05));
+  CHECK(stepTau(r, B_LFO_RATE, 0, 255, 0.005) == Catch::Approx(0.005).epsilon(0.05));
   // A switch field and B6 take their new value at the next control boundary.
   r.toBoundary();
   r.render(5);

@@ -15,7 +15,7 @@ namespace vjp8::k {
 // ---------------------------------------------------------------- rates (R-E1)
 constexpr int kControlStep = 32;                 // host samples per control step (spec, R-E1 / glossary)
 constexpr double kCornerClampRatio = 0.45;       // filter corners and VCO frequency clamp at 0.45 x rate (spec)
-constexpr double kTauSmoothLfoRate = 0.150;      // s, B0 smoothing (SCH: 15 kOhm, 10 uF)
+constexpr double kTauSmoothLfoRate = 0.005;      // s, B0 smoothing (SCH: 10 uF loaded by the 560 Ohm posistor and 27 kOhm, about 530 Ohm)
 constexpr double kTauSmoothDefault = 0.010;      // s, other bytes (SCH: 1 kOhm, 10 uF)
 constexpr double kTauSmoothEnvTimes = 0.010;     // s, envelope time bytes B16-B19 except S, B20-B23 except S (D)
 constexpr double kDenormalOffset = 1e-20;        // added + / - on even / odd control steps (spec, R-E15)
