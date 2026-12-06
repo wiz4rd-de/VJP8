@@ -356,3 +356,121 @@ What could not be exercised by hand:
 
 1. **Merging PR #11 publishes release v0.1.0.** That is your decision; the build will not merge it.
 2. **Default branch:** the repository's default branch was switched to `develop` "for now". Should it move back to `main` after the first release?
+
+## 0.1.1: slider laws corrected against the service notes
+
+A review of the spec against the service-note schematics (`docs/sn-review-2026-12-05.md`, spec v1.4) found that the 0.1.0 slider law was wrong. 0.1.1 replaces the identity law with the two-stage law of R-E16: nine panel pots loaded by resistors, then an OTA control stage with a transistor threshold (θ = 0.12) on almost every depth and level. It also corrects the LFO (30 Hz at slider 10 over 9.8 octaves, rate smoothing τ = 5.3 ms instead of 150 ms, an exponential delay time with the fade-in along the delay ramp, a Gaussian RANDOM wave), makes the VCA LFO MOD a half-wave tremolo that dips on the LFO's negative half, shuts the VCA below 6 % of ENV-2, replaces the resonance law k = 3.8 r^1.5 by the control-stage law, anchors the cross-mod slope at 3 octaves at slider 5, and makes the pad rise an RC charge with an audio-taper knob. The seven default patches were re-voiced for the new laws, and the user guide and capture protocol were updated. Files, saved state, host parameters, MIDI and the UI do not change: the stored byte is still the slider's travel. Existing patches keep their slider positions and sound different.
+
+### Merged pull requests (milestone 0.1.1, tracking issue #16)
+
+| PR | Title |
+| --- | --- |
+| #41 | Spec v1.4: file the service-notes review, add R-E16, update preface, §4.1 and §15.4 |
+| #42 | Tooltips: make format.cpp call the law:: functions (no behaviour change) |
+| #43 | R-E16 primitives: pot-stage and control-stage functions (no behaviour change) |
+| #44 | Envelope A/D/R times: apply the 4.7 kΩ pull-up pot curve (R-E10, R-E16) |
+| #45 | SPEC R-E16: nine loaded pots, B2 u(0.5) = 0.337 (owner-approved cleanup) |
+| #46 | VCO LFO MOD: loaded pot and control-stage threshold (R-E4, R-E16) |
+| #47 | VCO ENV MOD: pot with 560 Ohm base and control-stage threshold (R-E4, R-E16) |
+| #48 | Cross mod through the control stage, anchored at slider 5 (R-E4, R-E16) |
+| #49 | R-E10: tag envelope time ratios SCH, label the table row T(u) (owner-approved cleanup) |
+| #50 | Pulse width mod through the control stage (R-E5, R-E16) |
+| #51 | Source mix as two control-stage gains (R-E6, R-E16) |
+| #52 | HPF cutoff: control-stage threshold (R-E7, R-E16) |
+| #53 | Resonance through the control stage (R-E8, R-E16) |
+| #54 | VCF ENV MOD, LFO MOD and KEY FOLLOW through the control stage (R-E8, R-E16) |
+| #55 | VCA LEVEL through the control stage (R-E9, R-E16) |
+| #56 | LFO rate: 30 Hz at slider 10, 9.8 octaves (R-E11) |
+| #57 | LFO rate smoothing: tau = 5 ms, not 150 ms (R-E1) |
+| #58 | LFO delay: exponential ramp time, fade-in along the ramp (R-E11, R-E16) |
+| #59 | LFO RANDOM wave: Gaussian values instead of uniform (R-E11) |
+| #60 | VCA LFO MOD: half-wave tremolo (R-E9) |
+| #61 | VCA: shut below 6 % of ENV-2 (R-E9) |
+| #62 | Pad rise: RC charge with an audio-taper knob (R-E12) |
+| #63 | Default bank: re-voice the seven patches for the corrected laws |
+| #64 | User guide and capture protocol text: values for the corrected laws |
+| #65 | Capture protocol: steps for the open questions of the service-notes review |
+| #66 | Review cleanup before 0.1.1 (owner-approved cleanup; sets τ = 5.3 ms, D-067) |
+
+This step's pull request raises the version to 0.1.1 (D-068).
+
+### Test results (local, macOS arm64, Apple M4 Max, Apple clang 21, Node 26)
+
+Run on `fix/release-0.1.1` (`develop` at 0322496 plus the version change), the full gate without filters.
+
+| Suite | Result |
+| --- | --- |
+| Core, Catch2 native (`ctest core`) | 98/98 test cases, 19,292 assertions |
+| Core, Catch2 under WASM (Node 26) | 98/98 test cases, 19,292 assertions |
+| Licence, branding and README checks (`ctest licence`) | 7/7 |
+| Plugin, Catch2 with the real `AudioProcessor` (`ctest plugin`) | 20/20 test cases, 1,359 assertions |
+| pluginval, strictness 5 | VST3: passed. AU: passed. |
+| Vitest | 18/18 (4 files) |
+| svelte-check | 0 errors, 0 warnings (320 files) |
+| Playwright, Chromium + WebKit | 106 passed, 6 skipped (the same WebKit skips as 0.1.0), 0 failed |
+
+Benchmarks (AC-N1.1; WHOLE, UNISON, 8 voices, 2×, 48 kHz, 10 s; median of 5 runs; report only):
+
+| Build | % of real time | µs per 128-sample block |
+| --- | --- | --- |
+| Native, macOS arm64 (`tools/bench/run_native.sh build`) | 5.11 % (runs 5.11/5.11/5.11/5.10/5.13) | 136.2 |
+| WASM, Node 26 (`tools/bench/run_wasm.sh`) | 5.62 % (runs 5.63/5.61/5.62/5.62/5.62) | 149.9 |
+
+0.1.0 measured 5.19 % and 5.74 % (§3 above).
+
+Manual check (web): `npm run web` (with `VJP8_TEST=1` for the level hook) was driven by a script through memories 11–18 in WHOLE, preset A switched to SPLIT and to DUAL, and the stored SPLIT preset D and DUAL preset E. Every patch produced sound (peak RMS between −32 and −24 dBFS for a three-note chord), and the tooltips read `A 5.0 = 314 ms`, `LFO MOD 1.5 = ±32.3 cents` and `RATE 10.0 = 30.0 Hz` at those slider values. The standalone app (bundle version 0.1.1) was started and quit cleanly; its tooltips and output were not inspected. **No patch was judged by ear: the listening check is left to the owner.**
+
+### Constants (`core/jp/constants.h`)
+
+| Change | Constant | Value | Tag |
+| --- | --- | --- | --- |
+| removed | `kResExponent` | 1.5 | D |
+| removed | `kLfoMinHz` | 0.05 Hz | SN |
+| removed | `kLfoRatio` | 800 | D |
+| removed | `kLfoDelayFade` | 0.2 s | D |
+| removed | `kPadRiseMax` | 3.0 s | D |
+| removed | `kXmodOct` | 3.0 octaves at full | SN, D |
+| changed | `kTauSmoothLfoRate` | 0.150 → 0.0053 s (5.3 ms; set by the owner after step 15, in the review-cleanup PR #66, D-067) | SCH |
+| new | `kOtaThreshold` | 0.12 (0.6 V of 5 V) | D |
+| new | `kPotOhm` | 10 kΩ | SCH |
+| new | `kPotDelayPullUpOhm` | 6.8 kΩ | SCH |
+| new | `kPotLfoModBaseOhm`, `kPotLfoModLoadOhm` | 560 Ω, 4.7 kΩ | SCH |
+| new | `kPotEnvModBaseOhm` | 560 Ω | SCH |
+| new | `kPotEnvTimePullUpOhm` | 4.7 kΩ | SCH |
+| new | `kLfoMaxHz` | 30 Hz | SN |
+| new | `kLfoSpanOct` | 9.8 octaves | SCH |
+| new | `kLfoDelayOct` | 9.8 octaves (4.5 ms at slider 0) | D |
+| new | `kLfoRandomDraws` | 4 | D |
+| new | `kLfoRandomScale` | 0.433 (σ 0.5, clipped) | D |
+| new | `kVcaEnvThreshold` | 0.06 | D |
+| new | `kPadRiseSeriesOhm`, `kPadRisePotOhm`, `kPadRiseFarad` | 3.3 kΩ, 500 kΩ, 2.2 µF | SCH |
+| new | `kPadTaperBase` | 32.11 (15 % at the centre) | D |
+| new | `kXmodOctAtFive` | 1.5 (3 octaves of swing at slider 5) | SN, D |
+
+### Not run locally, left to CI on the pull request into `main`
+
+As for 0.1.0, these run only in CI, which starts when the owner opens the pull request from `develop` into `main`:
+
+- the Windows build, its ctest, pluginval and package;
+- the Ubuntu build, its ctest, VST3 pluginval under xvfb, and the Linux Playwright run with AC-SC1 against the Linux baselines;
+- the macOS universal build;
+- the cross-OS AC-E1.3 comparison of the goldens (locally native = WASM on macOS);
+- the WASM suite under Node 22;
+- the AC-N1.1 benchmark limits, which are defined for the GitHub runner (the local numbers above are a report only).
+
+### New §15.4 follow-ups a hardware owner can now measure
+
+Measured with `tools/capture` (the capture protocol has the steps):
+
+- **No firmware table between pot and DAC** (R-E16): the voltage at TP2 or a sample-and-hold output while VCF CUTOFF moves through 0, 2.5, 5, 7.5, 10.
+- **Control-stage threshold and the law above it** (θ = 0.12, linear above): VCO LFO MOD at 1, 1.5, 2, 3, 5, 7, 10 with a square LFO; one sweep fits every depth.
+- **Resonance law** (k = 3.8 × g(u)) and **HPF law** (linear in g(u)): noise sweeps at 0, 2.5, 5, 7.5, 10.
+- **Envelope end points** (1 ms…5 s and 1 ms…10 s).
+- **LFO rate span** (9.8 octaves below 30 Hz) and **LFO delay** span, onset threshold and fade shape (4.5 ms at slider 0, onset at 0.12 of the delay time, linear).
+- **Cross-mod law** (g(u), anchored at 3 octaves at slider 5).
+- **VCA LFO MOD depths and polarity** (dips on the LFO's negative half).
+- **VCA envelope threshold** (0.06): a slow release against ENV-2 at TP7.
+- **Random LFO distribution** (Gaussian, σ = 0.5, clipped).
+- **Source-mix drive** (complementary voltages into two control stages).
+- **VCF LFO depth** (3 octaves).
+- **Pad rise time** (audio taper 15 % at the centre, τ 7 ms…1.1 s) at rise 0, 5 and 10.

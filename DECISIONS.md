@@ -365,3 +365,7 @@ Non-blocking notes from the spec reviews of steps #17–#39, approved by the own
 ## D-067 LFO rate smoothing τ = 5.3 ms (R-E1, AC-E1.2; behaviour change)
 
 The B0 network is 15 kOhm ∥ 560 Ohm posistor ∥ 27 kOhm ≈ 529 Ohm into 10 uF, τ = 5.29 ms (SCH). The service-notes review rounded it to 5 ms; the value is tagged SCH, so the owner prescribed the nominal 5.3 ms (`kTauSmoothLfoRate = 0.0053`) and the R-E1 and AC-E1.2 edits; this corrects row 6 of `docs/sn-review-2026-12-05.md`. AC-E1.2 expects 5.3 ms ± 5 %. AC-E1.3 goldens regenerated (12 of 18 renders changed, native = WASM); with D-066 alone they were unchanged.
+
+## D-068 Version 0.1.1 (§9.3, §15.1)
+
+`VERSION` and the places that repeat it are raised to 0.1.1 for the slider-law corrections. The pull request from `develop` into `main` is opened only on the owner's go.
