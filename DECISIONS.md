@@ -415,3 +415,7 @@ The LEVEL line (p.13, p.46) is fed through R91 22 kOhm and pulled to +15 V by R9
 ## D-079 VCF key follow 1:1 at slider 7.5, from the calibration (R-E8, AC-E8.2, AC-E8.5)
 
 Calibration ¶13 (p.35) sets KEY FOLLOW to 7.5 for exact 1:1 tracking (one cycle at C2, four at C4). The key-follow term is `g(K/255)/g(191/255)` (`kVcfKeyFollowAt = 191`, SN), exactly 1 at byte 191; full scale is 1/g(191/255) = 1.40. `kVcfKeyFollowMax` (OM, 1.2 from the printed 0-120 %) is removed; the printed figure is superseded. D-054's "1:1 at byte 218" no longer holds; AC-E8.2 uses 191 and expects exactly 4 over two octaves. The default bank keeps its bytes until step 11 re-voices it. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-080 VCO LFO MOD depth = g^1.5 (R-E4, R-E16, AC-E4.5; deliberate deviation)
+
+`law::vcoLfoModOct = 1.0 × g(u)^1.5` (`kVcoLfoModExponent = 1.5`, D) for VCO LFO MOD only. The circuit is linear in g above the knee; the owner's listening against factory patches (MID STRINGS at 2.0, CHORUS ORGAN at 2.2) puts their vibrato at about ±17 and ±22 cents, which the linear law reaches only at 1.3 and 1.4. The power matches both (hard knee: 17.0 and 22.5 cents; with the soft knee of R-E16: 20.6 and 25.9) and keeps the knee and ±1200 cents at slider 10 (adjustment 22). §15.4 asks for a hardware measurement at 1.0, 1.5, 2.0 and 3.0. AC-E1.3 goldens regenerated (native = WASM).

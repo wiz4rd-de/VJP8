@@ -338,9 +338,9 @@ TEST_CASE("AC-E4.3 pitch modulation, bend and master tune", "[engine][E4]") {
 }
 
 TEST_CASE("AC-E4.5 VCO LFO MOD law", "[engine][E4]") {
-  const int bytes[4] = {0, 27, 38, 128};
-  const double wants[4] = {0.0, 17.68, 45.32, 300.21};
-  for (int i = 0; i < 4; ++i) {
+  const int bytes[5] = {0, 38, 51, 56, 128};
+  const double wants[5] = {0.0, 8.81, 20.56, 25.92, 150.16};
+  for (int i = 0; i < 5; ++i) {
     Rig r(48000.0);
     r.setB(B_VCO_LFO, bytes[i]);
     r.setW(W_LFO_WAVE, 2);

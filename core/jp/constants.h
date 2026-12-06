@@ -50,6 +50,7 @@ constexpr double kLowFreqVolts = -7.75;          // LOW FREQ replaces (Vv - 3.75
 constexpr double kFineCents = 50.0;              // VCO-2 fine +/-50 cents (OM)
 constexpr double kBendVcoMaxCents = 1500.0;      // bend VCO at sensitivity 255 (D)
 constexpr double kVcoLfoModOct = 1.0;            // full VCO LFO MOD: +/-1 oct (2-octave swing) (SN)
+constexpr double kVcoLfoModExponent = 1.5;       // VCO LFO MOD depth = g^1.5 (D: owner's listening, MID STRINGS 2.0 / CHORUS ORGAN 2.2; the circuit is linear in g)
 constexpr double kVcoEnvModOct = 3.0;            // full VCO ENV MOD: 3 octaves (SN)
 constexpr double kPadVcoOct = 1.0;               // pad (LFO mod VCO) depth at sensitivity 255 (D)
 constexpr double kXmodOctAtFive = 1.5;           // cross mod at slider 5: 1.5 octaves per 5 V of VCO-2, +3 octaves for a held-high square (SN: calibration para 10)
