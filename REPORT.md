@@ -398,14 +398,14 @@ Run on `fix/release-0.1.1-second-pass` (`develop` at bba95b5; this branch adds o
 
 | Suite | Second pass (Linux) | First series (macOS arm64) |
 | --- | --- | --- |
-| Core, Catch2 native (`ctest core_1` … `core_4`, 4 shards) | 100/100 test cases, 36,760 assertions | 98/98 test cases, 19,292 assertions |
-| Core, Catch2 under WASM (Node 22, 4 shards) | 100/100 test cases, 36,760 assertions | 98/98 test cases, 19,292 assertions |
+| Core, Catch2 native | 100/100 test cases, 36,760 assertions (`ctest core_1` … `core_4`, 4 shards) | 98/98 test cases, 19,292 assertions (`ctest core`, unsharded) |
+| Core, Catch2 under WASM | 100/100 test cases, 36,760 assertions (Node 22, 4 shards) | 98/98 test cases, 19,292 assertions (Node 26, unsharded) |
 | Licence, branding and README checks (`ctest licence`) | 7/7 | 7/7 |
 | Plugin, Catch2 with the real `AudioProcessor` (`ctest plugin`) | 20/20 test cases, 1,357 assertions | 20/20 test cases, 1,359 assertions |
 | pluginval, strictness 5 | VST3: passed (AU runs only on macOS) | VST3: passed. AU: passed. |
 | Vitest | 18/18 (4 files) | 18/18 (4 files) |
 | svelte-check | 0 errors, 0 warnings | 0 errors, 0 warnings |
-| Playwright, Chromium + WebKit (`linux` screenshots) | 106 passed, 6 skipped, 0 failed | 106 passed, 6 skipped, 0 failed (`darwin` screenshots) |
+| Playwright, Chromium + WebKit | 106 passed, 6 skipped, 0 failed (`linux` screenshots; the same six WebKit skips as 0.1.0: AC-F14.1 and AC-S3.3 without Web MIDI, the four AC-SC1 tests defined for Chromium) | 106 passed, 6 skipped, 0 failed (`darwin` screenshots) |
 
 Benchmarks (AC-N1.1; WHOLE, UNISON, 8 voices, 2×, 48 kHz, 10 s; median of 5 runs; report only), on the Linux machine in the image:
 
@@ -454,14 +454,16 @@ Manual check (web): `tools/dev/docker.sh` served the page with `VJP8_TEST=1` (th
 
 #### Not run locally, left to CI on the pull request into `main`
 
-This run was on the Linux machine, so the macOS-only checks are left to CI as well:
+This run was on the Linux machine, so the macOS build is left to CI as well:
 
-- the macOS build (universal), AU pluginval and the Playwright run against the `darwin` baselines;
+- the macOS build (universal) and its AU pluginval;
 - the Windows build, its ctest, pluginval and package;
 - the cross-OS AC-E1.3 comparison of the goldens (locally native = WASM on Linux; no golden changed since develop's last regeneration in step 11);
 - the AC-N1.1 benchmark limits, which are defined for the GitHub runner (the local numbers above are a report only).
 
 The Ubuntu build, its ctest, VST3 pluginval under Xvfb and the Linux Playwright run with AC-SC1 against the `linux` baselines and the WASM suite under Node 22 ran locally in the CI image's toolchain; CI runs them again.
+
+Not run in this series and not covered by CI either: the Playwright run against the `darwin` baselines. CI runs Playwright only on Ubuntu (`linux` baselines); the `darwin` screenshots are checked only by `tools/gate.sh` on the Mac, so this is left to the owner's next macOS gate run. The risk is low: across the whole second pass the only change under `ui/`, `plugin/` or `web/` is one line of `ui/tests/e2e/controls.spec.ts`, and no screenshot baseline changed.
 
 ### Merged pull requests (milestone 0.1.1, tracking issue #16)
 
