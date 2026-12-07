@@ -315,6 +315,7 @@ void Engine::controlStep() {
       hd.gDelay = law::lfoDelayGain(hd.delayTime, law::lfoDelaySec(hd.smooth[B_LFO_DELAY]));
     }
     if (hd.delayTriggered) hd.delayTime += stepSec;
+    updateHalfLaws(hd);
   }
 
   // Pad (R-E12).
@@ -341,13 +342,46 @@ void Engine::controlStep() {
   outGCur_[2] = vol;
 }
 
+// The law values every voice of a half shares (0.1.2): the same expressions as in updateVoiceControl
+// and updateEnvCoefficients, evaluated once per half, so the voices get bit-identical values.
+void Engine::updateHalfLaws(HalfDsp& hd) {
+  const Patch& p = hd.ctl;
+  const double* s = hd.smooth;
+  HalfLaws& L = hd.law;
+  L.vcoLfoOct = law::vcoLfoModOct(s[B_VCO_LFO]);
+  L.vcoEnvOct = law::vcoEnvModOct(s[B_VCO_ENV]);
+  L.vco2Range = law::vco2RangeSemis(s[B_VCO2_RANGE]) / 12.0;
+  L.vco2Fine = law::fineCents(s[B_VCO2_FINE]);
+  L.xmodOct = law::xmodOct(s[B_XMOD]);
+  L.pwSpan = law::pwmDutySpan(s[B_PWM]);
+  L.mix1 = law::mixVco1(s[B_MIX]);
+  L.mix2 = law::mixVco2(s[B_MIX]);
+  const double fsOs = hostRate_ * os_;
+  const double fh = std::min(law::hpfHz(s[B_HPF]), k::kCornerClampRatio * fsOs);
+  L.hpfG = fm::tan(fm::kPi * fh / fsOs);
+  L.vcfFreqOct = law::vcfFreqOct(s[B_VCF_FREQ]);
+  L.vcfLfoOct = law::vcfLfoOct(s[B_VCF_LFO]);
+  L.vcfKf = law::vcfKeyFollow(s[B_VCF_KF]);
+  L.vcfEnvOct = law::vcfEnvOct(s[B_VCF_ENV]);
+  L.resK = law::resK(s[B_VCF_RES]);
+  L.trem = law::tremGain(k::kTremDepth[p.sw(W_VCA_LFO)], hd.gDelay, hd.lfo);
+  L.vcaLevel = law::vcaLevelGain(s[B_VCA_LEVEL]);
+  for (int i = 0; i < 2; ++i) {
+    const int base = i == 0 ? B_ENV1_A : B_ENV2_A;
+    L.envA[i] = law::envAttackSec(s[base]);
+    L.envD[i] = law::envDecaySec(s[base + 1]);
+    L.envR[i] = law::envDecaySec(s[base + 3]);
+    L.envS[i] = law::envSustain(s[base + 2]);
+  }
+}
+
 void Engine::updateVoiceControl(int vi, double stepSec) {
   Voice& v = voices[vi];
   const int h = vi < kVoicesPerHalf ? kUpper : kLower;
   const HalfDsp& hd = halves[h];
   const Patch& p = hd.ctl;
   const Perf& perf = *in_->perf;
-  const double* s = hd.smooth;
+  const HalfLaws& L = hd.law;
 
   // Key CV and portamento (R-E3).
   const int kn = std::max(-12, std::min(108, v.kn));
@@ -384,22 +418,22 @@ void Engine::updateVoiceControl(int vi, double stepSec) {
     if (o == 0) {
       r = p.sw(W_VCO1_RANGE) - 1.0;
     } else {
-      r = law::vco2RangeSemis(s[B_VCO2_RANGE]) / 12.0;
+      r = L.vco2Range;
     }
-    const double fine = o == 1 ? law::fineCents(s[B_VCO2_FINE]) : 0.0;
+    const double fine = o == 1 ? L.vco2Fine : 0.0;
     const bool bendOn = o == 0 ? perf.bendVco1Sw != 0 : perf.bendVco2Sw != 0;
     const double bend = bendOn ? bendC : 0.0;
-    const double lfoTerm = d[o] * law::vcoLfoModOct(s[B_VCO_LFO]) * lfo * gd;
+    const double lfoTerm = d[o] * L.vcoLfoOct * lfo * gd;
     c.xPrev = c.xCur;
     c.xCur = base + r + (fine + tune + bend) / 1200.0 + lfoTerm + padVco;
     c.envPrev = c.envCur;
-    c.envCur = d[o] * law::vcoEnvModOct(s[B_VCO_ENV]);
+    c.envCur = d[o] * L.vcoEnvOct;
   }
   v.xmodPrev = v.xmodCur;
-  v.xmodCur = law::xmodOct(s[B_XMOD]);
+  v.xmodCur = L.xmodOct;
 
   // PWM (R-E5).
-  const double pwSpan = law::pwmDutySpan(s[B_PWM]);
+  const double pwSpan = L.pwSpan;
   v.dutyPrev = v.dutyCur;
   v.pwmEnvPrev = v.pwmEnvCur;
   switch (p.sw(W_PWM_MODE)) {
@@ -419,26 +453,24 @@ void Engine::updateVoiceControl(int vi, double stepSec) {
 
   v.mix1Prev = v.mix1Cur;
   v.mix2Prev = v.mix2Cur;
-  v.mix1Cur = law::mixVco1(s[B_MIX]);
-  v.mix2Cur = law::mixVco2(s[B_MIX]);
+  v.mix1Cur = L.mix1;
+  v.mix2Cur = L.mix2;
 
-  const double fsOs = hostRate_ * os_;
-  const double fh = std::min(law::hpfHz(s[B_HPF]), k::kCornerClampRatio * fsOs);
   v.hpfGPrev = v.hpfGCur;
-  v.hpfGCur = fm::tan(fm::kPi * fh / fsOs);
+  v.hpfGCur = L.hpfG;
 
   // Cutoff exponent without the envelope term (R-E8).
-  double ex = law::vcfFreqOct(s[B_VCF_FREQ]) + law::vcfLfoOct(s[B_VCF_LFO]) * lfo * gd;
+  double ex = L.vcfFreqOct + L.vcfLfoOct * lfo * gd;
   if (perf.modVcfSw) ex += law::padVcfOct(perf.modVcf) * lfo * gPad;
   if (perf.bendVcfSw) ex += law::bendVcfOct(perf.bendVcf) * lever;
-  ex += law::vcfKeyFollow(s[B_VCF_KF]) * (v.nk - 60.0) / 12.0;
+  ex += L.vcfKf * (v.nk - 60.0) / 12.0;
   ex += v.cdev / 1200.0;
   v.fcExpPrev = v.fcExpCur;
   v.fcExpCur = ex;
   v.fcEnvPrev = v.fcEnvCur;
-  v.fcEnvCur = law::vcfEnvOct(s[B_VCF_ENV]);
+  v.fcEnvCur = L.vcfEnvOct;
 
-  double kk = law::resK(s[B_VCF_RES]) * v.kdev;
+  double kk = L.resK * v.kdev;
 #ifdef VJP8_TEST_BUILD
   if (v.resSwitch) kk = v.resSwitchK;
 #endif
@@ -446,31 +478,30 @@ void Engine::updateVoiceControl(int vi, double stepSec) {
   v.kCur = kk;
   v.k = kk;
 
-  const double trem = law::tremGain(k::kTremDepth[p.sw(W_VCA_LFO)], gd, lfo);
+  const double trem = L.trem;
   v.vcaPrev = v.vcaCur;
-  v.vcaCur = k::kVcaConstant * law::vcaLevelGain(s[B_VCA_LEVEL]) * trem * v.gdev * v.vel;
+  v.vcaCur = k::kVcaConstant * L.vcaLevel * trem * v.gdev * v.vel;
 
   updateEnvCoefficients(v, p, hd);
 }
 
 void Engine::updateEnvCoefficients(Voice& v, const Patch& p, const HalfDsp& hd) {
-  const double* s = hd.smooth;
+  const HalfLaws& L = hd.law;
   const double fs = hostRate_;
   const double nkc = clampd(v.nk, 36.0, 132.0);
   const double kfMul = 1.0 / (1.0 + (nkc - 36.0) / k::kEnvKeyFollowSemis);
   for (int i = 0; i < 2; ++i) {
     Env& e = v.env[i];
-    const int base = i == 0 ? B_ENV1_A : B_ENV2_A;
     const bool kf = (i == 0 ? p.sw(W_ENV1_KF) : p.sw(W_ENV2_KF)) != 0;
     const double mul = (kf ? kfMul : 1.0) * e.timeDev;
-    const double ta = law::envAttackSec(s[base]) * mul;
-    const double td = law::envDecaySec(s[base + 1]) * mul;
-    double tr = law::envDecaySec(s[base + 3]) * mul;
+    const double ta = L.envA[i] * mul;
+    const double td = L.envD[i] * mul;
+    double tr = L.envR[i] * mul;
     if (v.damped) tr = k::kEnvDampedRelease;
     e.cA = 1.0 - fm::exp(-1.0 / ((ta / kLn3) * fs));
     e.cD = 1.0 - fm::exp(-1.0 / ((td / k::kEnvTimeConstants) * fs));
     e.cR = 1.0 - fm::exp(-1.0 / ((tr / k::kEnvTimeConstants) * fs));
-    e.sus = law::envSustain(s[base + 2]);
+    e.sus = L.envS[i];
   }
 }
 
