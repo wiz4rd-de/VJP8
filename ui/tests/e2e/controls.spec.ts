@@ -259,10 +259,12 @@ test('AC-P4.1 tooltips equal the engine values for bytes 0, 128 and 255', async 
   await api(page).send({ t: 'field', f: 10, v: 255 });
   await api(page).send({ t: 'field', f: 6, v: 85 });
   await api(page).send({ t: 'field', f: 15, v: 0 });
+  await api(page).send({ t: 'perf', id: 'volume', v: 0, panel: true });
   await page.waitForTimeout(100);
   expect(await hoverText('vcfFreq')).toBe('CUTOFF FREQ 10.0 = 18400 Hz');
   expect(await hoverText('vco2Range')).toBe("RANGE 0 = 8'");
-  expect(await hoverText('vcaLevel')).toBe('LEVEL 0.0 = -inf dB');
+  expect(await hoverText('vcaLevel')).toBe('LEVEL 0.0 = -40.2 dB');
+  expect(await hoverText('volume')).toBe('VOLUME 0.0 = -inf dB');
   for (const [b, want] of [[0, 'L 100 %'], [128, 'CENTER'], [191, 'U 50 %']] as const) {
     await api(page).send({ t: 'perf', id: 'balance', v: b, panel: true });
     await page.waitForTimeout(80);

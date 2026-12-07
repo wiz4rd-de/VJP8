@@ -1,8 +1,8 @@
 {
   "slot": 8,
   "name": "SWEEP",
-  "bytes": {"lfo_rate": 50, "vco2_fine": 150, "mix": 128, "vcf_freq": 70, "vcf_res": 200, "vcf_env": 160,
-            "vcf_lfo": 60, "env1_a": 185, "env1_d": 200, "env1_s": 60, "env1_r": 185,
-            "env2_a": 100, "env2_d": 150, "env2_s": 255, "env2_r": 160},
+  "bytes": {"lfo_rate": 64, "vco2_fine": 150, "mix": 128, "vcf_freq": 70, "vcf_res": 186, "vcf_env": 171,
+            "vcf_lfo": 83, "env1_a": 143, "env1_d": 168, "env1_s": 60, "env1_r": 143,
+            "env2_a": 47, "env2_d": 93, "env2_s": 255, "env2_r": 106},
   "switches": {"lfo_wave": 1, "vco1_wave": 1, "vco2_wave": 1, "vcf_slope": 1}
 }

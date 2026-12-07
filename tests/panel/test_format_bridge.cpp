@@ -26,7 +26,9 @@ TEST_CASE("AC-P4.1 core: value and engine texts for bytes 0, 128 and 255", "[for
   CHECK(engineText(patchCtl(B_VCO2_RANGE), 170) == "4'");
   CHECK(engineText(patchCtl(B_VCO2_RANGE), 255) == "2'");
   CHECK(valueText(patchCtl(B_VCO2_RANGE), 255) == "+24");
-  CHECK(engineText(patchCtl(B_VCA_LEVEL), 0) == "-inf dB");
+  CHECK(engineText(patchCtl(B_VCA_LEVEL), 0) == "-40.2 dB");
+  CHECK(engineText(patchCtl(B_VCA_LEVEL), 30) == "-18.7 dB");
+  CHECK(engineText(patchCtl(B_VCA_LEVEL), 128) == "-6.1 dB");
   CHECK(engineText(patchCtl(B_VCA_LEVEL), 255) == "0.0 dB");
   CHECK(valueText(Ctl::Balance, 0) == "L 100 %");
   CHECK(valueText(Ctl::Balance, 128) == "CENTER");
@@ -37,20 +39,43 @@ TEST_CASE("AC-P4.1 core: value and engine texts for bytes 0, 128 and 255", "[for
   CHECK(valueText(patchCtl(B_VCO2_FINE), 128) == "0.0");
   CHECK(valueText(Ctl::Tune, 0) == "-50.0");
   CHECK(engineText(patchCtl(B_VCF_FREQ), 102) == "442 Hz");
-  CHECK(engineText(patchCtl(B_LFO_RATE), 0) == "0.0500 Hz");
-  CHECK(engineText(patchCtl(B_LFO_RATE), 255) == "40.0 Hz");
+  CHECK(engineText(patchCtl(B_ENV1_A), 128) == "355 ms");
+  CHECK(engineText(patchCtl(B_ENV2_D), 128) == "566 ms");
+  CHECK(engineText(patchCtl(B_LFO_RATE), 0) == "0.0337 Hz");
+  CHECK(engineText(patchCtl(B_LFO_RATE), 255) == "30.0 Hz");
   CHECK(engineText(patchCtl(B_HPF), 0) == "8.00 Hz");
   CHECK(engineText(patchCtl(B_HPF), 255) == "4000 Hz");
+  CHECK(engineText(patchCtl(B_HPF), 64) == "617 Hz");
+  CHECK(engineText(patchCtl(B_HPF), 30) == "63.4 Hz");
   CHECK(engineText(patchCtl(B_LFO_DELAY), 255) == "4.00 s");
+  CHECK(engineText(patchCtl(B_LFO_DELAY), 128) == "132 ms");
+  CHECK(engineText(patchCtl(B_LFO_DELAY), 0) == "1 ms");
+  CHECK(engineText(patchCtl(B_VCO_LFO), 27) == "\xC2\xB1" "2.1 cents");
+  CHECK(engineText(patchCtl(B_VCO_LFO), 51) == "\xC2\xB1" "20.6 cents");
+  CHECK(engineText(patchCtl(B_VCO_ENV), 0) == "+0.00 oct");
+  CHECK(engineText(patchCtl(B_VCO_ENV), 128) == "+1.39 oct");
+  CHECK(engineText(patchCtl(B_XMOD), 128) == "3.02 oct");
+  CHECK(engineText(patchCtl(B_XMOD), 255) == "6.95 oct");
   CHECK(engineText(patchCtl(B_ENV1_A), 0) == "1 ms");
-  CHECK(engineText(patchCtl(B_ENV1_A), 255) == "5.00 s");
-  CHECK(engineText(patchCtl(B_ENV1_D), 255) == "10.00 s");
+  CHECK(engineText(patchCtl(B_ENV1_A), 255) == "6.00 s");
+  CHECK(engineText(patchCtl(B_ENV1_D), 255) == "12.00 s");
   CHECK(engineText(patchCtl(B_ENV1_S), 128) == "50 %");
   CHECK(engineText(patchCtl(B_VCF_RES), 255) == "3.80");
-  CHECK(engineText(patchCtl(B_VCF_KF), 255) == "120 %");
+  CHECK(engineText(patchCtl(B_VCF_RES), 128) == "1.65");
+  CHECK(engineText(patchCtl(B_VCF_RES), 30) == "0.05");
+  CHECK(engineText(patchCtl(B_VCF_ENV), 128) == "2.60 oct");
+  CHECK(engineText(patchCtl(B_VCF_LFO), 128) == "\xC2\xB1" "1.30 oct");
+  CHECK(engineText(patchCtl(B_VCF_KF), 128) == "61 %");
+  CHECK(engineText(patchCtl(B_VCF_KF), 191) == "100 %");
+  CHECK(engineText(patchCtl(B_VCF_KF), 255) == "140 %");
   CHECK(engineText(patchCtl(B_PWM), 255) == "99 %");
-  CHECK(engineText(patchCtl(B_MIX), 128) == "VCO-1 50 % \xC2\xB7 VCO-2 50 %");
+  CHECK(engineText(patchCtl(B_PWM), 128) == "71 %");
+  CHECK(engineText(patchCtl(B_PWM), 30) == "51 %");
+  CHECK(engineText(patchCtl(B_MIX), 128) == "VCO-1 43 % \xC2\xB7 VCO-2 43 %");
   CHECK(engineText(Ctl::Porta, 0) == "off");
+  CHECK(engineText(Ctl::ModRise, 0) == "22 ms");
+  CHECK(engineText(Ctl::ModRise, 128) == "521 ms");
+  CHECK(engineText(Ctl::ModRise, 255) == "3.32 s");
   CHECK(engineText(Ctl::Volume, 0) == "-inf dB");
   CHECK(engineText(Ctl::ArpRate, 128) == "4.50 steps/s");
   CHECK(engineText(Ctl::BendVco, 34) == "\xC2\xB1" "200.0 cents");
@@ -99,7 +124,7 @@ TEST_CASE("AC-P4.1 core: every tooltip engine value equals the engine's", "[form
     for (int b : {0, 128, 255}) {
       const Ctl ctl = static_cast<Ctl>(c);
       const std::string t = engineText(ctl, b);
-      const double x = b;
+      const double x = law::volt(c, b);
       bool ok = false;
       switch (ctl) {
         case Ctl::Volume: ok = showsDb(t, law::volumeGain(x)); break;
@@ -126,7 +151,7 @@ TEST_CASE("AC-P4.1 core: every tooltip engine value equals the engine's", "[form
         case B_VCO_LFO: ok = shows(t, kPm, 1200.0 * law::vcoLfoModOct(x), 0.1, " cents"); break;
         case B_VCO_ENV: ok = shows(t, "+", law::vcoEnvModOct(x), 0.01, " oct"); break;
         case B_PWM: ok = showsPct(t, law::pwmDuty(x)); break;
-        case B_XMOD: ok = shows(t, kPm, law::xmodOct(x), 0.01, " oct"); break;
+        case B_XMOD: ok = shows(t, "", 2.0 * law::xmodOct(x), 0.01, " oct"); break;
         case B_VCO2_RANGE: {
           const double s = law::vco2RangeSemis(x);
           ok = s == -12.0 ? t == "16'" : s == 0.0 ? t == "8'" : s == 12.0 ? t == "4'" : s == 24.0 ? t == "2'"
@@ -135,10 +160,9 @@ TEST_CASE("AC-P4.1 core: every tooltip engine value equals the engine's", "[form
         }
         case B_VCO2_FINE: ok = shows(t, "", law::fineCents(x), 0.1, " cents"); break;
         case B_MIX: {
-          const double m = law::mixVco2(x);
           const size_t dot = t.find(" \xC2\xB7 ");
-          ok = dot != std::string::npos && shows(t.substr(0, dot), "VCO-1 ", (1.0 - m) * 100.0, 1.0, " %") &&
-               shows(t.substr(dot + 4), "VCO-2 ", m * 100.0, 1.0, " %");
+          ok = dot != std::string::npos && shows(t.substr(0, dot), "VCO-1 ", law::mixVco1(x) * 100.0, 1.0, " %") &&
+               shows(t.substr(dot + 4), "VCO-2 ", law::mixVco2(x) * 100.0, 1.0, " %");
           break;
         }
         case B_HPF: ok = showsHz(t, law::hpfHz(x)); break;

@@ -263,3 +263,187 @@ AC-B1 asks that the README commands build everything and pass every test on macO
 - **AC-S3.4, measured where the processor measures.** `Processor::audioCoveredUntilMs()` (test accessor) gives the end of the time the last block covers; the start of the next block is its value minus the block's duration. The long-block test and the paced trials of the handover test now compute each gap after a block's end exactly as the processor does and allow the engine thread to render only the time past 50 ms in such gaps (real-time pace, §9.4), plus one 64-sample call each: nothing when the host was on time, as before. If the processor counted from a block's start, every gap of a 4096- or 8192-sample block would be over 50 ms early and the test fails. No replays. The handover test no longer sleeps after its last block.
 - **The engine thread's pace after a stop.** It counted its debt from its previous wake, which could lie before the 50 ms point, so it rendered up to one wake interval too much; it now counts from the moment audio counts as stopped (`lastAudioMs + 50 ms`). Behaviour is otherwise unchanged.
 - **AC-PL3's render load.** "Every render() call under 50 % of its block's real-time duration" was timed with the wall clock, which includes time the OS gave to other threads; on the macOS runner one 256-sample block came to 0.87. The processor now times render() in the rendering thread's CPU time (`CLOCK_THREAD_CPUTIME_ID`) on macOS and Linux. Windows has no fine-grained per-thread CPU clock (`GetThreadTimes` counts in scheduler ticks of about 15.6 ms; cycle counts are not time), so there it stays the wall clock, which passed on the Windows runner.
+
+## D-043 Spec v1.4: slider laws from the service-notes review (R-E16, §4.1, §15.4)
+
+The owner's review of the spec against the service-note schematics (docs/sn-review-2026-12-05.md) replaced the identity slider law. The stored byte stays the slider's travel; the pot curves and the control-stage threshold live in the engine (R-E16), so files, state, host parameters, MIDI and the UI are unchanged. Rules R-E1 and R-E4 to R-E12 are amended one per pull request, each with its code and tests; until the last one lands, a rule may still show its v1.3 formula.
+
+## D-044 Tooltips call the engine's laws (R-P4, AC-P4.1)
+
+`core/panel/format.cpp` now calls the `law::` functions of `core/jp/laws.h` instead of repeating their formulas, and three engine tests that had copied a formula call the law too. No value changed. This completes D-032: a law now has one definition, used by the engine, the tooltips and the tests.
+
+## D-045 R-E16 primitives (R-E16, AC-E16.1, AC-E16.2)
+
+The pot stage (`law::potPullUp`, `law::potBase`, `law::potLoaded`) and the control stage (`law::ota`) are pure functions in `core/jp/laws.h`; the resistor values (SCH) and the threshold 0.12 (D) are constants. Nothing uses them yet. They are written so that x = 1 gives exactly 1.0 and the control stage gives exactly 1.0 at u = 1, which keeps every full-scale value bit-identical when they are wired in.
+
+## D-046 Voltage bytes; envelope times through the pull-up pot (R-E16, R-E1, R-E10, AC-E10.1)
+
+The engine converts each patch byte to its voltage byte (`law::volt`) at the control step and smooths that, the hardware's order (pot, ADC, DAC, RC). The six envelope-time bytes use the 4.7 kOhm pull-up curve: byte 128 is 313.6 ms attack and 500.7 ms decay or release (71.9 and 101.8 ms before). End points are unchanged. Tooltips go through the same function. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-047 VCO LFO MOD through its pot network and the control stage (R-E4, R-E16, AC-E4.5)
+
+`law::volt` gives B2 the loaded-pot curve (560 Ohm under the pot, 4.7 kOhm wiper to ground) and `law::vcoLfoModOct` passes the result through `law::ota`. Bytes 0-27 give no vibrato, byte 38 (slider 1.5) ±32.3 cents, byte 255 ±1200 cents as before. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-048 VCO ENV MOD through its pot network and the control stage (R-E4, R-E16, AC-E4.6)
+
+`law::volt` gives B3 the curve of a pot with 560 Ohm under it and `law::vcoEnvModOct` passes the result through `law::ota`. Bytes 0-18 give no pitch change, byte 128 gives 1.3922 octaves, byte 255 gives 3 octaves as before. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-049 Cross mod through the control stage, anchored at slider 5 (R-E4, R-E16, AC-E4.4)
+
+`kXmodOct = 3.0` (full scale, linear) is replaced by `kXmodOctAtFive = 1.5` (SN: 3 octaves of swing at slider 5) and `law::xmodOct = 1.5 g(u)/g(0.5)`. Byte 128 gives a swing of 3.0155 octaves (3.012 before), byte 255 ±3.47 octaves (±3 before), bytes 0-30 nothing. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-050 PWM depth through the control stage (R-E5, R-E16, AC-E5.2)
+
+`law::pwmDutySpan = 0.4921 g(u)`. Bytes 0-30 leave a square, byte 128 gives a duty of 71.36 % in MANUAL (74.7 % before), byte 255 gives 99.21 % as before. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-051 Source mix as two control-stage gains (R-E6, R-E16, AC-E6.1)
+
+The mixer uses `law::mixVco1 = g(1 - m)` and `law::mixVco2 = g(m)`; the voice keeps the two gains per control step and ramps each. At the centre both are 0.43 (0.498 and 0.502 before); the ends are unchanged. The complementary drive of the two stages is D. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-052 HPF corner through the control stage (R-E7, R-E16, AC-E7.1)
+
+`law::hpfHz = 8 + 3992 g(u)` Hz. Bytes 0-30 stay at 8 Hz, byte 64 is 602 Hz (1010 Hz before), byte 255 is 4 kHz as before. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-053 Resonance through the control stage (R-E8, R-E16, AC-E8.1)
+
+`k = 3.8 g(u) kdev` replaces `k = 3.8 r^1.5 kdev`; `kResExponent` (D, 1.5) is removed, `kResMax` (D, 3.8) is unchanged. Byte 128 gives k = 1.649 (1.351 before), bytes 0-30 give 0. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-054 VCF ENV MOD, LFO MOD and KEY FOLLOW through the control stage (R-E8, R-E16, AC-E8.2, AC-E8.5)
+
+`law::vcfEnvOct`, `law::vcfLfoOct` and `law::vcfKeyFollow` are their full-scale values times g(u). Bytes 0-30 give nothing; byte 128 gives 2.60 octaves, ±1.30 octaves and 52 %. Key follow is 1:1 at byte 218 (213 before), so AC-E8.2 uses 218. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-055 VCA LEVEL through the control stage (R-E9, R-E16, AC-E9.1)
+
+`law::vcaLevelGain = g(u)`. Bytes 0-30 are silent, byte 128 is a gain of 0.434 (0.502 before), byte 255 is 1 as before.
+
+## D-056 LFO rate range from the calibration (R-E11, AC-E11.1, AC-E11.3)
+
+`kLfoMinHz = 0.05` and `kLfoRatio = 800` (D law over the printed 0.05-40 Hz) are replaced by `kLfoMaxHz = 30` (SN: calibration, 3 cycles in 100 ms at RATE 10) and `kLfoSpanOct = 9.8` (SCH). The rate is 0.0337 Hz at byte 0, 1.018 Hz at 128 and 30 Hz at 255. Tests that need a slow square LFO use rate byte 15 (0.0502 Hz). AC-E1.3 goldens regenerated (native = WASM).
+
+## D-057 LFO rate smoothing 5 ms (R-E1, AC-E1.2)
+
+`kTauSmoothLfoRate` 0.150 s → 0.005 s. The value is SCH; the earlier reading missed that the 10 uF node is loaded by the 560 Ohm posistor and 27 kOhm (about 530 Ohm source impedance). AC-E1.3 goldens regenerated (native = WASM).
+
+## D-058 LFO delay as an exponential ramp with a fade along it (R-E11, R-E16, AC-E11.2)
+
+The delay time is `Td = 4 s × 2^(-9.8 (1 - u))`, u from the 6.8 kOhm pull-up pot curve; `g_delay = g(min(1, t/Td))` with the control-stage function g. `kLfoDelayFade` (D, 0.2 s) is removed; `kLfoDelayOct = 9.8` (D) and the onset fraction 0.12 (D, the control-stage threshold) are new and are listed in §15.4. The "stored byte 0" special case is gone: byte 0 is a 4.5 ms ramp. The tooltip shows Td. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-059 LFO RANDOM values are Gaussian (R-E11, AC-E11.1)
+
+A RANDOM value is `clamp(0.433 × (u1 + u2 + u3 + u4), -1, 1)`: four draws of the half's LFO generator per cycle, a standard deviation of 0.5 (D), clipped. Before, it was one uniform draw. The hardware samples its noise generator; the later pink-noise source is not modelled.
+
+## D-060 Half-wave tremolo (R-E9, AC-E9.2)
+
+`trem = 1 - d × g_delay × max(0, -lfo)` (`law::tremGain`) replaces the full-wave form. The level dips on the LFO's negative half and is flat on the positive half; the depths 0.3, 0.6, 1.0 (D) are unchanged, and the polarity is D. AC-E9.2 reads the VCA control value of the test interface; AC-E9.1 keeps measuring the audio path with a square LFO.
+
+## D-061 VCA envelope threshold (R-E9, AC-E9.3)
+
+The VCA gain is `max(0, e2 - 0.06)/0.94` in ENV-2 (`law::vcaEnvGain`, `kVcaEnvThreshold = 0.06`, D) instead of e2. Full level is unchanged. The free-voice test still uses ENV-2 < 0.001, so assignment is unchanged. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-062 Pad rise as an RC charge (R-E12, AC-E12.1)
+
+`g_pad = 1 - e^(-t/τ)`, `τ = (3.3 kOhm + 500 kOhm × A(rise/255)) × 2.2 uF` (SCH), with an audio taper `A(x) = (32.11^x - 1)/31.11`, 15 % at the centre (D). `kPadRiseMax` (D, 3 s linear) is removed. Rise 0 is τ = 7.3 ms, no longer instant. The tooltip shows 3τ, the time to 95 %.
+
+## D-063 Default bank re-voiced for the corrected slider laws (§15.3, §14)
+
+The seven original patches keep their engine values (times, depths, rates) under the laws of SPEC v1.4: the affected bytes were converted by inverting the new laws, nothing was redesigned. `banks/vjp8-default.vjp8bank` and `core/src/default_bank_data.h` regenerated; AC-E1.3 goldens regenerated (native = WASM).
+
+## D-064 User guide and capture protocol text follow SPEC v1.4 (docs)
+
+The guide's reference values and the five recipes were converted to the corrected slider laws (same sounds, new settings), and it now says that depth and level controls do nothing below about 1.2. The capture protocol's "constants" texts name the new laws, and its slowest LFO step is longer (30 s per period).
+
+## D-065 Capture protocol: steps for the open questions of the service-notes review (§15.4, §14)
+
+New steps measure VCO LFO MOD depth against the slider (the control-stage sweep), the LFO delay onset and time to full depth, and the tremolo depth and polarity; `vjp8_capture measure moddepth` returns the two pitch plateaus of a square-LFO vibrato. Existing steps keep their numbers.
+
+Also: `moddelay` reads the times at 10, 50 and 90 % of full depth from the pitch track (starting 5 ms after note-on, clear of the attack edge) and extrapolates the onset and full-depth times along the line through 10 and 90 %; `modlevel` returns the two level plateaus of a square-LFO tremolo, and the tremolo steps add VCO LFO MOD 1.5 as a marker of the LFO's sign, so `loud_cents` > 0 says the level dips on the negative half (centre pitch from the quiet half, or the note's nominal pitch when that half is silent). The manual rows for the LFO delay and the tremolo depths became measured steps; a manual row keeps the delay-0 time (4.5 ms), which the 20 ms pitch track cannot resolve, and one adds the VCA envelope threshold at TP7.
+
+## D-066 Review cleanup before 0.1.1 (docs, tests; no behaviour change)
+
+Non-blocking notes from the spec reviews of steps #17–#39, approved by the owner. Text: the guide's troubleshooting asks for VCA LEVEL above about 1.2 (the control stage of R-E16 is zero for bytes 0–30); R-E5's PWM terms lose redundant brackets; AC-E11.1 says RANDOM takes a new value once per cycle, at the wrap (two clipped values in a row can be equal). Comments: `kHpfSpanHz` is linear in g(u) (R-E7); the AC-E5.1 noise branch names `law::mixVco1` / `law::mixVco2` (R-E6). Tests: an exact check of LFO MOD RISE at byte 128 ("521 ms", AC-P4.1), the tremolo depth table pinned to {0, 0.3, 0.6, 1.0} (AC-E9.2), and `measureLfo` covers at least 10 full periods (AC-E11.1). Engine code and goldens unchanged.
+
+## D-067 LFO rate smoothing τ = 5.3 ms (R-E1, AC-E1.2; behaviour change)
+
+The B0 network is 15 kOhm ∥ 560 Ohm posistor ∥ 27 kOhm ≈ 529 Ohm into 10 uF, τ = 5.29 ms (SCH). The service-notes review rounded it to 5 ms; the value is tagged SCH, so the owner prescribed the nominal 5.3 ms (`kTauSmoothLfoRate = 0.0053`) and the R-E1 and AC-E1.2 edits; this corrects row 6 of `docs/sn-review-2026-12-05.md`. AC-E1.2 expects 5.3 ms ± 5 %. AC-E1.3 goldens regenerated (12 of 18 renders changed, native = WASM); with D-066 alone they were unchanged.
+
+## D-068 Version 0.1.1 (§9.3, §15.1)
+
+`VERSION` and the places that repeat it are raised to 0.1.1 for the slider-law corrections. The pull request from `develop` into `main` is opened only on the owner's go.
+
+## D-069 Development on Linux in an Ubuntu 24.04 image as well as on macOS; GCC 13 without loop unswitching (no behaviour change)
+
+Development moves from the owner's Mac to a Manjaro machine as the primary one; the Mac stays usable. On Linux everything builds and runs in an Ubuntu 24.04 image with CI's toolchain (`tools/dev/Dockerfile`: `tools/ci/linux_deps.sh`, Node.js 22, Emscripten 6.0.13, Playwright 1.65.2 with Chromium and WebKit). `tools/dev/docker.sh` builds the image (`vjp8-u24`) and runs commands in the mounted checkout as the host user. The container starts Xvfb, has host networking, and mounts the main `.git` in a worktree. `tools/gate.sh` is the one local gate for both machines (on Linux through `docker.sh`): the commands the step issues listed for macOS, with a summary and a log per step. `CLAUDE.md` holds the rules for working on either machine.
+
+The full gate on `develop` in that image found AC-P4.1 ("every tooltip engine value equals the engine's") failing 42 checks with GCC 13.3, Ubuntu 24.04's compiler and CI's Linux compiler. It failed only at -O3, and passed with `-fno-unswitch-loops`, with GCC 16 and with Clang at -O3; the test has no undefined behaviour, so this is taken as a wrong-code bug in GCC 13's unswitching of a `switch` inside a loop. `vjp8_flags` adds `-fno-unswitch-loops` for GCC 13, so the core library, the code that links it (plugin, tests) and the tests are built without that pass. GCC 14 and 15 were not tried. Output of the other compilers is unchanged, and the goldens are unchanged (they matched under GCC 13 before as well).
+
+## D-070 LFO rate smoothing τ = 0.25 ms (R-E1, AC-E1.2; supersedes the capacitor of D-067)
+
+C9 on the LFO rate line is 0.47 uF (p.13; p.46 ".47/50"; p.48 lists no change), not 10 uF. With the 528 Ohm it sees (15 kOhm || 560 Ohm posistor R77 || 27 kOhm || about 245 kOhm), τ = 0.248 ms (SCH): `kTauSmoothLfoRate` 0.0053 → 0.00025. D-067's resistance reading stands; its capacitor value and its 5.3 ms are superseded. At 44.1-96 kHz the control step is longer than τ, so AC-E1.2 checks B0 against the exact one-pole value after each of 8 control steps instead of reading a 63 % time. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-071 Envelope A, D, R times are not smoothed (R-E1, R-E10, AC-E1.2)
+
+The A, D and R bytes of both envelopes take their voltage byte at each control step without a low-pass: on both controller boards their sample-and-hold outputs go straight to the module, and the IR3R01 time inputs (p.16) have series resistors only (22 k, 19 k, 19 k), no capacitor (SCH). `kTauSmoothEnvTimes` (D, 10 ms) is removed; the sustain bytes keep τ = 10 ms. AC-E1.2 checks that the times change at the next control boundary. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-072 The local gate runs the core tests in shards and its three tracks side by side (no behaviour change)
+
+`tools/gate.sh` ran its ten steps one after another and used one core for most of its 24 minutes on the Linux machine (1420 s for #70). It now runs three tracks side by side: the WASM core tests from the start; once the native build is done, the native tests (`ctest -j`, then pluginval) and the web steps (web build, Vitest, svelte-check, Playwright). The web track waits for the native build because the web build rewrites `ui/dist`, which the plugin build embeds. The core Catch2 suite runs as N shards natively (`VJP8_TEST_SHARDS`, ctest entries `core_1` ... `core_N`) and under WASM (`VJP8_WASM_SHARDS` in `tools/wasm_tests.sh`), N = half the cores by default. Catch2 shards split the test cases, so each runs exactly once; the sharded runs report the same 98 test cases and 19296 assertions as one run. The first run on the Linux machine took 581 s. Every check stays the same; CI and plain `ctest` or `tools/wasm_tests.sh` keep one unsharded run (both settings default to 1). The summary keeps step order and ends with the gate's wall time. The comment in AC-E11.1 now names the 0.25 ms smoothing of D-070.
+
+## D-073 Envelope maxima from the calibration: attack 6 s, decay and release 12 s (R-E10, AC-E10.1)
+
+Calibration para 20 (p.36) trims VR22, the envelope total-time trimmer, so that ATTACK 10 with D, S and R at 0 takes 6 s from gate-on to the end of the attack: `kEnvAttackRatio` 5000 → 6000 (SN). The one trimmer scales all three times, so `kEnvDecayRatio` 10000 → 12000 (D: the manual gives no figure for decay and release). The minimum stays 1 ms; the printed 5 s / 10 s are superseded. Slider 5 gives 355 ms attack (314 before) and 566 ms decay (501 before). The default bank keeps its bytes until step 11 re-voices it. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-074 LFO delay time from the differential-pair converter (R-E11, AC-E11.2)
+
+`Td = 4 s × (1 + e^(9.369 u))/(1 + e^9.369)` replaces `4 s × 2^(-9.8 (1 - u))`: `kLfoDelayOct` (D, 9.8) is removed and `kLfoDelayExp = 9.369` (SCH) is new. Revised board (p.46): R148 11 kOhm into the 560 Ohm posistor puts 0.242 V = 9.369 V_T on the matched PNP pair TR25 at slider 10; its output current I_tail/(1 + e^(V/V_T)) charges the timing capacitor, so the time is exponential near the top and flattens near slider 0, where the pair balances. VR8 at balance is D (its ±18 mV give 11.9-12.9 octaves). Calibration step 21 keeps 4 s at slider 10. Slider 0 is 0.68 ms (4.5 ms before), slider 5 132 ms (337 ms). The default bank's delays are about 20 % shorter until step 11 re-voices it. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-075 Full-wave tremolo with an offset (R-E9, AC-E9.1, AC-E9.2; reverses D-060)
+
+`trem = 1 - d × (c - g_delay × lfo)/(1 + c)`, c = `kTremOffset` = 1.427 (SCH: 3 × R119/R117, revised board), d = `kTremDepth` = 0, 0.234, 0.532, 1.0 (relative depths SCH: 47k + 180k and 2 × (47k + 470k), shunted by TR18-20). IC13 (p.13, p.46) sums the delayed LFO with an offset from -15 V, and D15 never conducts for a ±5 V LFO, so the half-wave law of D-060 is reversed. The full depth at position 3 and the deeper half (negative) are D: the op-amp pin drawings contradict each other. The offset is not delayed, so switching the tremolo on lowers the mean level to 1 - 0.588 d. Goldens unchanged (no golden render uses the tremolo).
+
+## D-076 Cross mod from VCO-2's voltage: saw and pulse modulate upward only (R-E4, R-E5, AC-E4.4, AC-E4.7)
+
+The cross-mod term is `1.5 × g(u)/g(0.5) × c2` with c2 VCO-2's level from 0 V in units of 5 V (`law::xmodLevel`): w2 + 1 for saw and pulse (0..+10 V at the mux, p.15), w2 for sine (±5 V) and noise (AC-coupled, p.14). The path is DC-coupled (R102A into IC18A); calibration ¶9 nulls it at 0 V and ¶10 sets +3 octaves for a held-high square at slider 5 (p.33). "Bipolar" (D) is replaced by the circuit's polarity (SCH). At slider 5 a saw or pulse moves VCO-1 from its own pitch up 3 octaves, a sine ±1.5 octaves. The tooltip shows octaves per 10 V (`3.02 oct` at 128). Goldens unchanged (XMOD BELL uses the sine).
+
+## D-077 Soft knee of the control stage (R-E16, AC-E16.2 and the depth criteria)
+
+Every OTA depth and level is set by a common-base PNP (2SA1015) whose emitter is fed through a resistor (for example TR21 with R116 22k + VR6), so the control current solves V = I R + V_T ln(1 + I/I_s): `law::otaX` solves `v = x + n ln(1 + x/s)` (n = V_T/5 V = `kOtaSlope` 0.0051704, SCH) by 8 Newton steps on w = ln(1 + x/s) from above (`kOtaNewtonSteps`), and `law::ota(u) = x(u)/(1 - β)`. `kOtaThreshold` (D, 0.12, hard knee) is removed; `kOtaVebFull` β = 0.1276417 (D) puts g(0.5) at 0.38/0.88, so the knee stays at 0.12 and full scale and the cross-mod anchor keep their values; above u = 0.2 the change is below 0.006. Near the knee: g(0.12) = 0.0158 (about ±19 cents of VCO LFO MOD), byte 30 0.014. The criteria AC-E4.5, E4.6, E5.2, E6.1, E7.1, E8.2, E8.5, E9.1, E11.2, E11.3 and E16.2 carry recomputed values (`steps_numbers.py`). Benchmark median: 23.05 % of real time on the Linux machine (vjp8-u24 image; develop before this step 18.33 % on the same machine, so the soft knee costs about 26 % more). The 10 % stop rule of the issue refers to the macOS arm64 figure (0.1.1: 5.11 %); the owner accepted the step on the Linux figures, and the Mac median is to be measured on the owner's next Mac session. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-078 VCA LEVEL through its biased input network (R-E9, R-E16, AC-E9.1, AC-P4.1)
+
+The LEVEL line (p.13, p.46) is fed through R91 22 kOhm and pulled to +15 V by R92 560 kOhm before R212 10 kOhm drives TR17's emitter: Thevenin 0.962 V + 0.567 V. `law::vcaLevelGain(u) = x(0.9622 u + 0.1134)/x(1.0756)` with the control-stage current x of R-E16 (`kVcaLevelScale`, `kVcaLevelBias`, SCH), exactly 1 at byte 255. The knee moves from byte 30 to about byte 2; byte 128 is 0.498 (0.434 before); LEVEL 0 leaves about 1 % (-40 dB), a consequence of the soft knee (D). The guide's "VCA LEVEL above about 1.2 (below that it is silent)" (D-066) is reverted to "above 0". Goldens unchanged (all renders use LEVEL 255).
+
+## D-079 VCF key follow 1:1 at slider 7.5, from the calibration (R-E8, AC-E8.2, AC-E8.5)
+
+Calibration ¶13 (p.35) sets KEY FOLLOW to 7.5 for exact 1:1 tracking (one cycle at C2, four at C4). The key-follow term is `g(K/255)/g(191/255)` (`kVcfKeyFollowAt = 191`, SN), exactly 1 at byte 191; full scale is 1/g(191/255) = 1.40. `kVcfKeyFollowMax` (OM, 1.2 from the printed 0-120 %) is removed; the printed figure is superseded. D-054's "1:1 at byte 218" no longer holds; AC-E8.2 uses 191 and expects exactly 4 over two octaves. The default bank keeps its bytes until step 11 re-voices it. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-080 VCO LFO MOD depth = g^1.5 (R-E4, R-E16, AC-E4.5; deliberate deviation)
+
+`law::vcoLfoModOct = 1.0 × g(u)^1.5` (`kVcoLfoModExponent = 1.5`, D) for VCO LFO MOD only. The circuit is linear in g above the knee; the owner's listening against factory patches (MID STRINGS at 2.0, CHORUS ORGAN at 2.2) puts their vibrato at about ±17 and ±22 cents, which the linear law reaches only at 1.3 and 1.4. The power matches both (hard knee: 17.0 and 22.5 cents; with the soft knee of R-E16: 20.6 and 25.9) and keeps the knee and ±1200 cents at slider 10 (adjustment 22). §15.4 asks for a hardware measurement at 1.0, 1.5, 2.0 and 3.0. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-081 Default bank re-voiced for the second-pass laws (§15.3, §14)
+
+The seven original patches keep the engine values they had before the second pass (1384083): envelope times, LFO delay times, key follow and every control-stage depth were converted by inverting the laws of steps 01-10 to the nearest byte; the bytes are those of #79's table, computed outside the repository by the issue's author with the second-pass laws. VCO LFO MOD (B2) keeps its slider positions on purpose, so the vibrato follows the owner's g^1.5 law (shallower than before). Delay 0 stays 0 (4.5 ms → 0.68 ms, inaudible). Rows where byte rounding leaves more than 2 % use the closest byte. `banks/vjp8-default.vjp8bank` and `core/src/default_bank_data.h` regenerated; AC-E1.3 goldens regenerated (native = WASM).
+
+## D-082 Spec v1.5, user guide and capture protocol for the second pass (docs)
+
+SPEC is v1.5 with a preface paragraph for the second service-manual pass; the guide's ranges and reference values follow the new laws (delay 0.7 ms-4 s, envelopes to 6 s and 12 s, key follow 0-140 % with 1:1 at 7.5, cross mod upward for saw and pulse, full-wave tremolo, VCA LEVEL over its whole travel, VCO LFO MOD g^1.5, soft knees instead of dead zones); the five recipes are re-voiced for the new laws like the default bank (one-decimal values), and recipe 5's cross-mod numbers follow the new law. The capture protocol's texts and manual rows name the new laws; the tremolo steps use VCO LFO MOD 3.0 as the sign marker. `docs/sn-review-2026-12-05.md` gains a "Second pass" section. No code, test or golden changes.
+
+## D-083 Cleanup before 0.1.1 readiness (second pass) (R-E4, R-E9, R-E11, AC-E4.4, AC-E9.4; no behaviour change)
+
+Follow-ups of the spec reviews of steps 01-12 (#109), approved by the owner. A1: VR8 at balance is the named constant `kLfoDelayVr8Offset` = 0 V_T (D, D-074), added to both exponents of `law::lfoDelaySec`; adding 0.0 leaves the result bit-identical. A2: the full tremolo depth is `kTremDepthFull` = 1.0 (D, D-075) and `kTremDepth` is built from it as 0, 0.234, 0.532 times it and itself (the SCH depths are relative to full; the numbers are unchanged). A3: new criterion AC-E9.4, the tremolo offset is not delayed: with LFO DELAY 255 the gain is `1 - d × c/(1 + c)` from gate-on while g_delay < 0.001, and the full wave of AC-E9.1 after the delay (test in `test_vca_env.cpp`, absolute tolerances). A4: AC-E4.4 also checks the upper pitch against VCO-1's own pitch raised by 3.0155 octaves, ± 5 cents. A5: the attack in the AC-A2.3 comment is 355 ms at byte 128. A6: `tools/dev/docker.sh` passes `VJP8_UPDATE_GOLDENS` and `VJP8_TEST_SHARDS` into the container. B7: the v1.5 preface names both calibration anchors, ATTACK 10 = 6 s and key follow 1:1 at 7.5. B8: the guide's VCO LFO MOD panel row and troubleshooting row agree with g^1.5: very little below about 1.2 (±4 cents), ±9 cents at 1.5. B9: the troubleshooting row names VCF LFO MOD again (about ±13 cents of cutoff at 1.0, the 1.2 group). B10: recipe 5 gives the cross-mod depths per wheel click (±45, ±58, ±100 cents after one, two, five clicks from 1.1; about 18 cents per click by 2.5). B11: the review notes name D-070, D-071 and D-073 to D-082 as the second-pass steps. B12: VCF CUTOFF 5.0 is about 833 Hz (was 820). B13: SPEC §8 and the guide say that a slot selection moves the smoothed voltages over about 10 ms and changes the envelope times at once. SPEC §15.4 names `kLfoDelayVr8Offset`, `kLfoDelayExp` and `kTremDepthFull`. AC-E1.3 goldens unchanged.
+
+## D-084 0.1.1 ready after the second service-manual pass (§15.1)
+
+The second pass (steps 01-12 of tracking issue #68) is merged into `develop`; the version stays 0.1.1 (D-068). The full local gate and both benchmarks ran on `develop`; REPORT.md's 0.1.1 section describes the series. The pull request from `develop` into `main` is opened only on the owner's go.
+
+## D-085 Follow-ups after the second pass (R-E16, AC-E16.2, AC-P4.1, AC-E9.4, §15.4; no audible change)
+
+Owner-approved follow-ups of the step reviews of #68 (#112). 1: `law::otaX`, and so `law::ota`, clamps its result to ≥ 0, because for drives below about 5.7e-19 the Newton solve leaves rounding noise down to about −5.5e-35; AC-E16.2 checks g ≥ 0 at u = 0, 1e-20, 1e-18, 1e-12, 1e-6, over a sweep of [0, 1] and over a geometric sweep of 1e-21 … 1e-17 that crosses the band, and R-E16 says so. 2: the e2e "R-P4 examples" block checks the AC-P4.1 example VOLUME 0 → `-inf dB`. 3: the capture protocol appends a VCO ENV MOD sweep at 0.5, 1, 1.5, 2, 3, 5, 7, 10 with ENV-1 held at full (steps 78-85, pitch and cents against the nominal C4) and the tremolo at VCA LFO MOD 1-3 with LFO DELAY 9.2 (Td 2.06 s; steps 86-88, the offset level right after gate-on and the full tremolo after the delay, measured by the new `vjp8_capture` kind `delaylevel`); steps 01-77 and their MIDI files are unchanged. 4: D-081 says that the re-voiced bytes are those of #79's table, computed outside the repository, instead of naming `revoice.py`. 5: PLAN.md lists AC-E9.4 in slice 3, beside AC-E9.1's note-on part. REPORT.md's second-pass table lists #113. AC-E1.3 goldens unchanged.
+
+## D-086 VJP8's own code under the MIT licence (R-L1, R-L4)
+
+The owner chose the MIT licence for VJP8's own code: `LICENSE` at the repository root, copied into every desktop and web release package beside `docs/LICENSES.md`. JUCE itself is not MIT (JUCE 9 is offered under its EULA, here the free Starter tier, or the AGPLv3); MIT fits the Starter EULA because it puts no open-source terms on JUCE, and it stays compatible with R-L1's AGPLv3 fallback. Third-party components keep their own licences, as listed in `docs/LICENSES.md`; README, SPEC R-L1 and `docs/LICENSES.md` say so. First released with 0.1.1.
+
+## D-087 Squash merges; releases through a release branch (§15.1)
+
+The owner keeps squash merges for every pull request. A squash merge into `main` leaves `develop` without `main`'s commit, so a pull request straight from `develop` into `main` conflicts (0.1.1, PR #114: `main`'s 0.1.0 commit has the same files as `develop`'s cdf1558, yet the histories share only the initial commits). A release therefore comes from `release/<VERSION>`, cut from `main`, with one commit whose files are exactly `develop`'s; CI runs on its pull request, the squash merge publishes the release as before (`tools/ci/find_pr_run.sh` finds the pull request of the squash commit). `main` is never merged back into `develop`. README, SPEC §15.1 and CLAUDE.md say so.

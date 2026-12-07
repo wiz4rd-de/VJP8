@@ -2,8 +2,10 @@
 // R-E1 oversampling change, R-E9 velocity through note-ons.
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
 #include <cmath>
 
+#include "jp/laws.h"
 #include "jp/mathfn.h"
 #include "support/dsp.h"
 #include "support/rig.h"
@@ -12,20 +14,33 @@ using namespace vjp8;
 using namespace tst;
 
 namespace {
-double lfoHz(int byte) { return k::kLfoMinHz * std::pow(k::kLfoRatio, byte / 255.0); }
+double lfoHz(int byte) { return law::lfoRateHz(byte); }
+
+// The next RANDOM value of an LFO generator (R-E11), with the engine's arithmetic.
+double lfoRandomWant(fm::XorShift32& g) {
+  double acc = 0.0;
+  acc += g.uniform();
+  acc += g.uniform();
+  acc += g.uniform();
+  acc += g.uniform();
+  return std::min(1.0, std::max(-1.0, k::kLfoRandomScale * acc));
+}
 
 // Frequency of a half's LFO from its phase over the next `periods` periods.
 double measureLfo(Rig& r, int half, double periods, double f) {
   const double dt = k::kControlStep / r.fs;
   double cycles = 0.0, prev = r.eng->halves[half].lfoPhase;
-  const long steps = static_cast<long>(periods / f / dt);
-  for (long s = 0; s < steps; ++s) {
+  // Round up, and keep going until at least `periods` full periods of the actual (deviated) rate have passed.
+  const long minSteps = static_cast<long>(std::ceil(periods / f / dt));
+  long steps = 0;
+  while (steps < minSteps || cycles < periods) {
     r.render(k::kControlStep);
     double ph = r.eng->halves[half].lfoPhase;
     double d = ph - prev;
     if (d < 0) d += 1.0;
     cycles += d;
     prev = ph;
+    ++steps;
   }
   return cycles / (steps * dt);
 }
@@ -43,20 +58,20 @@ TEST_CASE("AC-E11.1 LFO rates, shapes and the random sequence", "[engine][E11]")
   for (int byte : {0, 128, 255}) {
     Rig r(44100.0);
     r.setB(B_LFO_RATE, byte);
-    r.seconds(3.0);  // 20 x the 150 ms smoothing
-    const double want = byte == 0 ? 0.05 : (byte == 128 ? 1.433 : 40.0);
+    r.seconds(3.0);  // well past the 0.25 ms smoothing
+    const double want = byte == 0 ? 0.03365 : (byte == 128 ? 1.0183 : 30.0);
     const double f = measureLfo(r, kUpper, 10.0, want);
     INFO("byte " << byte << " f " << f);
     CHECK(f == Catch::Approx(want).epsilon(0.02));
   }
-  // Shapes over one period at 1.433 Hz, sampled at every control step.
+  // Shapes over one period at 1.018 Hz, sampled at every control step.
   for (int wave = 0; wave < 3; ++wave) {
     Rig r(48000.0);
     r.setB(B_LFO_RATE, 128);
     r.setW(W_LFO_WAVE, wave);
     r.seconds(0.5);
     double worst = 0.0;
-    for (int s = 0; s < 1100; ++s) {
+    for (int s = 0; s < 1600; ++s) {
       r.render(k::kControlStep);
       const HalfDsp& h = r.eng->halves[kUpper];
       // the value of a step is taken before the phase advance: recompute the phase it used
@@ -73,10 +88,11 @@ TEST_CASE("AC-E11.1 LFO rates, shapes and the random sequence", "[engine][E11]")
     INFO("wave " << wave << " worst " << worst);
     CHECK(worst <= 0.01);  // 1 % of full scale (1.0)
   }
-  // RANDOM: one value per cycle; the first 8, starting with the value at prepare(), are the draws.
+  // RANDOM: one value per cycle; the first 8, starting with the value at prepare(), follow the R-E11
+  // formula from the generator's first 32 draws, four per value.
   {
     Rig r(48000.0);
-    r.setB(B_LFO_RATE, 200);  // 15.6 Hz
+    r.setB(B_LFO_RATE, 200);  // 6.9 Hz
     r.setW(W_LFO_WAVE, 3);
     r.reprepare();
     fm::XorShift32 g;
@@ -94,23 +110,36 @@ TEST_CASE("AC-E11.1 LFO rates, shapes and the random sequence", "[engine][E11]")
       }
       (void)prevPhase;
     }
-    for (int i = 0; i < 8; ++i) CHECK(seen[i] == g.uniform());
-    // the value changes only at a wrap: within one cycle it is constant
+    for (int i = 0; i < 8; ++i) CHECK(seen[i] == lfoRandomWant(g));
+    // the value changes only at a wrap: within one cycle it is constant. Two successive values can
+    // both clip to the same bound (values 25 and 26 of this seed are both +1), so a wrap need not
+    // change the value: no change away from a wrap, and after each wrap the next formula value.
     Rig r2(48000.0);
     r2.setB(B_LFO_RATE, 200);
     r2.setW(W_LFO_WAVE, 3);
     r2.reprepare();
-    int wraps = 0, changes = 0;
+    fm::XorShift32 g2;
+    g2.seed(k::kSeedLfoUpper);
+    double want = lfoRandomWant(g2);
+    int wraps = 0, offWrapChanges = 0, wrongValues = 0;
     double ph = 0.0, v = r2.eng->halves[kUpper].lfoRandom;
+    CHECK(v == want);
     for (int s = 0; s < 20000; ++s) {
       r2.render(k::kControlStep);
       const HalfDsp& h = r2.eng->halves[kUpper];
-      if (h.lfoPhase < ph) ++wraps;
-      if (h.lfoRandom != v) ++changes;
+      if (h.lfoPhase < ph) {
+        ++wraps;
+        want = lfoRandomWant(g2);
+      } else if (h.lfoRandom != v) {
+        ++offWrapChanges;
+      }
+      if (h.lfoRandom != want) ++wrongValues;
       ph = h.lfoPhase;
       v = h.lfoRandom;
     }
-    CHECK(changes == wraps);
+    CHECK(wraps >= 90);
+    CHECK(offWrapChanges == 0);
+    CHECK(wrongValues == 0);
     (void)changesWithinCycle;
   }
 }
@@ -120,25 +149,35 @@ TEST_CASE("AC-E11.2 LFO delay", "[engine][E11]") {
   r.setB(B_LFO_DELAY, 255);
   r.seconds(1.5);
   const double dt = k::kControlStep / r.fs;
-  auto zeroTime = [&]() {
-    // control steps while g_delay stays 0, then the time to reach 1
-    long zero = 0, ramp = 0;
-    while (r.eng->halves[kUpper].gDelay == 0.0 && zero < 1000000) {
+  struct Ramp {
+    double lastTiny = -1.0, firstOne = -1.0, atKnee = -1.0, worst = 0.0;
+  };
+  // Steps one control step at a time from the trigger, t counted from it, for at most 6 s. Soft knee
+  // (R-E16): below 0.001 until 0.371 s (0.093 Td), 0.0158 at 0.48 s (0.12 Td), within 0.006 of the
+  // line (t/Td - 0.12)/0.88 from 0.8 s (0.2 Td), 1 from Td = 4 s.
+  auto ramp = [&]() {
+    Ramp m;
+    for (long n = 1; n * dt < 6.0; ++n) {
       r.render(k::kControlStep);
-      ++zero;
+      const double t = n * dt, g = r.eng->halves[kUpper].gDelay;
+      if (g < 0.001) m.lastTiny = t;
+      if (n == 720) m.atKnee = g;  // t = 0.48 s
+      if (g == 1.0) {
+        m.firstOne = t;
+        break;
+      }
+      if (t >= 0.8) m.worst = std::max(m.worst, std::abs(g - (t / 4.0 - 0.12) / 0.88));
     }
-    while (r.eng->halves[kUpper].gDelay < 1.0 && ramp < 1000000) {
-      r.render(k::kControlStep);
-      ++ramp;
-    }
-    return std::pair<double, double>(zero * dt, ramp * dt);
+    return m;
   };
   CHECK(r.eng->halves[kUpper].gDelay == 1.0);  // before the first trigger
   r.key(60);
   r.render(1);
-  auto t = zeroTime();
-  CHECK(t.first == Catch::Approx(4.0).margin(0.02));
-  CHECK(t.second == Catch::Approx(0.2).margin(0.02));
+  Ramp m = ramp();
+  CHECK(m.lastTiny == Catch::Approx(0.371).margin(0.02));
+  CHECK(m.atKnee == Catch::Approx(0.0158).margin(0.001));
+  CHECK(m.firstOne == Catch::Approx(4.0).margin(0.02));
+  CHECK(m.worst <= 0.007);
   // A second note while the first is held does not restart it.
   r.key(64);
   r.render(k::kControlStep * 2);
@@ -150,14 +189,14 @@ TEST_CASE("AC-E11.2 LFO delay", "[engine][E11]") {
   r.key(67);
   r.render(1);
   CHECK(r.eng->halves[kUpper].gDelay == 0.0);
-  t = zeroTime();
-  CHECK(t.first == Catch::Approx(4.0).margin(0.02));
-  // Delay 0: 1 at all times.
+  m = ramp();
+  CHECK(m.firstOne == Catch::Approx(4.0).margin(0.02));
+  // Delay 0: a 0.68 ms ramp, so 1 from the 3rd control step after the trigger; checked from the 5th (2.7 ms).
   Rig r0(48000.0);
   r0.key(60);
-  for (int s = 0; s < 2000; ++s) {
+  for (int s = 1; s <= 2000; ++s) {
     r0.render(k::kControlStep);
-    REQUIRE(r0.eng->halves[kUpper].gDelay == 1.0);
+    if (s >= 5) REQUIRE(r0.eng->halves[kUpper].gDelay == 1.0);
   }
 }
 
@@ -176,11 +215,11 @@ TEST_CASE("AC-E11.3 one LFO per half", "[engine][E11]") {
   s.patch(kLower).b[B_LFO_DELAY] = 255;
   s.patch(kUpper).b[B_LFO_DELAY] = 255;
   s.seconds(2.0);
-  CHECK(measureLfo(s, kLower, 10.0, 0.268) == Catch::Approx(0.268).epsilon(0.02));
-  CHECK(measureLfo(s, kUpper, 10.0, 7.47) == Catch::Approx(7.47).epsilon(0.02));
+  CHECK(measureLfo(s, kLower, 10.0, 0.1851) == Catch::Approx(0.1851).epsilon(0.02));
+  CHECK(measureLfo(s, kUpper, 10.0, 5.454) == Catch::Approx(5.454).epsilon(0.02));
   s.key(40);  // below the split point: the Lower pool
   s.render(k::kControlStep * 2);
-  CHECK(s.eng->halves[kLower].gDelay == 0.0);
+  CHECK(s.eng->halves[kLower].gDelay < 1e-9);  // 6e-13 one control step into a 4 s ramp (soft knee)
   CHECK(s.eng->halves[kUpper].gDelay == 1.0);
 }
 
@@ -190,7 +229,7 @@ TEST_CASE("AC-E12.1 pad and bender", "[engine][E12]") {
     r.setPerf(PerfId::ModVcoSw, 1);
     r.setPerf(PerfId::ModRise, rise);
     r.setW(W_LFO_WAVE, 2);
-    r.setB(B_LFO_RATE, 0);  // 10 s per half
+    r.setB(B_LFO_RATE, 15);  // 10 s per half
   };
   auto press = [](Rig& r, int src, bool down) {
     Command c;
@@ -204,15 +243,15 @@ TEST_CASE("AC-E12.1 pad and bender", "[engine][E12]") {
     r.cmd(c);
   };
   const double base = 440.0 * std::pow(2.0, (60 - 69) / 12.0);
-  // Each source, rise 0: +-1 octave at once, 0 on release.
+  // Each source, rise 0 (tau = 7.3 ms): +-1 octave from 0.1 s after the press, 0 on release.
   for (int src : {0, 2, 3}) {
     Rig r(48000.0);
     setup(r, 0);
     r.key(60);
     r.seconds(0.5);
     press(r, src, true);
-    r.render(k::kControlStep * 2);
-    CHECK(r.eng->gPad == 1.0);
+    r.seconds(0.1);
+    CHECK(r.eng->gPad > 0.9999);
     CHECK(std::fabs(cents(meanFreq(r, 0, 0, 1.0), base) - 1200.0) <= 3.0);
     r.seconds(9.0);  // into the negative half of the LFO
     CHECK(std::fabs(cents(meanFreq(r, 0, 0, 1.0), base) + 1200.0) <= 3.0);
@@ -221,21 +260,23 @@ TEST_CASE("AC-E12.1 pad and bender", "[engine][E12]") {
     CHECK(r.eng->gPad == 0.0);
     CHECK(std::fabs(cents(meanFreq(r, 0, 0, 0.5), base)) <= 3.0);
   }
-  // Rise 128: g_pad ramps linearly to 1 over 1.506 s.
+  // Rise 128: g_pad follows 1 - e^(-t/tau), tau = 0.1736 s, and passes 63.2 % at 0.174 s.
   {
     Rig r(48000.0);
     setup(r, 128);
     press(r, 0, true);
     const double dt = k::kControlStep / r.fs;
-    long steps = 0;
-    double worstLin = 0.0;
-    while (r.eng->gPad < 1.0 && steps < 1000000) {
+    const long total = static_cast<long>(1.0 / dt);
+    double worst = 0.0;
+    double t632 = -1.0;
+    for (long steps = 1; steps <= total; ++steps) {
       r.render(k::kControlStep);
-      ++steps;
-      worstLin = std::max(worstLin, std::fabs(r.eng->gPad - std::min(1.0, (steps - 1) * dt / 1.506)));
+      const double t = (steps - 1) * dt;
+      worst = std::max(worst, std::fabs(r.eng->gPad - (1.0 - std::exp(-t / 0.17363))));
+      if (t632 < 0.0 && r.eng->gPad >= 0.632) t632 = t;
     }
-    CHECK(steps * dt == Catch::Approx(1.506).margin(0.02));
-    CHECK(worstLin < 0.01);
+    CHECK(worst < 0.01);
+    CHECK(t632 == Catch::Approx(0.1736).margin(0.02));
   }
   // Two sources: releasing the mouse leaves g_pad unchanged; CC1 = 0 sets it to 0.
   {
@@ -243,10 +284,10 @@ TEST_CASE("AC-E12.1 pad and bender", "[engine][E12]") {
     setup(r, 0);
     press(r, 0, true);
     press(r, 3, true);
-    r.render(k::kControlStep * 2);
+    r.seconds(0.1);
     press(r, 0, false);
     r.render(k::kControlStep * 2);
-    CHECK(r.eng->gPad == 1.0);
+    CHECK(r.eng->gPad > 0.9999);
     press(r, 3, false);
     r.render(k::kControlStep * 2);
     CHECK(r.eng->gPad == 0.0);

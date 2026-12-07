@@ -20,8 +20,22 @@ if(EMSCRIPTEN)
   target_compile_definitions(vjp8_tests PRIVATE VJP8_WASM=1)
 endif()
 
-add_test(NAME core COMMAND vjp8_tests --order decl)
-set_tests_properties(core PROPERTIES TIMEOUT 3600)
+# VJP8_TEST_SHARDS > 1 registers the core suite as that many ctest entries (core_1 ... core_N), each
+# one Catch2 shard of the same test cases, so `ctest -j` runs them side by side (tools/gate.sh).
+# Every test case runs exactly once either way. The default, one entry named core, is what CI runs.
+set(VJP8_TEST_SHARDS 1 CACHE STRING "Number of ctest entries the core Catch2 suite is split into")
+if(VJP8_TEST_SHARDS GREATER 1)
+  math(EXPR _vjp8_last_shard "${VJP8_TEST_SHARDS} - 1")
+  foreach(_i RANGE 0 ${_vjp8_last_shard})
+    math(EXPR _n "${_i} + 1")
+    add_test(NAME core_${_n}
+      COMMAND vjp8_tests --order decl --shard-count ${VJP8_TEST_SHARDS} --shard-index ${_i})
+    set_tests_properties(core_${_n} PROPERTIES TIMEOUT 3600)
+  endforeach()
+else()
+  add_test(NAME core COMMAND vjp8_tests --order decl)
+  set_tests_properties(core PROPERTIES TIMEOUT 3600)
+endif()
 
 if(NOT EMSCRIPTEN)
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
