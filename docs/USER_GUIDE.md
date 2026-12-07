@@ -592,7 +592,7 @@ Usually another control is holding it at zero. The common cases:
 
 | Control | Why it seems dead |
 | --- | --- |
-| A depth slider near the bottom | VCF LFO MOD, ENV MOD, PULSE WIDTH MOD, CROSS MOD, HPF, RES and KEY FOLLOW do very little below about 1.2 (VCO ENV MOD below 0.7; VCF LFO MOD moves the cutoff only about ±8 cents at 1.0), as on the original. VCO MODULATOR LFO MOD also passes a few cents only at about 1.2 (±4 cents) and grows slowly: ±9 cents at 1.5, ±21 cents at 2.0. Move it further up. |
+| A depth slider near the bottom | VCF LFO MOD, ENV MOD, PULSE WIDTH MOD, CROSS MOD, HPF, RES and KEY FOLLOW do very little below about 1.2 (VCO ENV MOD below 0.7; VCF LFO MOD moves the cutoff only about ±13 cents at 1.0), as on the original. VCO MODULATOR LFO MOD also passes a few cents only at about 1.2 (±4 cents) and grows slowly: ±9 cents at 1.5, ±21 cents at 2.0. Move it further up. |
 | VCF ENV MOD | The VCF switch selects the other envelope; or CUTOFF FREQ is already at 10 (as in INIT), so the filter cannot open further. |
 | ENV-1 sliders | ENV-1 never sets loudness. It acts only through VCO MODULATOR ENV MOD, PWM mode ENV-1, or the VCF when its switch is on ENV-1. |
 | VCO MODULATOR ENV MOD | In INIT, ENV-1's sustain is 10, so this raises the pitch and keeps it up. Lower ENV-1 S to get a sweep. |

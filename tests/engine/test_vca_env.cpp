@@ -170,7 +170,10 @@ TEST_CASE("AC-E9.4 the tremolo offset is not delayed", "[engine][E9]") {
     const double posHalf = 1.0 - d * (c - 1.0) / (1.0 + c);  // lfo = +1: 1, 0.959, 0.906, 0.824
     const double negHalf = 1.0 - d;                          // lfo = -1: 1, 0.766, 0.468, 0
     const double dt = k::kControlStep / r.fs;
-    double eMin = 1e9, eMax = -1e9, pMin = 1e9, pMax = -1e9, nMin = 1e9, nMax = -1e9, gdMax = 0.0;
+    // The control step of the gate-on itself (the key and the delay trigger come before it) counts too.
+    const double g0 = v.vcaCur / k::kVcaConstant;
+    double eMin = g0, eMax = g0, pMin = 1e9, pMax = -1e9, nMin = 1e9, nMax = -1e9;
+    double gdMax = r.eng->halves[kUpper].gDelay;
     for (long n = 1; n * dt < td + 1.5; ++n) {
       r.render(k::kControlStep);
       const double t = n * dt;
