@@ -1,5 +1,6 @@
 #include "jp/engine.h"
 #include "jp/laws.h"
+#include "jp/simd2.h"
 
 #include <algorithm>
 #include <cmath>
@@ -56,6 +57,17 @@ inline double lfoRandomValue(fm::XorShift32& g) {
   for (int d = 0; d < k::kLfoRandomDraws; ++d) acc += g.uniform();
   return clampd(k::kLfoRandomScale * acc, -1.0, 1.0);
 }
+
+#ifdef VJP8_TEST_BUILD
+// A test-build signal point (SPEC §9.4): replaces sig by the injected signal there, and captures it.
+inline void tapAt(VoiceTaps& tp, int point, double& sig) {
+  if (tp.injectPoint == point && tp.inject) {
+    sig = tp.injectPos < tp.inject->size() ? (*tp.inject)[tp.injectPos] : 0.0;
+    ++tp.injectPos;
+  }
+  if (tp.capture[point]) tp.capture[point]->push_back(sig);
+}
+#endif
 
 }  // namespace
 
@@ -527,6 +539,7 @@ void Engine::advanceEnvelope(Env& e) {
 }
 
 void Engine::renderSamples(float* left, float* right, int n) {
+  static_assert(kVoicesPerHalf % 2 == 0, "a voice pair must not span two halves");
   const int os = os_;
   const double fsOs = hostRate_ * os;
   const double fcMax = k::kCornerClampRatio * fsOs;
@@ -569,9 +582,15 @@ void Engine::renderSamples(float* left, float* right, int n) {
     for (int o = 0; o < os; ++o) {
       const double ca = (pos * os + o + 1.0) / (k::kControlStep * os);
       const double ha = (o + 1.0) / os;
+      double out[kNumVoices];
+      for (int vi = 0; vi < kNumVoices; vi += 2) {
+        const int h = vi < kVoicesPerHalf ? kUpper : kLower;
+        renderVoicePair(vi, h, halves[h].ctl, ca, ha, out + vi);
+      }
+      // The sums in voice order, as before.
       for (int vi = 0; vi < kNumVoices; ++vi) {
         const int h = vi < kVoicesPerHalf ? kUpper : kLower;
-        (h == kUpper ? sumU : sumL)[o] += renderVoiceSample(voices[vi], h, halves[h].ctl, ca, ha);
+        (h == kUpper ? sumU : sumL)[o] += out[vi];
       }
     }
     const double U = decU_.process(sumU, os);
@@ -730,11 +749,25 @@ void Engine::vcoStep(Voice& v, const Patch& p, double ca, double e1s, double dut
   b.pend = cur2;
 }
 
-double Engine::renderVoiceSample(Voice& v, int half, const Patch& p, double ca, double ha) {
+// Two voices of one half for one oversampled sample (0.1.2): each voice's VCOs, mixer, DC blocker and HPF,
+// then the VCF of both voices at once, two lanes (core/jp/simd2.h), then each voice's VCA. The voices
+// are independent within an oversampled sample, so the order changes no value.
+void Engine::renderVoicePair(int vi, int half, const Patch& p, double ca, double ha, double out[2]) {
+  Voice& v0 = voices[vi];
+  Voice& v1 = voices[vi + 1];
+  const double x0 = voiceFront(v0, half, p, ca, ha);
+  const double x1 = voiceFront(v1, half, p, ca, ha);
+  double y4[2], y2[2];
+  vcfPair(v0, v1, x0, x1, ca, ha, y4, y2);
+  out[0] = voiceBack(v0, p, ca, ha, y4[0], y2[0]);
+  out[1] = voiceBack(v1, p, ca, ha, y4[1], y2[1]);
+}
+
+// One voice from its VCOs to the HPF output, the VCF input.
+double Engine::voiceFront(Voice& v, int half, const Patch& p, double ca, double ha) {
   const bool inv = p.sw(W_ENV1_POL) == 1;
   const double e1Prev = inv ? -v.env[0].ePrev : v.env[0].ePrev;
   const double e1s = lerp(e1Prev, v.e1s, ha);
-  const double e2 = lerp(v.env[1].ePrev, v.env[1].e, ha);
   const double duty = clampd(lerp(v.dutyPrev, v.dutyCur, ca) + lerp(v.pwmEnvPrev, v.pwmEnvCur, ca) * e1s,
                              k::kPwmDutyMin, k::kPwmDutyMax);
   double w1, w2;
@@ -743,15 +776,7 @@ double Engine::renderVoiceSample(Voice& v, int half, const Patch& p, double ca, 
   // Mixer (R-E6).
   double x = lerp(v.mix1Prev, v.mix1Cur, ca) * v.vco[0].lv * w1 + lerp(v.mix2Prev, v.mix2Cur, ca) * v.vco[1].lv * w2;
 #ifdef VJP8_TEST_BUILD
-  VoiceTaps& tp = v.taps;
-  auto tap = [&](int point, double& sig) {
-    if (tp.injectPoint == point && tp.inject) {
-      sig = tp.injectPos < tp.inject->size() ? (*tp.inject)[tp.injectPos] : 0.0;
-      ++tp.injectPos;
-    }
-    if (tp.capture[point]) tp.capture[point]->push_back(sig);
-  };
-  tap(TAP_MIXER, x);
+  tapAt(v.taps, TAP_MIXER, x);
 #endif
   // DC blocker (R-E6).
   {
@@ -761,7 +786,7 @@ double Engine::renderVoiceSample(Voice& v, int half, const Patch& p, double ca, 
     x = x - lp;
   }
 #ifdef VJP8_TEST_BUILD
-  tap(TAP_HPF_IN, x);
+  tapAt(v.taps, TAP_HPF_IN, x);
 #endif
   // HPF (R-E7).
   {
@@ -773,61 +798,85 @@ double Engine::renderVoiceSample(Voice& v, int half, const Patch& p, double ca, 
     x = x - lp;
   }
 #ifdef VJP8_TEST_BUILD
-  tap(TAP_VCF_IN, x);
+  tapAt(v.taps, TAP_VCF_IN, x);
 #endif
-  // VCF (R-E8): four TPT stages, each tanh linearised with the previous sample's
-  // argument, and Newton-Raphson on the feedback tanh.
-  double y4, y2;
-  {
-    // Multiplying by the reciprocals saves six divisions per sample (two on the Newton path).
-    constexpr double kInvVfb = 1.0 / k::kVcfVfb, kInvVsat = 1.0 / k::kVcfVsat;
-    const double g = lerp(v.vcfGPrevHost, v.vcfGHost, ha);
-    const double kk = lerp(v.kPrev, v.kCur, ca);
-    const double gin = k::kVcfPassbandGain * (1.0 + k::kResCompensation * kk);
-    double a[4], bb[4];
-    for (int i = 0; i < 4; ++i) {
-      const double G = g * v.vcfT[i];
-      const double inv = 1.0 / (1.0 + G);
-      a[i] = G * inv;
-      bb[i] = v.vcfS[i] * inv;
-    }
-    const double A = a[0] * a[1] * a[2] * a[3];
-    const double B = ((bb[0] * a[1] + bb[1]) * a[2] + bb[2]) * a[3] + bb[3];
-    const double c = (1.0 - fbG_) * A;
-    const double dd = (1.0 - fbG_) * (B - v.fbS);
-    const double in = gin * x;
-    double u = (in - kk * dd) / (1.0 + kk * c);
-    const int iters = os_ == 2 ? 2 : 1;
-    for (int it = 0; it < iters; ++it) {
-      const double t = fm::tanh((c * u + dd) * kInvVfb);
-      const double F = u - in + kk * k::kVcfVfb * t;
-      const double dF = 1.0 + kk * c * (1.0 - t * t);
-      u -= F / dF;
-    }
-    double yin = u;
+  return x;
+}
+
+// The VCF (R-E8) of two voices, one per lane: four TPT stages, each tanh linearised with the previous
+// sample's argument, and Newton-Raphson on the feedback tanh. Every lane does exactly the operations of
+// the one-voice code, in the same order (core/jp/simd2.h), so each voice gets the same bits.
+void Engine::vcfPair(Voice& v0, Voice& v1, double x0, double x1, double ca, double ha, double y4[2],
+                     double y2[2]) {
+  using simd::D2;
+  // Multiplying by the reciprocals saves six divisions per sample (two on the Newton path).
+  constexpr double kInvVfb = 1.0 / k::kVcfVfb, kInvVsat = 1.0 / k::kVcfVsat;
+  const D2 one = D2::splat(1.0);
+  const D2 caV = D2::splat(ca), haV = D2::splat(ha);
+  // lerp(a, b, t) = a + (b - a) * t
+  const D2 g = D2::set(v0.vcfGPrevHost, v1.vcfGPrevHost) +
+               (D2::set(v0.vcfGHost, v1.vcfGHost) - D2::set(v0.vcfGPrevHost, v1.vcfGPrevHost)) * haV;
+  const D2 kk = D2::set(v0.kPrev, v1.kPrev) + (D2::set(v0.kCur, v1.kCur) - D2::set(v0.kPrev, v1.kPrev)) * caV;
+  const D2 gin = D2::splat(k::kVcfPassbandGain) * (one + D2::splat(k::kResCompensation) * kk);
+  D2 a[4], bb[4];
+  for (int i = 0; i < 4; ++i) {
+    const D2 G = g * D2::set(v0.vcfT[i], v1.vcfT[i]);
+    const D2 inv = one / (one + G);
+    a[i] = G * inv;
+    bb[i] = D2::set(v0.vcfS[i], v1.vcfS[i]) * inv;
+  }
+  const D2 A = a[0] * a[1] * a[2] * a[3];
+  const D2 B = ((bb[0] * a[1] + bb[1]) * a[2] + bb[2]) * a[3] + bb[3];
+  const D2 c = D2::splat(1.0 - fbG_) * A;
+  const D2 dd = D2::splat(1.0 - fbG_) * (B - D2::set(v0.fbS, v1.fbS));
+  const D2 in = gin * D2::set(x0, x1);
+  D2 u = (in - kk * dd) / (one + kk * c);
+  const int iters = os_ == 2 ? 2 : 1;
+  for (int it = 0; it < iters; ++it) {
+    const D2 t = simd::tanh((c * u + dd) * D2::splat(kInvVfb));
+    const D2 F = u - in + kk * D2::splat(k::kVcfVfb) * t;
+    const D2 dF = one + kk * c * (one - t * t);
+    u = u - F / dF;
+  }
+  // The four stages, per voice (step 06 moves them onto the two lanes).
+  double aL[4][2], bL[4][2], uL[2];
+  for (int i = 0; i < 4; ++i) {
+    a[i].store(aL[i]);
+    bb[i].store(bL[i]);
+  }
+  u.store(uL);
+  Voice* vs[2] = {&v0, &v1};
+  for (int l = 0; l < 2; ++l) {
+    Voice& v = *vs[l];
+    double yin = uL[l];
     double ys[4];
     for (int i = 0; i < 4; ++i) {
-      ys[i] = a[i] * yin + bb[i];
+      ys[i] = aL[i][l] * yin + bL[i][l];
       v.vcfT[i] = fm::tanhOverX((yin - ys[i]) * kInvVsat);
       v.vcfS[i] = 2.0 * ys[i] - v.vcfS[i] + dcOff_;
       yin = ys[i];
     }
     const double lp = fbG_ * (ys[3] - v.fbS) + v.fbS;
     v.fbS = 2.0 * lp - v.fbS + dcOff_;
-    v.y[0] = u;
+    v.y[0] = uL[l];
     for (int i = 0; i < 4; ++i) v.y[i + 1] = ys[i];
-    y4 = ys[3];
-    y2 = ys[1];
+    y4[l] = ys[3];
+    y2[l] = ys[1];
   }
+}
+
+// One voice from the VCF outputs to the voice output: the slope switch and the VCA.
+double Engine::voiceBack(Voice& v, const Patch& p, double ca, double ha, double y4, double y2) {
 #ifdef VJP8_TEST_BUILD
-  tap(TAP_VCF_OUT24, y4);
-  tap(TAP_VCF_OUT12, y2);
+  tapAt(v.taps, TAP_VCF_OUT24, y4);
+  tapAt(v.taps, TAP_VCF_OUT12, y2);
 #endif
   const double y = p.sw(W_VCF_SLOPE) == 1 ? y4 : y2;
+  const double e2 = lerp(v.env[1].ePrev, v.env[1].e, ha);
   // VCA (R-E9).
   double out = y * lerp(v.vcaPrev, v.vcaCur, ca) * law::vcaEnvGain(e2);
 #ifdef VJP8_TEST_BUILD
-  tap(TAP_VOICE_OUT, out);
+  tapAt(v.taps, TAP_VOICE_OUT, out);
 #endif
   v.out = out;
   return out;

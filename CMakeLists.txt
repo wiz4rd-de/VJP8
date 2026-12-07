@@ -29,6 +29,11 @@ if(MSVC)
 else()
   target_compile_options(vjp8_flags INTERFACE -ffp-contract=off -fno-fast-math)
 endif()
+# WASM SIMD (0.1.2): the core and its tests use the SIMD128 back end of core/jp/simd2.h, as
+# web/build.sh and the WASM benchmark already do.
+if(EMSCRIPTEN)
+  target_compile_options(vjp8_flags INTERFACE -msimd128)
+endif()
 # GCC 13 (Ubuntu 24.04, CI's Linux compiler) miscompiles a switch inside a loop at -O3 through its
 # loop unswitching: AC-P4.1 fails there and passes with GCC 16, Clang and -fno-unswitch-loops (D-069).
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 13
