@@ -170,7 +170,7 @@ One voice. Each of the eight voices has this whole chain. The LFO and the noise 
 
 Both envelopes have the same four sliders. A, D and R are times; S is a level. An organ is A 0, S 10 and R short; a pluck is A 0, a short D and S 0; a pad is a slow A and a long R.
 
-**Reading the panel.** Hover a slider or knob and its tooltip shows the legend, the panel value (0.0 to 10.0) and what it means to the engine, for example *CUTOFF FREQ 4.0 = 442 Hz* or *A 5.0 = 314 ms*. This guide uses the same 0.0 to 10.0 numbers. Double-click any slider or knob to type a value. As on the original, the depth and level controls (LFO MOD, ENV MOD, PULSE WIDTH MOD, CROSS MOD, SOURCE MIX at either end, HPF, RES, KEY FOLLOW and LEVEL) do nothing in the first part of their travel, up to about 1.2: their control circuits need a minimum voltage. The tooltip shows the exact value.
+**Reading the panel.** Hover a slider or knob and its tooltip shows the legend, the panel value (0.0 to 10.0) and what it means to the engine, for example *CUTOFF FREQ 4.0 = 442 Hz* or *A 5.0 = 355 ms*. This guide uses the same 0.0 to 10.0 numbers. Double-click any slider or knob to type a value. As on the original, the depth controls (LFO MOD, ENV MOD, PULSE WIDTH MOD, CROSS MOD, SOURCE MIX at either end, HPF, RES and KEY FOLLOW) do very little in the first part of their travel and come in smoothly around 1.0 to 1.2: their control transistors need about 0.6 V before much current flows. VCA LEVEL acts over its whole travel. The tooltip shows the exact value.
 
 **What belongs to a patch.** Everything in the top row except the leftmost box (volume, balance, arpeggio rate and clock). The buttons of the middle row and the whole performance box are performance settings: they are saved, but not with a patch.
 
@@ -198,15 +198,15 @@ A slow wave that does nothing by itself; you hear it through the LFO MOD control
 | Control | Range | What you hear |
 | --- | --- | --- |
 | **RATE** | 0.034 to 30 Hz | Speed of the wobble. 4.0 ≈ 0.5 Hz (slow sweep), 7.0 ≈ 3.9 Hz, 7.5 ≈ 5.5 Hz (typical vibrato). |
-| **DELAY TIME** | 4 ms to 4 s | When you start playing after silence, the LFO's effect fades in over this time, starting after about an eighth of it: delayed vibrato. Most of the range is at the top of the slider: 5.0 ≈ 0.34 s, 7.5 ≈ 1.05 s, 9.0 ≈ 2.2 s. It acts on the VCO, VCF and VCA LFO MOD controls, not on pulse width or the pad. Notes played while others are still held do not restart it. |
+| **DELAY TIME** | 0.7 ms to 4 s | When you start playing after silence, the LFO's effect fades in over this time, barely audible for its first tenth: delayed vibrato. Most of the range is at the top of the slider: 5.0 ≈ 0.13 s, 7.5 ≈ 0.63 s, 9.0 ≈ 1.8 s. It acts on the VCO, VCF and VCA LFO MOD controls, not on pulse width or the pad. Notes played while others are still held do not restart it. |
 | **WAVE FORM** | sine, saw, square, RANDOM | Sine: a smooth wobble. Saw: a falling ramp that jumps back up. Square: flips between two values, a trill. RANDOM: a new random value every cycle, a stepped burble. |
 
 ### VCO MODULATOR: movement of pitch and pulse width
 
 | Control | Range | What you hear |
 | --- | --- | --- |
-| **LFO MOD** | up to ±1 octave | Vibrato depth. Nothing happens below 1.1. Useful values are just above that: 1.5 ≈ ±32 cents, 2.0 ≈ ±70 cents, 3.0 ≈ ±140 cents. |
-| **ENV MOD** | up to 3 octaves | ENV-1 pushes the pitch up (down with POLARITY inverted). With a short decay: a zap or a blip at the start of each note. With sustain above 0, the pitch stays raised while you hold the key. Nothing happens below 0.7; 5.0 is about 1.4 octaves. |
+| **LFO MOD** | up to ±1 octave | Vibrato depth. Very little below 1.5 (about ±9 cents there). Useful values: 2.0 ≈ ±21 cents, 2.2 ≈ ±26 cents, 3.0 ≈ ±53 cents, 5.0 ≈ ±150 cents. |
+| **ENV MOD** | up to 3 octaves | ENV-1 pushes the pitch up (down with POLARITY inverted). With a short decay: a zap or a blip at the start of each note. With sustain above 0, the pitch stays raised while you hold the key. Below 0.7 it barely moves the pitch (about 0.05 octave there); 5.0 is about 1.4 octaves. |
 | **VCO-1 / BOTH / VCO-2** | switch | Which oscillators LFO MOD and ENV MOD act on. VCO-2 only, with SYNC on, gives the classic sync sweep. |
 | **PULSE WIDTH MOD** | 0 to 10 | Width of the PULSE waveform of either VCO. 0 is a square (hollow); towards 10 the pulse gets thinner, more nasal and quieter. It has no effect on saw, triangle, sine or VCO-1's SQUARE. |
 | **LFO / MANUAL / ENV-1** | switch | What sets the width. MANUAL: fixed at the slider. LFO: swings between square and the slider's width at the LFO rate, a shimmering, chorus-like movement. ENV-1: follows ENV-1 on every note. |
@@ -215,7 +215,7 @@ A slow wave that does nothing by itself; you hear it through the LFO MOD control
 
 | Control | Range | What you hear |
 | --- | --- | --- |
-| **CROSS MOD** | 0 to 10 | VCO-2's wave bends VCO-1's pitch up and down at VCO-2's speed. At audio speed: metallic, bell-like, clangorous tones. With VCO-2 in LOW FREQ: a wobble or trill. Nothing happens below 1.2; from there each 1.0 adds about ±0.4 octave: ±1.5 octaves at 5.0, ±3.5 at 10. |
+| **CROSS MOD** | 0 to 10 | VCO-2's wave bends VCO-1's pitch at VCO-2's speed: a sine (or NOISE) up and down around the note, a saw or pulse only upward, because those waves run from 0 V to +10 V. At audio speed: metallic, bell-like, clangorous tones. With VCO-2 in LOW FREQ: a wobble or trill. Very little happens below 1.2; at 5.0 a saw or pulse reaches 3 octaves above the note (a sine ±1.5 octaves), at 10 about 7 octaves (a sine ±3.5). |
 | **RANGE** | 16′, 8′, 4′, 2′ | Octave. 8′ is concert pitch (the A above middle C is 440 Hz); 16′ is an octave lower, 4′ and 2′ one and two higher. |
 | **WAVEFORM** | triangle, saw, pulse, square | Triangle: soft and flute-like. Saw: bright and full, for brass, strings and bass. Pulse: width set by PULSE WIDTH MOD. Square: hollow, fixed width. |
 
@@ -235,7 +235,7 @@ Crossfades between the oscillators: fully left (0) VCO-1 only, fully right (10) 
 
 ### HPF: high-pass filter
 
-**CUTOFF FREQ**, 8 Hz at 0 to 4 kHz at 10, gentle (6 dB per octave). It removes bass and makes the sound thinner. Nothing changes below 1.2; from there the scale is linear: 2.0 ≈ 370 Hz, 2.5 ≈ 600 Hz, 5.0 ≈ 1.7 kHz, 7.5 ≈ 2.9 kHz. Useful to keep pads and strings out of the bass's way.
+**CUTOFF FREQ**, 8 Hz at 0 to 4 kHz at 10, gentle (6 dB per octave). It removes bass and makes the sound thinner. Very little changes below 1.0 (23 Hz there); from about 1.2 the scale is nearly linear: 2.0 ≈ 390 Hz, 2.5 ≈ 620 Hz, 5.0 ≈ 1.7 kHz, 7.5 ≈ 2.9 kHz. Useful to keep pads and strings out of the bass's way.
 
 ### VCF: the low-pass filter
 
@@ -247,23 +247,23 @@ Crossfades between the oscillators: fully left (0) VCO-1 only, fully right (10) 
 | **ENV MOD** | up to 6 octaves | How far the selected envelope opens the filter. From a low cutoff this is the "wow" of a brass note or the snap of a pluck. At 0, the envelope does nothing to the filter. |
 | **ENV-1 / ENV-2** | switch | Which envelope moves the filter. ENV-2: the brightness follows the loudness. ENV-1: a separate shape, which can also be inverted. |
 | **LFO MOD** | up to ±3 octaves | The LFO sweeps the cutoff: wah, wobble, slow breathing. Delayed by the LFO's DELAY TIME. |
-| **KEY FOLLOW** | 0 to 120 % | How much the cutoff rises with the note, centred on middle C. Around 8.5 the filter follows the keyboard exactly (100 %). At 0 high notes get duller and low notes brighter. |
+| **KEY FOLLOW** | 0 to 140 % | How much the cutoff rises with the note, centred on middle C. At 7.5 the filter follows the keyboard exactly (100 %), as the original is calibrated. At 0 high notes get duller and low notes brighter. |
 
 ### VCA: the amplifier
 
 | Control | Range | What you hear |
 | --- | --- | --- |
-| **LEVEL** | 0 to 10 | The voice's volume, shaped by ENV-2. 0 is silent. |
-| **LFO MOD** | 0, 1, 2, 3 | Tremolo: none, dips of 30 %, 60 %, or all the way to silence during the lower half of each LFO cycle; the other half stays at full level. |
+| **LEVEL** | 0 to 10 | The voice's volume, shaped by ENV-2. It acts over the whole travel: 5.0 is about −6 dB, and even 0 leaves about 1 % (−40 dB), as the original's circuit does. |
+| **LFO MOD** | 0, 1, 2, 3 | Tremolo over the whole LFO cycle: at 1 the level swings between 96 % and 77 %, at 2 between 91 % and 47 %, at 3 between 82 % and silence. Switching it on also lowers the average level (to 86 %, 69 %, 41 %), even before DELAY TIME has let the LFO in. |
 
 ### ENV-1: modulation envelope
 
 | Control | Range | What you hear |
 | --- | --- | --- |
-| **A** | 1 ms to 5 s | Attack: time to rise when the key goes down. 3.0 ≈ 80 ms, 5.0 ≈ 0.3 s, 7.0 ≈ 0.85 s. |
-| **D** | 1 ms to 10 s | Decay: time to fall to the sustain level. 2.0 ≈ 40 ms, 3.0 ≈ 115 ms, 5.0 ≈ 0.5 s, 7.5 ≈ 1.9 s. |
+| **A** | 1 ms to 6 s | Attack: time to rise when the key goes down. 3.0 ≈ 90 ms, 5.0 ≈ 0.35 s, 7.0 ≈ 1.0 s. |
+| **D** | 1 ms to 12 s | Decay: time to fall to the sustain level. 2.0 ≈ 45 ms, 3.0 ≈ 130 ms, 5.0 ≈ 0.57 s, 7.5 ≈ 2.2 s. |
 | **S** | 0 to 100 % | Sustain: the level held while the key stays down. |
-| **R** | 1 ms to 10 s | Release: time to fall to zero after the key comes up. Same scale as D. |
+| **R** | 1 ms to 12 s | Release: time to fall to zero after the key comes up. Same scale as D. |
 | **KEY FOLLOW** | OFF, ON | ON: higher notes run the envelope faster, down to half the time at the top, like a real string or piano. |
 | **POLARITY** | normal, inverted | Inverted flips ENV-1 for everything it drives: the filter closes on the attack instead of opening, the pitch dips instead of rising. |
 
@@ -479,9 +479,9 @@ INIT is VCO-1 alone, a saw at 8′, with the filter wide open, no modulation and
 1. **VCO-1** RANGE 16′, WAVEFORM saw.
 2. **VCO-2** RANGE −12 (16′), FINE TUNE +7, WAVEFORM saw.
 3. **SOURCE MIX** 5.0: both oscillators equally. The 7 cents between them make a slow, thick beating.
-4. **VCF** CUTOFF FREQ 2.5, RES 2.6, SLOPE −24, ENV MOD 5.2 (switch on ENV-1), KEY FOLLOW 4.7.
-5. **ENV-1** A 0, D 2.8, S 0, R 1.6: a quick filter snap at the start of each note.
-6. **ENV-2** A 0, D 4.0, S 7.0, R 1.6.
+4. **VCF** CUTOFF FREQ 2.5, RES 2.6, SLOPE −24, ENV MOD 5.2 (switch on ENV-1), KEY FOLLOW 4.2.
+5. **ENV-1** A 0, D 2.7, S 0, R 1.6: a quick filter snap at the start of each note.
+6. **ENV-2** A 0, D 3.9, S 7.0, R 1.6.
 7. **ASSIGN MODE** UNISON for all eight voices on one note, or SOLO for a single, tighter voice.
 8. Optional: portamento switch ON, **PORTAMENTO** 4.0 for short slides.
 
@@ -493,21 +493,21 @@ INIT is VCO-1 alone, a saw at 8′, with the filter wide open, no modulation and
 2. **VCO MODULATOR** PWM switch LFO, PULSE WIDTH MOD 6.5.
 3. **LFO** RATE 4.0 (about 0.5 Hz), WAVE FORM sine: the pulse width now drifts slowly.
 4. **VCO-2** WAVEFORM saw (8′), FINE TUNE +8. **SOURCE MIX** 5.0.
-5. **VCF** CUTOFF FREQ 4.5, RES 1.7, ENV MOD 3.4 (ENV-1), KEY FOLLOW 5.6.
-6. **ENV-1** A 6.2, D 6.2, S 5.0, R 6.2: the filter opens slowly and settles.
-7. **ENV-2** A 5.4, D 5.4, S 9.0, R 7.1: a slow swell and a release of about 1.5 s.
+5. **VCF** CUTOFF FREQ 4.5, RES 1.6, ENV MOD 3.4 (ENV-1), KEY FOLLOW 5.0.
+6. **ENV-1** A 5.9, D 6.0, S 5.0, R 6.0: the filter opens slowly and settles.
+7. **ENV-2** A 5.2, D 5.2, S 9.0, R 6.8: a slow swell and a release of about 1.5 s.
 8. **ASSIGN MODE** POLY 1, so release tails overlap when you change chords.
 
-**You hear:** a warm, slowly moving chord. The LFO is shared by everything in a half, so if you add vibrato (VCO MODULATOR LFO MOD) it will be at the same slow rate; use the pad for vibrato instead. In SPLIT under a bass, try **HPF** 1.6.
+**You hear:** a warm, slowly moving chord. The LFO is shared by everything in a half, so if you add vibrato (VCO MODULATOR LFO MOD) it will be at the same slow rate; use the pad for vibrato instead. In SPLIT under a bass, try **HPF** 1.5.
 
 ### 3. Sync lead
 
 1. **VCO-2** SYNC ON, WAVEFORM saw, RANGE +7. VCO-1 (saw, 8′) now sets the pitch, and VCO-2's range sets the tone.
 2. **SOURCE MIX** 7.3: mostly VCO-2, the synced one.
 3. **VCO MODULATOR** destination switch VCO-2, ENV MOD 4.4.
-4. **ENV-1** A 0, D 4.0, S 2.0, R 2.0: each note starts with a tearing sweep that settles.
+4. **ENV-1** A 0, D 3.9, S 2.0, R 2.0: each note starts with a tearing sweep that settles.
 5. **VCF** CUTOFF FREQ 7.0, RES 2.0, ENV MOD 2.5 (ENV-1).
-6. **ENV-2** R 2.4 (A, D and S stay as INIT has them: instant, full).
+6. **ENV-2** R 2.3 (A, D and S stay as INIT has them: instant, full).
 7. **ASSIGN MODE** SOLO. Portamento switch ON, **PORTAMENTO** 5.0.
 8. Vibrato on demand: **LFO** RATE 7.5, **LFO MOD RISE TIME** 6.4, then hold key `3` or the pad. Raise **LFO MOD VCO** for deeper vibrato.
 
@@ -517,9 +517,9 @@ INIT is VCO-1 alone, a saw at 8′, with the filter wide open, no modulation and
 
 1. **VCO-1** WAVEFORM square.
 2. **VCO-2** RANGE +12 (4′), WAVEFORM sine. **SOURCE MIX** 3.5: a little clean octave on top.
-3. **VCF** CUTOFF FREQ 3.0, RES 4.3, ENV MOD 5.6 (ENV-1), KEY FOLLOW 6.5.
-4. **ENV-1** A 0, D 2.4, S 0, R 2.4.
-5. **ENV-2** A 0, D 3.4, S 0, R 2.8: every note dies away even while held, which is what makes it pluck.
+3. **VCF** CUTOFF FREQ 3.0, RES 4.3, ENV MOD 5.6 (ENV-1), KEY FOLLOW 5.8.
+4. **ENV-1** A 0, D 2.3, S 0, R 2.3.
+5. **ENV-2** A 0, D 3.3, S 0, R 2.7: every note dies away even while held, which is what makes it pluck.
 6. **ARPEGGIO** RANGE 2, MODE UP (the assign mode switches to POLY 2). **ARPEGGIO RATE** 6.0, about 6 steps per second, INT.
 7. Hold a chord, for example `A` `D` `G` (C, E, G). Press **HOLD** UPPER to let it run on its own; a new chord replaces it.
 
@@ -529,9 +529,9 @@ INIT is VCO-1 alone, a saw at 8′, with the filter wide open, no modulation and
 
 1. **VCO-2** NORMAL / LOW FREQ switch to LOW FREQ. Leave SYNC OFF. WAVEFORM sine.
 2. **SOURCE MIX** fully to VCO-1 (0.0). **This is what stops the ticking**: VCO-2 keeps working but is no longer heard directly.
-3. **CROSS MOD** just past the point where it starts to act: type 1.3 (about ±45 cents); each wheel click from there adds about ±19 cents. VCO-1 now has a smooth vibrato.
+3. **CROSS MOD** just past the point where it starts to act: type 1.1 (about ±34 cents); each wheel click from there adds about ±12 cents. VCO-1 now has a smooth vibrato.
 4. **VCO-2** RANGE sets the speed: about 1 Hz at −12, 2 Hz at 0, 4 Hz at +12, 8 Hz at +24, in semitone steps between. FINE TUNE trims it.
-5. Change VCO-2's WAVEFORM for other shapes: pulse (a square, with PULSE WIDTH MOD at 0) gives a trill, about 3 semitones wide at CROSS MOD 1.5 and an octave at 2.5; saw gives a repeating rising slide.
+5. Change VCO-2's WAVEFORM for other shapes: pulse (a square, with PULSE WIDTH MOD at 0) gives a trill from the note upward, about 3.6 semitones wide at CROSS MOD 1.5 and an octave at 2.5; saw gives a repeating slide that rises from the note.
 
 **Why use it:** it is a second LFO that touches only VCO-1's pitch, so the real LFO stays free for the filter or pulse width. Every voice has its own VCO-2, running freely, so the notes of a chord wobble out of step with each other, a lively, chorus-like effect.
 
@@ -592,7 +592,7 @@ Usually another control is holding it at zero. The common cases:
 
 | Control | Why it seems dead |
 | --- | --- |
-| A depth or level slider near the bottom | LFO MOD, ENV MOD, PULSE WIDTH MOD, CROSS MOD, HPF, RES, KEY FOLLOW and LEVEL do nothing below about 1.2 (VCO LFO MOD below 1.1, VCO ENV MOD below 0.7), as on the original. Move it further up. |
+| A depth slider near the bottom | ENV MOD, PULSE WIDTH MOD, CROSS MOD, HPF, RES and KEY FOLLOW do very little below about 1.2 (VCO ENV MOD below 0.7), and VCO MODULATOR LFO MOD very little below about 2, as on the original. Move it further up. |
 | VCF ENV MOD | The VCF switch selects the other envelope; or CUTOFF FREQ is already at 10 (as in INIT), so the filter cannot open further. |
 | ENV-1 sliders | ENV-1 never sets loudness. It acts only through VCO MODULATOR ENV MOD, PWM mode ENV-1, or the VCF when its switch is on ENV-1. |
 | VCO MODULATOR ENV MOD | In INIT, ENV-1's sustain is 10, so this raises the pitch and keeps it up. Lower ENV-1 S to get a sweep. |
@@ -731,4 +731,4 @@ Open with **SETTINGS** or `Alt`+`,`. Changes apply at once and are saved.
 | `state.bin` | Standalone: everything (bank, both sounds, settings). Written automatically. |
 | `bank.vjp8bank` | Standalone: a copy of the bank written beside `state.bin`, for you to keep or share. |
 
-*Written for VJP8 0.1.1, from its [specification](../SPEC.md) (v1.4). Slider-to-value figures are calculated from the specified engine laws; the recipe settings are suggestions to start from.*
+*Written for VJP8 0.1.1, from its [specification](../SPEC.md) (v1.5). Slider-to-value figures are calculated from the specified engine laws; the recipe settings are suggestions to start from.*
