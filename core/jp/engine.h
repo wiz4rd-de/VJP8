@@ -226,7 +226,10 @@ class Engine {
   void updateVoiceControl(int vi, double stepSec);
   void updateEnvCoefficients(Voice& v, const Patch& p, const HalfDsp& h);
   void advanceEnvelope(Env& e);
-  double renderVoiceSample(Voice& v, int half, const Patch& p, double ctlAlpha, double hostAlpha);
+  void renderVoicePair(int vi, int half, const Patch& p, double ca, double ha, double out[2]);
+  double voiceFront(Voice& v, int half, const Patch& p, double ca, double ha);
+  void vcfPair(Voice& v0, Voice& v1, double x0, double x1, double ca, double ha, double y4[2], double y2[2]);
+  double voiceBack(Voice& v, const Patch& p, double ca, double ha, double y4, double y2);
   void vcoStep(Voice& v, const Patch& p, double ca, double e1s, double duty, int half, double& w1,
                double& w2);
 
