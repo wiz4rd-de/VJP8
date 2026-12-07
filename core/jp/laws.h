@@ -44,9 +44,11 @@ inline double otaX(double v) {
     const double e = fm::exp(w);
     w -= (s * (e - 1.0) + n * w - v) / (s * e + n);
   }
-  return v - n * w;
+  // For v below about 5.7e-19, v - n w is rounding noise and can fall just below 0; clamp it.
+  const double x = v - n * w;
+  return x < 0.0 ? 0.0 : x;
 }
-// g(u): 0 at u <= 0, exactly 1 at u >= 1.
+// g(u): 0 at u <= 0, exactly 1 at u >= 1, never negative.
 inline double ota(double u) { return u >= 1.0 ? 1.0 : otaX(u) / (1.0 - k::kOtaVebFull); }
 
 // Voltage byte Vn = 255 u(Bn/255) of patch byte `field` (R-E16). A plain pot returns the byte itself, bit for bit.

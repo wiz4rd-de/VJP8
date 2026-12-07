@@ -28,7 +28,7 @@ Slices 3 and 4 of the first plan are one slice: most LFO-delay, pad, block-size 
 
 - Per-half LFO with delay and its triggers, random generator, pad and lever with their sources, output stage (balance, routing, master volume, clip, mono), voice variation (R-E14 generators and draw order), subnormal guard; pools per key mode, POLY 1/POLY 2/UNISON/SOLO, stale keys, Hold and the hold pedal, arpeggio (INT and EXT clock); MIDI receive (channel, omni, CC table, program change, pitch bend), running status, sysex skipping; slot selection and patch-preset recall used by program changes.
 - IDs: R-E11, R-E12, R-E13, R-E14, R-E15 (subnormals), R-E1 (oversampling change), R-A1, R-A2, R-A3, R-A4, R-M1, R-M2, F-8 (steps 1, 2, 4), F-10, F-11 (engine part), F-14 (core).
-- ACs: AC-E11.1, AC-E11.2, AC-E11.3, AC-E12.1, AC-E13.1, AC-E13.2, AC-E14.1, AC-E15.1, AC-E1.4 (core part), AC-E9.1 (velocity part, through note-ons), AC-A1.1, AC-A2.1, AC-A2.2, AC-A2.3, AC-A2.4, AC-A3.1, AC-A4.1, AC-A4.2, AC-A4.3, AC-M1.1, AC-M1.2, AC-M1.3, AC-M2.1.
+- ACs: AC-E11.1, AC-E11.2, AC-E11.3, AC-E12.1, AC-E13.1, AC-E13.2, AC-E14.1, AC-E15.1, AC-E1.4 (core part), AC-E9.1 (velocity part, through note-ons), AC-E9.4 (through the assigner and the LFO delay), AC-A1.1, AC-A2.1, AC-A2.2, AC-A2.3, AC-A2.4, AC-A3.1, AC-A4.1, AC-A4.2, AC-A4.3, AC-M1.1, AC-M1.2, AC-M1.3, AC-M2.1.
 
 ## Slice 4 — panel logic, files, state, default bank, goldens (`slice/4-panel`)
 

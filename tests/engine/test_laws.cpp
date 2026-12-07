@@ -59,4 +59,13 @@ TEST_CASE("AC-E16.2 control stage", "[engine][E16]") {
     prev = gi;
   }
   CHECK(increasing);
+  // Never negative: near 0 the solve leaves rounding noise, which the clamp removes.
+  for (const double small : {0.0, 1e-20, 1e-18, 1e-12, 1e-6}) {
+    INFO("u " << small);
+    CHECK(law::ota(small) >= 0.0);
+  }
+  bool nonNegative = true;
+  for (int i = 0; i <= 100000; ++i)
+    if (!(law::ota(i / 100000.0) >= 0.0)) nonNegative = false;
+  CHECK(nonNegative);
 }

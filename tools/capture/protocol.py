@@ -141,6 +141,24 @@ def steps():
                       {**TONE, **square_lfo, "lfo_rate": byte(5), "vca_lfo": pos, "vco_lfo": byte(3.0)},
                       [("hi_dbfs", "dBFS"), ("lo_dbfs", "dBFS"), ("depth_db", "dB"), ("loud_cents", "cents")],
                       "modlevel", (1.0, 6.0, 261.626), ((1.5, 9.5, 60),), 11.0))
+    # Follow-ups after the second pass, appended so earlier steps keep their numbers.
+    for pos in (0.5, 1.0, 1.5, 2.0, 3.0, 5.0, 7.0, 10.0):
+        # ENV-1 held at full (sustain 10): the pitch at the envelope peak. Cents against the nominal C4; the
+        # pitch-8-60 step (VCO ENV MOD 0, SOLO) gives the VCO's own pitch for the same voice.
+        s.append(step(f"vco-env-{pos:g}", "Control-stage knee (VCO ENV MOD sweep)",
+                      "3 octaves x g(u) of the soft-knee control stage, beta = 0.1276; B3 has 560 Ohm under the pot",
+                      {**TONE, "vco_env": byte(pos), "env1_a": 0, "env1_d": 0, "env1_s": 255, "env1_r": 0},
+                      [("hz", "Hz"), ("cents", "cents")], "pitch", (1.0, 3.0, 261.626),
+                      ((1.5, 5.5, 60),), 7.0, assign=0))
+    for pos in (1, 2, 3):
+        # LFO DELAY TIME 9.2 is a 2.06 s delay: right after gate-on only the offset acts, after the delay the
+        # whole tremolo (AC-E9.4, D-075).
+        s.append(step(f"tremolo-delay-{pos}", "VCA LFO MOD switched on before the LFO delay lets the LFO in",
+                      "offset not delayed: 1 - 0.588 d at once (0.86, 0.69, 0.41); after the delay between 1 - d and "
+                      "1 - 0.176 d; d = 0.234, 0.532, 1",
+                      {**TONE, **square_lfo, "lfo_rate": byte(5), "vca_lfo": pos, "lfo_delay": byte(9.2)},
+                      [("offset_dbfs", "dBFS"), ("hi_dbfs", "dBFS"), ("lo_dbfs", "dBFS"), ("offset_db_re_hi", "dB"),
+                       ("depth_db", "dB")], "delaylevel", (0.0, 7.5, 0.15, 3.0), ((1.5, 9.5, 60),), 11.0))
     for i, st in enumerate(s):
         st["file"] = f"{i + 1:02d}-{st['id']}"
     return s
