@@ -455,3 +455,7 @@ After 0.1.1 the repository's default branch is `main` again (it was `develop` wh
 ## D-089 Performance pass: profile first (0.1.2, AC-N1.1)
 
 The 0.1.2 pass makes the native benchmark cheaper without changing a single output sample: every step keeps the AC-E1.3 goldens bit-exact and every test expectation unchanged. It starts with a profile of the §9.1 benchmark (`tools/bench/profile.sh`, Linux `perf` on the host, a Release build with frame pointers and debug info in `build-prof/`); the baseline and where the time goes are in `docs/perf-profile.md`.
+
+## D-090 Control-stage constants computed once (0.1.2, R-E16; no output change)
+
+`law::otaS()`, the cross-mod anchor `ota(0.5)`, the key-follow anchor `ota(kVcfKeyFollowAt / 255)` and the VCA LEVEL full-scale `otaX(kVcaLevelScale + kVcaLevelBias)` are function-local `static const` values, computed once with the same expressions as before, so they are bit-identical; this saves one `fm::exp` per control-stage solve and three full solves per voice per control step. `xFull` is declared before `vcaLevelGain`'s early return at byte 255, so the priming control step in `prepare()` initialises all four (INIT has VCA LEVEL 255) and `render()` never takes a first-use static guard (R-E15; found by the spec review). Goldens unchanged. Native benchmark on the Linux machine: 23.62 % → 22.90 % of real time (median of 5).
