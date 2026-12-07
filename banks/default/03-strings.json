@@ -1,9 +1,9 @@
 {
   "slot": 3,
   "name": "STRINGS",
-  "bytes": {"lfo_rate": 153, "lfo_delay": 234, "vco_lfo": 43, "pwm": 154, "vco2_fine": 145, "mix": 128,
-            "hpf": 66, "vcf_freq": 150, "vcf_env": 57, "vcf_kf": 171,
-            "env1_a": 85, "env1_d": 97, "env1_s": 200, "env1_r": 97,
-            "env2_a": 97, "env2_d": 97, "env2_s": 230, "env2_r": 110},
+  "bytes": {"lfo_rate": 153, "lfo_delay": 240, "vco_lfo": 43, "pwm": 154, "vco2_fine": 145, "mix": 128,
+            "hpf": 65, "vcf_freq": 150, "vcf_env": 56, "vcf_kf": 151,
+            "env1_a": 82, "env1_d": 93, "env1_s": 200, "env1_r": 93,
+            "env2_a": 93, "env2_d": 93, "env2_s": 230, "env2_r": 106},
   "switches": {"lfo_wave": 0, "pwm_mode": 0, "vco1_wave": 2, "vco2_wave": 1, "vcf_slope": 0}
 }
