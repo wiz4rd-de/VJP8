@@ -3,8 +3,8 @@
 // code of the engine tests (tests/support/dsp.cpp), so both sides are measured the same way.
 //
 //   vjp8_capture render <step file> <out.wav>       model render, 96 kHz, 32-bit float, mono (left)
-//   vjp8_capture measure <kind> <in.wav> [start dur [ref_hz]]
-//        kind: pitch, level, spectrum, envelope, modrate, moddepth, moddelay, modlevel
+//   vjp8_capture measure <kind> <in.wav> [start dur [ref_hz | a b]]
+//        kind: pitch, level, spectrum, envelope, modrate, moddepth, moddelay, modlevel, delaylevel
 //
 // Step files are written by tools/capture/protocol.py (one directive per line):
 //   seconds <s>                      length of the render
@@ -12,8 +12,9 @@
 //   perf <PerfId name> <value>       performance setting, e.g. "perf Assign 0"
 //   note <on s> <off s> <note> <velocity>
 // Measurement windows (start, dur) are seconds after the onset: the first sample whose level reaches
-// -40 dB relative to the recording's peak; ref_hz is the note's nominal pitch (modlevel, used when
-// the quiet half of the tremolo is silent).
+// -40 dB relative to the recording's peak; ref_hz is the note's nominal pitch (pitch: the reference of
+// the deviation in cents; modlevel: used when the quiet half of the tremolo is silent); a and b are
+// seconds after the onset (delaylevel).
 // Results are printed as name=value lines.
 #include <algorithm>
 #include <cmath>
@@ -281,7 +282,9 @@ int measure(const std::string& kind, int argc, char** argv) {
     double mean = 0.0;
     for (size_t i = 0; i < n; ++i) mean += w.x[off + i];
     mean /= static_cast<double>(n);
-    std::printf("hz=%.6f\n", tst::crossingFrequency(w.x, off, n, w.fs, true, mean));
+    const double hz = tst::crossingFrequency(w.x, off, n, w.fs, true, mean);
+    std::printf("hz=%.6f\n", hz);
+    if (argc > 6 && hz > 0.0) std::printf("cents=%.3f\n", 1200.0 * std::log2(hz / std::atof(argv[6])));  // against ref_hz
   } else if (kind == "level") {
     std::printf("dbfs=%.3f\n", 20.0 * std::log10(std::max(1e-12, tst::rms(w.x, off, n))));
   } else if (kind == "spectrum") {
@@ -402,6 +405,26 @@ int measure(const std::string& kind, int argc, char** argv) {
     if (hi - lo < 40.0 && !quiet.empty()) centre = std::sqrt(median(loud) * median(quiet));
     else if (argc > 6) centre = std::atof(argv[6]);
     if (!loud.empty() && centre > 0.0) std::printf("loud_cents=%.3f\n", 1200.0 * std::log2(median(loud) / centre));
+  } else if (kind == "delaylevel") {
+    // Tremolo switched on before the LFO delay lets the LFO in, on a note after silence. offset_dbfs: the
+    // median level of the short-time track from 0.02 s to a s after the onset, while the delay still
+    // holds the LFO off (the tremolo's offset alone). hi_dbfs and lo_dbfs: the two level plateaus of the
+    // track from b s after the onset to the window's end (the whole tremolo); offset_db_re_hi and
+    // depth_db: the offset and the low plateau against the high one.
+    if (argc <= 7) fail("delaylevel needs start dur a b");
+    const double a = std::atof(argv[6]), b = std::atof(argv[7]);
+    const Track tr = trackOf(w, off, n);
+    std::vector<double> early, late;
+    for (size_t i = 0; i < tr.t.size(); ++i) {
+      if (tr.t[i] >= 0.02 && tr.t[i] <= a) early.push_back(tr.db[i]);
+      if (tr.t[i] >= b) late.push_back(tr.db[i]);
+    }
+    if (early.empty()) fail("no track values before a");
+    const double offset = median(early);
+    double lo = 0.0, hi = 0.0;
+    plateaus(late, lo, hi);
+    std::printf("offset_dbfs=%.3f\nhi_dbfs=%.3f\nlo_dbfs=%.3f\noffset_db_re_hi=%.3f\ndepth_db=%.3f\n", offset, hi, lo,
+                offset - hi, hi - lo);
   } else {
     fail("unknown measurement " + kind);
   }
@@ -415,7 +438,7 @@ int main(int argc, char** argv) {
   if (argc >= 4 && std::strcmp(argv[1], "measure") == 0) return measure(argv[2], argc, argv);
   std::fprintf(stderr,
                "usage: vjp8_capture render <step file> <out.wav>\n"
-               "       vjp8_capture measure <pitch|level|spectrum|envelope|modrate|moddepth|moddelay|modlevel> <in.wav>"
-               " [start_s dur_s [ref_hz]]\n");
+               "       vjp8_capture measure <pitch|level|spectrum|envelope|modrate|moddepth|moddelay|modlevel|delaylevel>"
+               " <in.wav> [start_s dur_s [ref_hz | a_s b_s]]\n");
   return 2;
 }

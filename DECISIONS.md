@@ -422,7 +422,7 @@ Calibration ¶13 (p.35) sets KEY FOLLOW to 7.5 for exact 1:1 tracking (one cycle
 
 ## D-081 Default bank re-voiced for the second-pass laws (§15.3, §14)
 
-The seven original patches keep the engine values they had before the second pass (1384083): envelope times, LFO delay times, key follow and every control-stage depth were converted by inverting the laws of steps 01-10 to the nearest byte (`revoice.py`). VCO LFO MOD (B2) keeps its slider positions on purpose, so the vibrato follows the owner's g^1.5 law (shallower than before). Delay 0 stays 0 (4.5 ms → 0.68 ms, inaudible). Rows where byte rounding leaves more than 2 % use the closest byte. `banks/vjp8-default.vjp8bank` and `core/src/default_bank_data.h` regenerated; AC-E1.3 goldens regenerated (native = WASM).
+The seven original patches keep the engine values they had before the second pass (1384083): envelope times, LFO delay times, key follow and every control-stage depth were converted by inverting the laws of steps 01-10 to the nearest byte; the bytes are those of #79's table, computed outside the repository by the issue's author with the second-pass laws. VCO LFO MOD (B2) keeps its slider positions on purpose, so the vibrato follows the owner's g^1.5 law (shallower than before). Delay 0 stays 0 (4.5 ms → 0.68 ms, inaudible). Rows where byte rounding leaves more than 2 % use the closest byte. `banks/vjp8-default.vjp8bank` and `core/src/default_bank_data.h` regenerated; AC-E1.3 goldens regenerated (native = WASM).
 
 ## D-082 Spec v1.5, user guide and capture protocol for the second pass (docs)
 
@@ -435,3 +435,7 @@ Follow-ups of the spec reviews of steps 01-12 (#109), approved by the owner. A1:
 ## D-084 0.1.1 ready after the second service-manual pass (§15.1)
 
 The second pass (steps 01-12 of tracking issue #68) is merged into `develop`; the version stays 0.1.1 (D-068). The full local gate and both benchmarks ran on `develop`; REPORT.md's 0.1.1 section describes the series. The pull request from `develop` into `main` is opened only on the owner's go.
+
+## D-085 Follow-ups after the second pass (R-E16, AC-E16.2, AC-P4.1, AC-E9.4, §15.4; no audible change)
+
+Owner-approved follow-ups of the step reviews of #68 (#112). 1: `law::otaX`, and so `law::ota`, clamps its result to ≥ 0, because for drives below about 5.7e-19 the Newton solve leaves rounding noise down to about −5.5e-35; AC-E16.2 checks g ≥ 0 at u = 0, 1e-20, 1e-18, 1e-12, 1e-6, over a sweep of [0, 1] and over a geometric sweep of 1e-21 … 1e-17 that crosses the band, and R-E16 says so. 2: the e2e "R-P4 examples" block checks the AC-P4.1 example VOLUME 0 → `-inf dB`. 3: the capture protocol appends a VCO ENV MOD sweep at 0.5, 1, 1.5, 2, 3, 5, 7, 10 with ENV-1 held at full (steps 78-85, pitch and cents against the nominal C4) and the tremolo at VCA LFO MOD 1-3 with LFO DELAY 9.2 (Td 2.06 s; steps 86-88, the offset level right after gate-on and the full tremolo after the delay, measured by the new `vjp8_capture` kind `delaylevel`); steps 01-77 and their MIDI files are unchanged. 4: D-081 says that the re-voiced bytes are those of #79's table, computed outside the repository, instead of naming `revoice.py`. 5: PLAN.md lists AC-E9.4 in slice 3, beside AC-E9.1's note-on part. REPORT.md's second-pass table lists #113. AC-E1.3 goldens unchanged.

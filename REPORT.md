@@ -389,8 +389,9 @@ A second check of the service manual (`roland_jp8_service_manual.pdf`) and three
 | 12 | #108 | Spec v1.5, user guide, capture protocol and review notes for the second pass (docs, D-082) |
 | — | #110 | Cleanup before step 13: named constants, AC-E9.4, AC-E4.4 upper pitch, stale texts (owner-approved, D-083) |
 | 13 | #111 | Release readiness 0.1.1 after the second pass: full local run, report (D-084) |
+| — | #113 | Follow-ups after the second pass: soft-knee clamp, e2e VOLUME 0, two capture step series, D-081 wording, PLAN.md (owner-approved, #112, D-085) |
 
-#95 and #98 changed only the development setup and the local gate; #110 is the owner-approved cleanup of the step reviews (#109). The version stays 0.1.1 (D-068).
+#95 and #98 changed only the development setup and the local gate; #110 is the owner-approved cleanup of the step reviews (#109), #113 the owner-approved follow-ups after step 13 (#112). The version stays 0.1.1 (D-068).
 
 #### Test results (local, Linux x86_64, Intel Core i7-4770, `vjp8-u24` image: Ubuntu 24.04, GCC 13.3, Node 22)
 
@@ -463,7 +464,7 @@ This run was on the Linux machine, so the macOS build is left to CI as well:
 
 The Ubuntu build, its ctest, VST3 pluginval under Xvfb and the Linux Playwright run with AC-SC1 against the `linux` baselines and the WASM suite under Node 22 ran locally in the CI image's toolchain; CI runs them again.
 
-Not run in this series and not covered by CI either: the Playwright run against the `darwin` baselines. CI runs Playwright only on Ubuntu (`linux` baselines); the `darwin` screenshots are checked only by `tools/gate.sh` on the Mac, so this is left to the owner's next macOS gate run. The risk is low: across the whole second pass the only change under `ui/`, `plugin/` or `web/` is one line of `ui/tests/e2e/controls.spec.ts`, and no screenshot baseline changed.
+Not run in this series and not covered by CI either: the Playwright run against the `darwin` baselines. CI runs Playwright only on Ubuntu (`linux` baselines); the `darwin` screenshots are checked only by `tools/gate.sh` on the Mac, so this is left to the owner's next macOS gate run. The risk is low: across the whole second pass the only changes under `ui/`, `plugin/` or `web/` are three lines of `ui/tests/e2e/controls.spec.ts` (one in the series, two in the follow-up #113), and no screenshot baseline changed.
 
 ### Merged pull requests (milestone 0.1.1, tracking issue #16)
 
