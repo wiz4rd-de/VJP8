@@ -467,3 +467,7 @@ The patch laws that depend only on a half (its smoothed voltage bytes, LFO value
 ## D-092 Performance pass: re-profile after the control-step changes (0.1.2, AC-N1.1)
 
 After the control-stage constants (step 02) and the half-wide law values (step 03), the benchmark on the Linux machine is at 19.08 % of real time, 508.7 µs per 128-sample block (baseline 23.88 %, 636.9 µs). `docs/perf-profile.md` has the new profile and the remaining candidates; the owner decides which of them become further steps before the release step.
+
+## D-093 The release-tag check runs only on pull requests into main (CI)
+
+`tools/ci/check_tag.sh` failed every manual CI run on `develop` while `VERSION` still named a released tag (v0.1.1 during the 0.1.2 performance pass), and the desktop and WASM jobs, which need it, were skipped, so `gh workflow run ci.yml --ref develop` tested nothing. The check's step now runs only for `pull_request` events, which in this workflow are the pull requests into `main`, the only way to release; on a manual run the step is skipped and the job passes. The release protection is unchanged: a release pull request still fails while its `VERSION` is tagged.
