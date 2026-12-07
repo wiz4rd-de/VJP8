@@ -180,12 +180,12 @@ Every acceptance criterion in SPEC §13 is an automated test with its ID (for ex
 The full rules are in SPEC §15.1.
 
 - **`develop`** is the integration branch. Work happens on short-lived branches cut from it, and every pull request targets `develop`. A pull request is opened only when the full local test suite is green on its branch: `tools/gate.sh` runs all of it (on Linux in the image above: `tools/dev/docker.sh tools/gate.sh`) and writes one log per step to `build-gate-logs/`. CI does not run on these branches or pull requests.
-- **`main`** holds releases. It receives only pull requests from `develop`, opened once everything has passed locally. That pull request runs the whole CI matrix (macOS, Windows, Ubuntu, WASM): every acceptance criterion, the licence check and the benchmarks. It also builds the release packages.
+- **`main`** holds releases. It receives only release pull requests, opened once everything has passed locally on `develop`. Every pull request, into `develop` or `main`, is squash-merged, so `develop` never contains `main`'s commits. A release therefore comes from a branch `release/<VERSION>` cut from `main`, with one commit whose files are exactly `develop`'s (`git read-tree -u --reset origin/develop`); `main` is never merged back into `develop`. The release pull request runs the whole CI matrix (macOS, Windows, Ubuntu, WASM): every acceptance criterion, the licence check and the benchmarks. It also builds the release packages.
 - **Merging into `main`** publishes the packages that pull request built as a GitHub Release tagged `v<VERSION>`, then smoke-tests them. Nothing is rebuilt or re-tested after the merge, and each release needs a new `VERSION`.
 
 ## Licensing
 
-VJP8 has no licence file yet. The spec's rules for third-party code (SPEC §7.9):
+VJP8's own code is released under the MIT licence ([LICENSE](LICENSE)). Third-party components keep their own licences, listed in [docs/LICENSES.md](docs/LICENSES.md); in particular JUCE is not covered by the MIT licence, and anyone building VJP8 from source needs their own JUCE licence. The spec's rules for third-party code (SPEC §7.9):
 
 - JUCE 9 is used under its free Starter licence, as an unmodified git submodule.
 - Nothing under a copyleft licence is linked or shipped. pluginval (GPL-3) is downloaded by CI as a separate tool and never enters the repository.

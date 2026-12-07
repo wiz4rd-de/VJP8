@@ -30,6 +30,7 @@ for item in "${items[@]}"; do
   cp -R "$art/$item" "$stage/"
 done
 cp "$root/docs/LICENSES.md" "$stage/LICENSES.md"
+cp "$root/LICENSE" "$stage/LICENSE"
 
 zip="$root/dist/$name.zip"
 rm -f "$zip"

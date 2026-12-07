@@ -19,6 +19,7 @@ rm -rf build-package-web
 mkdir -p "$stage" dist
 cp -R "$dist"/. "$stage/"
 cp docs/LICENSES.md "$stage/LICENSES.md"
+cp LICENSE "$stage/LICENSE"
 zip="$root/dist/$name.zip"
 rm -f "$zip"
 if command -v zip >/dev/null 2>&1; then
