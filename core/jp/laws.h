@@ -32,7 +32,11 @@ inline double potLoaded(double x, double baseOhm, double loadOhm) {  // resistor
 // Control stage (R-E16): the OTA's control current from a common-base PNP whose emitter is fed through
 // a resistor. With x = I R / 5 V and the drive v (fraction of 5 V): v = x + n ln(1 + x/s), n = V_T / 5 V.
 // s makes x = 1 - kOtaVebFull at v = 1.
-inline double otaS() { return (1.0 - k::kOtaVebFull) / (fm::exp(k::kOtaVebFull / k::kOtaSlope) - 1.0); }
+// Computed once, on first use (0.1.2): the same expression, so the same value as before.
+inline double otaS() {
+  static const double s = (1.0 - k::kOtaVebFull) / (fm::exp(k::kOtaVebFull / k::kOtaSlope) - 1.0);
+  return s;
+}
 // x(v) by Newton's method on w = ln(1 + x/s): the residual s (e^w - 1) + n w - v is convex and increasing
 // in w, and both start values are above the root, so the steps fall monotonically onto it.
 inline double otaX(double v) {
@@ -78,7 +82,10 @@ inline double vcoLfoModOct(double b) {  // peak, per unit LFO: g^1.5 (R-E4, D)
   return g > 0.0 ? k::kVcoLfoModOct * fm::pow(g, k::kVcoLfoModExponent) : 0.0;
 }
 inline double vcoEnvModOct(double b) { return k::kVcoEnvModOct * ota(b / 255.0); }  // per unit ENV-1
-inline double xmodOct(double b) { return k::kXmodOctAtFive * ota(b / 255.0) / ota(0.5); }  // per 5 V of VCO-2
+inline double xmodOct(double b) {  // per 5 V of VCO-2
+  static const double g5 = ota(0.5);  // the anchor, computed once (0.1.2)
+  return k::kXmodOctAtFive * ota(b / 255.0) / g5;
+}
 // VCO-2's waveform w2 (R-E5) as its voltage from 0 V, in units of 5 V: saw and pulse run 0..+10 V,
 // sine and noise are +/-5 V (R-E4).
 inline double xmodLevel(int wave2, double w2) { return wave2 == 1 || wave2 == 2 ? w2 + 1.0 : w2; }
@@ -98,12 +105,16 @@ inline double vcfFreqHz(double b) { return k::kVcfBaseHz * fm::exp2(vcfFreqOct(b
 inline double resK(double b) { return k::kResMax * ota(clamp(b / 255.0, 0.0, 1.0)); }  // before kdev
 inline double vcfEnvOct(double b) { return k::kVcfEnvOct * ota(b / 255.0); }
 inline double vcfLfoOct(double b) { return k::kVcfLfoOct * ota(b / 255.0); }
-inline double vcfKeyFollow(double b) { return ota(b / 255.0) / ota(k::kVcfKeyFollowAt / 255.0); }  // octaves per octave, 1 at 191
+inline double vcfKeyFollow(double b) {  // octaves per octave, 1 at 191
+  static const double gAt = ota(k::kVcfKeyFollowAt / 255.0);  // computed once (0.1.2)
+  return ota(b / 255.0) / gAt;
+}
 
 // ---------------------------------------------------------------- VCA, envelopes (R-E9, R-E10)
 inline double vcaLevelGain(double b) {  // before kVcaConstant: biased input network, knee near byte 2 (R-E9)
   if (b >= 255.0) return 1.0;
-  return otaX(k::kVcaLevelScale * (b / 255.0) + k::kVcaLevelBias) / otaX(k::kVcaLevelScale + k::kVcaLevelBias);
+  static const double xFull = otaX(k::kVcaLevelScale + k::kVcaLevelBias);  // computed once (0.1.2)
+  return otaX(k::kVcaLevelScale * (b / 255.0) + k::kVcaLevelBias) / xFull;
 }
 inline double envAttackSec(double b) { return k::kEnvAttackMin * fm::pow(k::kEnvAttackRatio, b / 255.0); }
 inline double envDecaySec(double b) { return k::kEnvDecayMin * fm::pow(k::kEnvDecayRatio, b / 255.0); }  // D and R
