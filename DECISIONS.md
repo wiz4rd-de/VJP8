@@ -479,3 +479,8 @@ After the control-stage constants (step 02) and the half-wide law values (step 0
 ## D-095 fm::tanh takes its magnitude with fabs and its sign with copysign (0.1.2; no output change on GCC/Clang/WASM)
 
 MSVC under `/fp:precise` folded `x < 0.0 ? -x : x` in `fm::tanh` into `fabs`, so `fm::tanh(-0.0)` was +0.0 on Windows and -0.0 elsewhere (found by `tests/engine/test_simd2.cpp` in the manual CI run of step 05). `fm::tanh` now computes `a = std::fabs(x)` and returns `std::copysign(t, x)`, and `simd::tanh` does the same per lane (the sign bit cleared, then x's sign bit copied onto t, in every back end). fabs and copysign are exact sign-bit operations that no compiler rewrites; they give the same bits as before on GCC, Clang and WASM for every finite input, and make Windows agree. The goldens were unaffected, because that sign never reaches the output in the golden scenarios (Windows already passed them with +0.0). `fm::tanhOverX` is unchanged: the sign of a zero cannot reach its result (the comparisons and `a * a` ignore it, and `1 / a` is never evaluated at zero). Owner decision, Dec 7, 2026.
+
+
+## D-096 The VCF stages of two voices at once (0.1.2, R-E8, §9.4; no output change)
+
+The four VCF stages of a voice pair (stage outputs, `tanhOverX` linearisation factors, stage and feedback-coupling states) run on the two lanes of `core/jp/simd2.h`, with a two-lane `simd::tanhOverX` that repeats `fm::tanhOverX` operation by operation (checked bit for bit by `tests/engine/test_simd2.cpp`, natively and under WASM). Within a voice the stages stay a chain in the same order. Goldens unchanged. Native benchmark on the Linux machine: 431.0 → 414.5 µs per 128-sample block (16.16 % → 15.55 % of real time; median of 5).

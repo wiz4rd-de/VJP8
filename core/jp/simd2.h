@@ -206,4 +206,12 @@ V tanh(V x) {
   return copysign(t, x);
 }
 
+template <class V>
+V tanhOverX(V x) {
+  const V a = select(lt(x, V::splat(0.0)), neg(x), x);  // x < 0 ? -x : x
+  const V r = tanhRatio(a * a);
+  const auto useR = lt(a, V::splat(fm::kTanhLimit)) & le(a * r, V::splat(1.0));
+  return select(useR, r, V::splat(1.0) / a);
+}
+
 }  // namespace vjp8::simd
