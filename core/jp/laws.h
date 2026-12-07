@@ -112,8 +112,10 @@ inline double vcfKeyFollow(double b) {  // octaves per octave, 1 at 191
 
 // ---------------------------------------------------------------- VCA, envelopes (R-E9, R-E10)
 inline double vcaLevelGain(double b) {  // before kVcaConstant: biased input network, knee near byte 2 (R-E9)
+  // Computed once (0.1.2), before the early return, so the priming control step in prepare() initialises
+  // it (INIT has VCA LEVEL 255) and render() never takes the first-use guard (R-E15).
+  static const double xFull = otaX(k::kVcaLevelScale + k::kVcaLevelBias);
   if (b >= 255.0) return 1.0;
-  static const double xFull = otaX(k::kVcaLevelScale + k::kVcaLevelBias);  // computed once (0.1.2)
   return otaX(k::kVcaLevelScale * (b / 255.0) + k::kVcaLevelBias) / xFull;
 }
 inline double envAttackSec(double b) { return k::kEnvAttackMin * fm::pow(k::kEnvAttackRatio, b / 255.0); }
