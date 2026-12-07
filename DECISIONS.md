@@ -447,3 +447,52 @@ The owner chose the MIT licence for VJP8's own code: `LICENSE` at the repository
 ## D-087 Squash merges; releases through a release branch (§15.1)
 
 The owner keeps squash merges for every pull request. A squash merge into `main` leaves `develop` without `main`'s commit, so a pull request straight from `develop` into `main` conflicts (0.1.1, PR #114: `main`'s 0.1.0 commit has the same files as `develop`'s cdf1558, yet the histories share only the initial commits). A release therefore comes from `release/<VERSION>`, cut from `main`, with one commit whose files are exactly `develop`'s; CI runs on its pull request, the squash merge publishes the release as before (`tools/ci/find_pr_run.sh` finds the pull request of the squash commit). `main` is never merged back into `develop`. README, SPEC §15.1 and CLAUDE.md say so.
+
+## D-088 `main` is the default branch again, and protected (§15.1)
+
+After 0.1.1 the repository's default branch is `main` again (it was `develop` while the 0.1.x series ran). `main` is protected, admins included: changes only through a pull request (no approval required), the six CI jobs must pass (licence check, free release tag, WASM and web, Desktop macOS, Windows and Ubuntu) on a branch that is up to date with `main`, history stays linear (squash merges, D-087), no force pushes, no deletion. Because `gh pr create` now defaults to `main`, CLAUDE.md says to pass `--base develop`. `develop` stays unprotected.
+
+## D-089 Performance pass: profile first (0.1.2, AC-N1.1)
+
+The 0.1.2 pass makes the native benchmark cheaper without changing a single output sample: every step keeps the AC-E1.3 goldens bit-exact and every test expectation unchanged. It starts with a profile of the §9.1 benchmark (`tools/bench/profile.sh`, Linux `perf` on the host, a Release build with frame pointers and debug info in `build-prof/`); the baseline and where the time goes are in `docs/perf-profile.md`.
+
+## D-090 Control-stage constants computed once (0.1.2, R-E16; no output change)
+
+`law::otaS()`, the cross-mod anchor `ota(0.5)`, the key-follow anchor `ota(kVcfKeyFollowAt / 255)` and the VCA LEVEL full-scale `otaX(kVcaLevelScale + kVcaLevelBias)` are function-local `static const` values, computed once with the same expressions as before, so they are bit-identical; this saves one `fm::exp` per control-stage solve and three full solves per voice per control step. `xFull` is declared before `vcaLevelGain`'s early return at byte 255, so the priming control step in `prepare()` initialises all four (INIT has VCA LEVEL 255) and `render()` never takes a first-use static guard (R-E15; found by the spec review). Goldens unchanged. Native benchmark on the Linux machine: 23.62 % → 22.90 % of real time (median of 5).
+
+## D-091 Half-wide law values computed once per half (0.1.2; no output change)
+
+The patch laws that depend only on a half (its smoothed voltage bytes, LFO value, delay gain and switches) are evaluated once per half per control step in `Engine::updateHalfLaws` and stored in `HalfDsp::law`; `updateVoiceControl` and `updateEnvCoefficients` read them instead of evaluating them per voice. The expressions and operand orders are unchanged, so every value is bit-identical. Goldens unchanged. Native benchmark on the Linux machine: 22.99 % → 19.08 % of real time (median of 5).
+
+## D-092 Performance pass: re-profile after the control-step changes (0.1.2, AC-N1.1)
+
+After the control-stage constants (step 02) and the half-wide law values (step 03), the benchmark on the Linux machine is at 19.08 % of real time, 508.7 µs per 128-sample block (baseline 23.88 %, 636.9 µs). `docs/perf-profile.md` has the new profile and the remaining candidates; the owner decides which of them become further steps before the release step.
+
+## D-093 The release-tag check runs only on pull requests into main (CI)
+
+`tools/ci/check_tag.sh` failed every manual CI run on `develop` while `VERSION` still named a released tag (v0.1.1 during the 0.1.2 performance pass), and the desktop and WASM jobs, which need it, were skipped, so `gh workflow run ci.yml --ref develop` tested nothing. The check's step now runs only for `pull_request` events, which in this workflow are the pull requests into `main`, the only way to release; on a manual run the step is skipped and the job passes. The release protection is unchanged: a release pull request still fails while its `VERSION` is tagged.
+
+## D-094 Two doubles per instruction, bit-exact; the VCF Newton step of two voices at once (0.1.2, R-E8, §9.4; no output change)
+
+`core/jp/simd2.h` holds two doubles per register (SSE2 on x86-64, NEON on AArch64, SIMD128 on WASM, plain doubles elsewhere). Its operations are, per lane, the scalar IEEE operations (+, -, *, /, comparison, select, sign flip, floor, building 2^n from its bits), with no FMA, estimate or reassociation, and `-ffp-contract=off` stays; each two-lane function repeats its `fm::` original operation by operation, so it returns the same bits (`tests/engine/test_simd2.cpp` checks it natively and under WASM, which now builds with `-msimd128` like the web build). The engine renders the voices in pairs within a half; the VCF stage coefficients, start value and Newton iterations of a pair run on the two lanes. Goldens unchanged. Native benchmark on the Linux machine: 19.01 % (507.0 µs per block) → 16.20 % (432.1 µs per block) (median of 5, with D-095).
+
+## D-095 fm::tanh takes its magnitude with fabs and its sign with copysign (0.1.2; no output change on GCC/Clang/WASM)
+
+MSVC under `/fp:precise` folded `x < 0.0 ? -x : x` in `fm::tanh` into `fabs`, so `fm::tanh(-0.0)` was +0.0 on Windows and -0.0 elsewhere (found by `tests/engine/test_simd2.cpp` in the manual CI run of step 05). `fm::tanh` now computes `a = std::fabs(x)` and returns `std::copysign(t, x)`, and `simd::tanh` does the same per lane (the sign bit cleared, then x's sign bit copied onto t, in every back end). fabs and copysign are exact sign-bit operations that no compiler rewrites; they give the same bits as before on GCC, Clang and WASM for every finite input, and make Windows agree. The goldens were unaffected, because that sign never reaches the output in the golden scenarios (Windows already passed them with +0.0). `fm::tanhOverX` is unchanged: the sign of a zero cannot reach its result (the comparisons and `a * a` ignore it, and `1 / a` is never evaluated at zero). Owner decision, Dec 7, 2026.
+
+
+## D-096 The VCF stages of two voices at once (0.1.2, R-E8, §9.4; no output change)
+
+The four VCF stages of a voice pair (stage outputs, `tanhOverX` linearisation factors, stage and feedback-coupling states) run on the two lanes of `core/jp/simd2.h`, with a two-lane `simd::tanhOverX` that repeats `fm::tanhOverX` operation by operation (checked bit for bit by `tests/engine/test_simd2.cpp`, natively and under WASM). Within a voice the stages stay a chain in the same order. Goldens unchanged. Native benchmark on the Linux machine: 431.0 → 414.5 µs per 128-sample block (16.16 % → 15.55 % of real time; median of 5).
+
+## D-097 Both VCO frequencies of a voice at once (0.1.2, R-E4, §9.4; no output change)
+
+`Engine::vcoStep` computes VCO-1's and VCO-2's frequency as the two lanes of one `core/jp/simd2.h` call, with a two-lane `simd::exp2` that repeats `fm::exp2` operation by operation (exact two-lane `floor` and `2^n`; checked bit for bit by `tests/engine/test_simd2.cpp`, natively and under WASM). The frequency expression and its clamp are unchanged. Goldens unchanged. Native benchmark on the Linux machine: 413.1 µs → 404.4 µs per 128-sample block, 15.49 % → 15.17 % of real time (median of 5).
+
+## D-098 The VCF cutoff of two voices at once (0.1.2, R-E8, §9.4; no output change)
+
+`Engine::renderSamples` computes the cutoff `kVcfBaseHz · exp2(…)` and the VCF coefficient `tan(π fc / fsOs)` of a voice pair as two lanes of `core/jp/simd2.h`, with two-lane `simd::sin2pi`, `cos2pi` and `tan` that repeat their `fm::` originals operation by operation (checked bit for bit by `tests/engine/test_simd2.cpp`, natively and under WASM); the cutoff exponent and clamp stay per voice, `fm::tan` and its other callers are unchanged. Goldens unchanged. Native benchmark on the Linux machine: 405.0 µs → 384.0 µs per 128-sample block, 15.19 % → 14.40 % of real time (median of 5).
+
+## D-099 0.1.2 ready after the performance pass (§15.1)
+
+`VERSION` and the places that repeat it are raised to 0.1.2. The performance pass (tracking issue #119) is merged into `develop` without a change to any output sample; the full local gate and both benchmarks ran on `develop` (native 14.21 %, WASM 15.03 % on the Linux machine, before the pass 23.88 % native, 25.14 % WASM). The release pull request into `main` comes from `release/0.1.2` (D-087) on the owner's go.
