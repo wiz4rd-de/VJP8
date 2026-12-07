@@ -488,3 +488,7 @@ The four VCF stages of a voice pair (stage outputs, `tanhOverX` linearisation fa
 ## D-097 Both VCO frequencies of a voice at once (0.1.2, R-E4, §9.4; no output change)
 
 `Engine::vcoStep` computes VCO-1's and VCO-2's frequency as the two lanes of one `core/jp/simd2.h` call, with a two-lane `simd::exp2` that repeats `fm::exp2` operation by operation (exact two-lane `floor` and `2^n`; checked bit for bit by `tests/engine/test_simd2.cpp`, natively and under WASM). The frequency expression and its clamp are unchanged. Goldens unchanged. Native benchmark on the Linux machine: 413.1 µs → 404.4 µs per 128-sample block, 15.49 % → 15.17 % of real time (median of 5).
+
+## D-098 The VCF cutoff of two voices at once (0.1.2, R-E8, §9.4; no output change)
+
+`Engine::renderSamples` computes the cutoff `kVcfBaseHz · exp2(…)` and the VCF coefficient `tan(π fc / fsOs)` of a voice pair as two lanes of `core/jp/simd2.h`, with two-lane `simd::sin2pi`, `cos2pi` and `tan` that repeat their `fm::` originals operation by operation (checked bit for bit by `tests/engine/test_simd2.cpp`, natively and under WASM); the cutoff exponent and clamp stay per voice, `fm::tan` and its other callers are unchanged. Goldens unchanged. Native benchmark on the Linux machine: 405.0 µs → 384.0 µs per 128-sample block, 15.19 % → 14.40 % of real time (median of 5).
