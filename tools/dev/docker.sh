@@ -53,6 +53,6 @@ exec docker run --rm "${tty[@]}" --init \
   --user "$(id -u):$(id -g)" \
   --network host --shm-size=2g \
   "${mounts[@]}" -w "$workdir" \
-  -e VJP8_JOBS -e VJP8_PW_PORT -e CMAKE_GENERATOR \
+  -e VJP8_JOBS -e VJP8_PW_PORT -e CMAKE_GENERATOR -e VJP8_UPDATE_GOLDENS -e VJP8_TEST_SHARDS \
   ${VJP8_DOCKER_ARGS:-} \
   "$image" "$@"
