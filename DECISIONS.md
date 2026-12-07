@@ -447,3 +447,7 @@ The owner chose the MIT licence for VJP8's own code: `LICENSE` at the repository
 ## D-087 Squash merges; releases through a release branch (§15.1)
 
 The owner keeps squash merges for every pull request. A squash merge into `main` leaves `develop` without `main`'s commit, so a pull request straight from `develop` into `main` conflicts (0.1.1, PR #114: `main`'s 0.1.0 commit has the same files as `develop`'s cdf1558, yet the histories share only the initial commits). A release therefore comes from `release/<VERSION>`, cut from `main`, with one commit whose files are exactly `develop`'s; CI runs on its pull request, the squash merge publishes the release as before (`tools/ci/find_pr_run.sh` finds the pull request of the squash commit). `main` is never merged back into `develop`. README, SPEC §15.1 and CLAUDE.md say so.
+
+## D-088 `main` is the default branch again, and protected (§15.1)
+
+After 0.1.1 the repository's default branch is `main` again (it was `develop` while the 0.1.x series ran). `main` is protected, admins included: changes only through a pull request (no approval required), the six CI jobs must pass (licence check, free release tag, WASM and web, Desktop macOS, Windows and Ubuntu) on a branch that is up to date with `main`, history stays linear (squash merges, D-087), no force pushes, no deletion. Because `gh pr create` now defaults to `main`, CLAUDE.md says to pass `--base develop`. `develop` stays unprotected.
