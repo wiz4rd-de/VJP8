@@ -1,6 +1,6 @@
 # VJP8 — Product Spec
 
-Dec 5, 2026 · Marco Funk · v1.4
+Dec 6, 2026 · Marco Funk · v1.5
 
 This is the single source of truth for building VJP8. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
 
@@ -42,6 +42,8 @@ The engine is built "exact where Roland is exact, parametric where the record is
 4. **Cutoff range.** Only the span (8.97 octaves) and the tuning point (442 Hz at slider 4) are binding. The 50 Hz and 25 kHz scope readings were taken with trimmers and sliders moved for convenience and are not end points.
 
 **v1.4 (Dec 5, 2026).** A review against the service-note schematics (`docs/sn-review-2026-12-05.md`) replaced the identity slider law of v1.3 by the two-stage law of R-E16 and corrected R-E1 and R-E4 to R-E12: LFO range, smoothing, delay and random wave; half-wave tremolo; VCA envelope threshold; resonance law; cross-mod slope; pad rise. The stored byte is still the slider's travel, so files, state and host parameters are unchanged.
+
+**v1.5 (Dec 6, 2026).** A second pass over the service manual (`docs/sn-review-2026-12-05.md`, section "Second pass") corrected R-E1 (LFO rate smoothing 0.25 ms; envelope times not smoothed), R-E4 (cross mod from 0 V: saw and pulse modulate upward only), R-E9 (full-wave tremolo with an offset; VCA LEVEL through its biased input network), R-E10 (envelope maxima 6 s and 12 s from the calibration), R-E11 (differential-pair delay converter, 0.68 ms at slider 0) and R-E16 (soft knee of the control stage). The owner decided two calibration anchors and one deviation: VCF key follow 1:1 at slider 7.5 (R-E8, calibration ¶13) and a VCO LFO MOD depth of g^1.5 (R-E4, D). Files, state and host parameters are unchanged.
 
 Sources are listed in §15.5.
 

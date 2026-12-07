@@ -423,3 +423,7 @@ Calibration ¶13 (p.35) sets KEY FOLLOW to 7.5 for exact 1:1 tracking (one cycle
 ## D-081 Default bank re-voiced for the second-pass laws (§15.3, §14)
 
 The seven original patches keep the engine values they had before the second pass (1384083): envelope times, LFO delay times, key follow and every control-stage depth were converted by inverting the laws of steps 01-10 to the nearest byte (`revoice.py`). VCO LFO MOD (B2) keeps its slider positions on purpose, so the vibrato follows the owner's g^1.5 law (shallower than before). Delay 0 stays 0 (4.5 ms → 0.68 ms, inaudible). Rows where byte rounding leaves more than 2 % use the closest byte. `banks/vjp8-default.vjp8bank` and `core/src/default_bank_data.h` regenerated; AC-E1.3 goldens regenerated (native = WASM).
+
+## D-082 Spec v1.5, user guide and capture protocol for the second pass (docs)
+
+SPEC is v1.5 with a preface paragraph for the second service-manual pass; the guide's ranges and reference values follow the new laws (delay 0.7 ms-4 s, envelopes to 6 s and 12 s, key follow 0-140 % with 1:1 at 7.5, cross mod upward for saw and pulse, full-wave tremolo, VCA LEVEL over its whole travel, VCO LFO MOD g^1.5, soft knees instead of dead zones); the five recipes are re-voiced for the new laws like the default bank (one-decimal values), and recipe 5's cross-mod numbers follow the new law. The capture protocol's texts and manual rows name the new laws; the tremolo steps use VCO LFO MOD 3.0 as the sign marker. `docs/sn-review-2026-12-05.md` gains a "Second pass" section. No code, test or golden changes.
