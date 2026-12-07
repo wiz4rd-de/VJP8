@@ -1,6 +1,6 @@
 # VJP8 build report
 
-**Update (2026-12-06):** PR #11 was merged and 0.1.0 is released as `v0.1.0`. With the release-readiness pull request for 0.1.1 merged, `develop` is ready for 0.1.1; see the section "0.1.1: slider laws corrected against the service notes" at the end. The 0.1.0 report below is kept as written.
+**Update (2026-12-07):** PR #11 was merged and 0.1.0 is released as `v0.1.0`. With the release-readiness pull request of the second service-manual pass (tracking issue #68) merged, `develop` is ready for 0.1.1; see the section "0.1.1: slider laws corrected against the service notes" at the end, and its subsection "Second service-manual pass". The pull request from `develop` into `main` waits for the owner's go. The 0.1.0 report below is kept as written.
 
 **Status (2026-12-05, `develop` at 387ae8e plus this report):** every slice is merged into `develop`, the full local suite passes, step 5 (manual testing) is complete, and pull request #11 (`develop` → `main`, "VJP8 0.1.0") is open and unmerged. Its CI run 47503861755 passed every job on macOS, Windows, Ubuntu and WASM, so every CI-only criterion below passed in CI. No criterion is reported as passed unless it ran.
 
@@ -363,6 +363,106 @@ What could not be exercised by hand:
 
 A review of the spec against the service-note schematics (`docs/sn-review-2026-12-05.md`, spec v1.4) found that the 0.1.0 slider law was wrong. 0.1.1 replaces the identity law with the two-stage law of R-E16: nine panel pots loaded by resistors, then an OTA control stage with a transistor threshold (θ = 0.12) on almost every depth and level. It also corrects the LFO (30 Hz at slider 10 over 9.8 octaves, rate smoothing τ = 5.3 ms instead of 150 ms, an exponential delay time with the fade-in along the delay ramp, a Gaussian RANDOM wave), makes the VCA LFO MOD a half-wave tremolo that dips on the LFO's negative half, shuts the VCA below 6 % of ENV-2, replaces the resonance law k = 3.8 r^1.5 by the control-stage law, anchors the cross-mod slope at 3 octaves at slider 5, and makes the pad rise an RC charge with an audio-taper knob. The seven default patches were re-voiced for the new laws, and the user guide and capture protocol were updated. Files, saved state, host parameters, MIDI and the UI do not change: the stored byte is still the slider's travel. Existing patches keep their slider positions and sound different.
 
+### Second service-manual pass (tracking issue #68)
+
+This subsection covers the second series; the subsections after it, from "Merged pull requests (milestone 0.1.1, tracking issue #16)" on, describe the first series and are kept as written, except that the first-series constants table marks the constants this pass superseded.
+
+A second check of the service manual (`roland_jp8_service_manual.pdf`) and three decisions by the owner changed ten laws of the first series. The LFO rate smoothing is τ = 0.25 ms (C9 is 0.47 µF, not 10 µF). The envelope A, D and R times are not smoothed (only the sustain bytes keep τ = 10 ms). The envelope maxima follow calibration ¶20: attack 1 ms…6 s, decay and release 1 ms…12 s. The LFO delay time comes from the differential-pair converter (0.68 ms at slider 0, 132 ms at 5, 4 s at 10). The VCA LFO MOD is a full-wave tremolo with an offset, relative depths 0.234, 0.532 and 1. Cross mod takes VCO-2's level from 0 V, so saw and pulse modulate upward only (a sine ±). The control stage has the soft knee of a common-base PNP fed through a resistor instead of a hard threshold. VCA LEVEL runs through its biased input network (knee near byte 2, about −40 dB left at 0). VCF key follow is 1:1 at slider 7.5 (calibration ¶13). VCO LFO MOD depth is g^1.5 (D, the owner's listening against MID STRINGS and CHORUS ORGAN). Files, saved state and host parameters do not change. The default bank and the user guide's recipes were re-voiced (step 11) so that they sound as before, except the deliberately shallower VCO vibrato: VCO LFO MOD keeps its slider positions.
+
+#### Merged pull requests (tracking issue #68)
+
+| Step | PR | Title |
+| --- | --- | --- |
+| — | #95 | Develop on Linux (Ubuntu 24.04 image) as well as on macOS; GCC 13 without loop unswitching (D-069) |
+| 01 | #96 | LFO rate smoothing τ = 0.25 ms: C9 is 0.47 µF (R-E1, D-070) |
+| 02 | #97 | Envelope A, D, R times are not smoothed (R-E1, R-E10, D-071) |
+| — | #98 | Faster local gate: core tests in shards, three tracks side by side (D-072) |
+| 03 | #99 | Envelope maxima from the calibration: attack 6 s, decay and release 12 s (R-E10, D-073) |
+| 04 | #100 | LFO delay time from the differential-pair converter, 0.68 ms at slider 0 (R-E11, D-074) |
+| 05 | #101 | VCA LFO MOD: full-wave tremolo with an offset, depths 0.234 / 0.532 / 1 (R-E9, D-075) |
+| 06 | #102 | Cross mod: VCO-2's level from 0 V, saw and pulse modulate upward only (R-E4, D-076) |
+| 07 | #103 | Control stage: soft knee of a common-base PNP fed through a resistor (R-E16, D-077) |
+| 08 | #104 | VCA LEVEL: biased input network, knee at byte 2 instead of byte 30 (R-E9, R-E16, D-078) |
+| 09 | #105 | VCF key follow 1:1 at slider 7.5, from the calibration (R-E8, D-079) |
+| 10 | #106 | VCO LFO MOD depth = g^1.5, a deliberate deviation for the factory vibrato (R-E4, R-E16, D-080) |
+| 11 | #107 | Default bank: re-voice the seven patches for the second-pass laws (§15.3, D-081) |
+| 12 | #108 | Spec v1.5, user guide, capture protocol and review notes for the second pass (docs, D-082) |
+| — | #110 | Cleanup before step 13: named constants, AC-E9.4, AC-E4.4 upper pitch, stale texts (owner-approved, D-083) |
+| 13 | this pull request | Release readiness 0.1.1 after the second pass: full local run, report (D-084) |
+
+#95 and #98 changed only the development setup and the local gate; #110 is the owner-approved cleanup of the step reviews (#109). The version stays 0.1.1 (D-068).
+
+#### Test results (local, Linux x86_64, Intel Core i7-4770, `vjp8-u24` image: Ubuntu 24.04, GCC 13.3, Node 22)
+
+Run on `fix/release-0.1.1-second-pass` (`develop` at bba95b5; this branch adds only this report and DECISIONS.md), `tools/dev/docker.sh tools/gate.sh`, the full gate without filters: `gate: PASS` in 620 s.
+
+| Suite | Second pass (Linux) | First series (macOS arm64) |
+| --- | --- | --- |
+| Core, Catch2 native (`ctest core_1` … `core_4`, 4 shards) | 100/100 test cases, 36,760 assertions | 98/98 test cases, 19,292 assertions |
+| Core, Catch2 under WASM (Node 22, 4 shards) | 100/100 test cases, 36,760 assertions | 98/98 test cases, 19,292 assertions |
+| Licence, branding and README checks (`ctest licence`) | 7/7 | 7/7 |
+| Plugin, Catch2 with the real `AudioProcessor` (`ctest plugin`) | 20/20 test cases, 1,357 assertions | 20/20 test cases, 1,359 assertions |
+| pluginval, strictness 5 | VST3: passed (AU runs only on macOS) | VST3: passed. AU: passed. |
+| Vitest | 18/18 (4 files) | 18/18 (4 files) |
+| svelte-check | 0 errors, 0 warnings | 0 errors, 0 warnings |
+| Playwright, Chromium + WebKit (`linux` screenshots) | 106 passed, 6 skipped, 0 failed | 106 passed, 6 skipped, 0 failed (`darwin` screenshots) |
+
+Benchmarks (AC-N1.1; WHOLE, UNISON, 8 voices, 2×, 48 kHz, 10 s; median of 5 runs; report only), on the Linux machine in the image:
+
+| Build | % of real time | µs per 128-sample block |
+| --- | --- | --- |
+| Native, Linux x86_64, GCC 13.3 (`tools/dev/docker.sh tools/bench/run_native.sh build`) | 23.69 % (runs 23.76/23.60/23.76/23.69/23.63) | 631.8 |
+| WASM, Node 22 (`tools/dev/docker.sh tools/bench/run_wasm.sh`) | 25.09 % (runs 25.15/25.20/25.09/25.09/25.06) | 669.1 |
+
+The first series measured 5.11 % (native) and 5.62 % (WASM) on macOS arm64 (Apple M4 Max); this machine is a 2013 Intel Core i7-4770, so the numbers are not compared with those. On this machine the native median was 18.33 % before the soft knee of step 07 and 23.05 % after it (D-077); the soft knee's Newton steps per control step cost about 26 %, and steps 08-12 add little (23.69 % now). The macOS arm64 median after the second pass is still to be measured on the owner's next Mac session (D-077). CI's limits (20 % native, 60 % WASM) are defined for the GitHub runner, not for this machine.
+
+Manual check (web): `tools/dev/docker.sh` served the page with `VJP8_TEST=1` (the level hook) and a Web MIDI test double, and a Playwright script in Chromium went through memories 11–18 in WHOLE, preset D (SPLIT: `BASS` / `BRASS`) and preset E (DUAL: `STRINGS` / `PAD`). Every patch produced sound (peak RMS between −32.8 and −23.9 dBFS for a three-note chord, six notes across both halves in SPLIT and DUAL). The tooltips read `A 5.0 = 355 ms`, `D 5.0 = 566 ms`, `DELAY TIME 5.0 = 132 ms`, `LFO MOD 2.0 = ±20.6 cents` (VCO MODULATOR), `CROSS MOD 5.0 = 3.02 oct`, `KEY FOLLOW 7.5 = 100 %`, `LEVEL 0.0 = -40.2 dB` and `RATE 10.0 = 30.0 Hz`, as expected. The standalone app was not started: the Linux image's display is virtual, so the standalone check is left to the owner. **No patch was judged by ear: the listening check is left to the owner** (see the list in issue #81: the re-voiced default bank, MID STRINGS and CHORUS ORGAN from a factory-recreation bank, a brass attack, VCA LFO MOD on, and a saw or pulse cross-mod sound).
+
+#### Constants of the second pass (`core/jp/constants.h`)
+
+| Change | Constant | Value | Tag |
+| --- | --- | --- | --- |
+| changed | `kTauSmoothLfoRate` | 0.0053 → 0.00025 s (C9 0.47 µF, step 01) | SCH |
+| removed | `kTauSmoothEnvTimes` | 10 ms (step 02) | D |
+| changed | `kEnvAttackRatio` | 5000 → 6000 (attack 10 = 6 s, calibration ¶20, step 03) | SN |
+| changed | `kEnvDecayRatio` | 10000 → 12000 (scaled with the attack, step 03) | D |
+| removed | `kLfoDelayOct` | 9.8 octaves (step 04) | D |
+| new | `kLfoDelayExp` | 9.369 V_T on the TR25 pair (step 04) | SCH |
+| new | `kLfoDelayVr8Offset` | 0 V_T, VR8 at balance (#110) | D |
+| changed | `kTremDepth` | {0, 0.3, 0.6, 1.0} → {0, 0.234, 0.532, 1.0} (step 05) | relative SCH, full depth D |
+| new | `kTremDepthFull` | 1.0, the full depth `kTremDepth` is built from (#110) | D |
+| new | `kTremOffset` | 1.427 (3 × R119/R117, step 05) | SCH |
+| unchanged | `kXmodOctAtFive` | 1.5; "bipolar" (D) dropped, polarity from 0 V for saw and pulse (step 06) | SN |
+| removed | `kOtaThreshold` | 0.12 hard knee (step 07) | D |
+| new | `kOtaSlope` | 0.0051704 (V_T / 5 V, step 07) | SCH |
+| new | `kOtaVebFull` | 0.1276417 (g(0.5) as the old hard knee at 0.12, step 07) | D |
+| new | `kOtaNewtonSteps` | 8 (step 07) | — |
+| new | `kVcaLevelScale`, `kVcaLevelBias` | 0.9622, 0.1134 (R91 22k, R92 560k to +15 V, step 08) | SCH |
+| removed | `kVcfKeyFollowMax` | 1.2 (printed 0–120 %, step 09) | OM |
+| new | `kVcfKeyFollowAt` | 191 (slider 7.5 = 1:1, calibration ¶13, step 09) | SN |
+| new | `kVcoLfoModExponent` | 1.5 (step 10) | D |
+
+#### §15.4 rows added or changed by the second pass
+
+- **Control-stage knee** (new; replaces "control-stage threshold"): soft knee of R-E16, β = 0.1276. VCO ENV MOD at 0.5 … 10 with ENV-1 held at full; one sweep fits every depth except VCO LFO MOD.
+- **VCO LFO MOD curve** (new): depth = g^1.5 (D). Peak cents of a square-LFO vibrato at 1.0, 1.5, 2.0 and 3.0, with 5 and 10 as anchors.
+- **VCA LEVEL input network** (new): knee near byte 2 (SCH), about −40 dB left at LEVEL 0 (D). Level of a held square at 0, 0.5, 1, 2.5, 5 against 10.
+- **LFO delay** (changed): the differential pair at balance (`kLfoDelayVr8Offset` D, `kLfoDelayExp` SCH), 0.68 ms at slider 0, 132 ms at 5, soft onset.
+- **VCA LFO MOD full depth and polarity** (changed): full wave with an offset; full depth at position 3 and the deeper negative half are D, relative depths and offset SCH; also measured before the delay lets the LFO in.
+- **Cross-mod law** (changed): +3 octaves for a held-high square at slider 5; the polarity from 0 V for saw and pulse is SCH.
+- **Envelope end points** (changed): 1 ms…6 s (SN, calibration ¶20) and 1 ms…12 s (D, scaled with the attack).
+
+#### Not run locally, left to CI on the pull request into `main`
+
+This run was on the Linux machine, so the macOS-only checks are left to CI as well:
+
+- the macOS build (universal), AU pluginval and the Playwright run against the `darwin` baselines;
+- the Windows build, its ctest, pluginval and package;
+- the cross-OS AC-E1.3 comparison of the goldens (locally native = WASM on Linux; no golden changed since develop's last regeneration in step 11);
+- the AC-N1.1 benchmark limits, which are defined for the GitHub runner (the local numbers above are a report only).
+
+The Ubuntu build, its ctest, VST3 pluginval under Xvfb and the Linux Playwright run with AC-SC1 against the `linux` baselines and the WASM suite under Node 22 ran locally in the CI image's toolchain; CI runs them again.
+
 ### Merged pull requests (milestone 0.1.1, tracking issue #16)
 
 | PR | Title |
@@ -432,8 +532,8 @@ Manual check (web): `npm run web` (with `VJP8_TEST=1` for the level hook) was dr
 | removed | `kLfoDelayFade` | 0.2 s | D |
 | removed | `kPadRiseMax` | 3.0 s | D |
 | removed | `kXmodOct` | 3.0 octaves at full | SN, D |
-| changed | `kTauSmoothLfoRate` | 0.150 → 0.0053 s (5.3 ms; set by the owner after step 15, in the review-cleanup PR #66, D-067) | SCH |
-| new | `kOtaThreshold` | 0.12 (0.6 V of 5 V) | D |
+| changed | `kTauSmoothLfoRate` | 0.150 → 0.0053 s (5.3 ms; set by the owner after step 15, in the review-cleanup PR #66, D-067) | SCH (superseded by the second pass) |
+| new | `kOtaThreshold` | 0.12 (0.6 V of 5 V) | D (superseded by the second pass) |
 | new | `kPotOhm` | 10 kΩ | SCH |
 | new | `kPotDelayPullUpOhm` | 6.8 kΩ | SCH |
 | new | `kPotLfoModBaseOhm`, `kPotLfoModLoadOhm` | 560 Ω, 4.7 kΩ | SCH |
@@ -441,14 +541,14 @@ Manual check (web): `npm run web` (with `VJP8_TEST=1` for the level hook) was dr
 | new | `kPotEnvTimePullUpOhm` | 4.7 kΩ | SCH |
 | new | `kLfoMaxHz` | 30 Hz | SN |
 | new | `kLfoSpanOct` | 9.8 octaves | SCH |
-| new | `kLfoDelayOct` | 9.8 octaves (4.5 ms at slider 0) | D |
+| new | `kLfoDelayOct` | 9.8 octaves (4.5 ms at slider 0) | D (superseded by the second pass) |
 | new | `kLfoRandomDraws` | 4 | D |
 | new | `kLfoRandomScale` | 0.433 (σ 0.5, clipped) | D |
 | new | `kVcaEnvThreshold` | 0.06 | D |
 | new | `kPadRiseSeriesOhm`, `kPadRisePotOhm`, `kPadRiseFarad` | 3.3 kΩ, 500 kΩ, 2.2 µF | SCH |
 | new | `kPadTaperBase` | 32.11 (15 % at the centre) | D |
 | new | `kXmodOctAtFive` | 1.5 (3 octaves of swing at slider 5) | SN, D |
-| retagged (PR #49) | `kEnvAttackRatio`, `kEnvDecayRatio` | 5000, 10000 (unchanged) | D → SN, exponential law SCH |
+| retagged (PR #49) | `kEnvAttackRatio`, `kEnvDecayRatio` | 5000, 10000 (unchanged) | D → SN, exponential law SCH (superseded by the second pass) |
 
 ### Not run locally, left to CI on the pull request into `main`
 
