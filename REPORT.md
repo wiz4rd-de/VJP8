@@ -388,7 +388,7 @@ A second check of the service manual (`roland_jp8_service_manual.pdf`) and three
 | 11 | #107 | Default bank: re-voice the seven patches for the second-pass laws (§15.3, D-081) |
 | 12 | #108 | Spec v1.5, user guide, capture protocol and review notes for the second pass (docs, D-082) |
 | — | #110 | Cleanup before step 13: named constants, AC-E9.4, AC-E4.4 upper pitch, stale texts (owner-approved, D-083) |
-| 13 | this pull request | Release readiness 0.1.1 after the second pass: full local run, report (D-084) |
+| 13 | #111 | Release readiness 0.1.1 after the second pass: full local run, report (D-084) |
 
 #95 and #98 changed only the development setup and the local gate; #110 is the owner-approved cleanup of the step reviews (#109). The version stays 0.1.1 (D-068).
 
