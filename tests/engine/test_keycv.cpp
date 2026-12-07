@@ -413,6 +413,8 @@ TEST_CASE("AC-E4.4 LOW FREQ VCO-2 as a cross-mod source", "[engine][E4]") {
     CHECK(std::fabs(1200.0 * (std::log2(hi / lo) - 3.0155)) <= 5.0);
     // The pulse is at 0 V in its low half: the lower pitch is VCO-1's own (R-E4).
     CHECK(std::fabs(1200.0 * std::log2(lo / refPitch(note - 36))) <= 5.0);
+    // The upper pitch on its own: 3.0155 octaves above VCO-1's own pitch.
+    CHECK(std::fabs(1200.0 * (std::log2(hi / refPitch(note - 36)) - 3.0155)) <= 5.0);
   }
 }
 

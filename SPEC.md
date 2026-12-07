@@ -43,7 +43,7 @@ The engine is built "exact where Roland is exact, parametric where the record is
 
 **v1.4 (Dec 5, 2026).** A review against the service-note schematics (`docs/sn-review-2026-12-05.md`) replaced the identity slider law of v1.3 by the two-stage law of R-E16 and corrected R-E1 and R-E4 to R-E12: LFO range, smoothing, delay and random wave; half-wave tremolo; VCA envelope threshold; resonance law; cross-mod slope; pad rise. The stored byte is still the slider's travel, so files, state and host parameters are unchanged.
 
-**v1.5 (Dec 6, 2026).** A second pass over the service manual (`docs/sn-review-2026-12-05.md`, section "Second pass") corrected R-E1 (LFO rate smoothing 0.25 ms; envelope times not smoothed), R-E4 (cross mod from 0 V: saw and pulse modulate upward only), R-E9 (full-wave tremolo with an offset; VCA LEVEL through its biased input network), R-E10 (envelope maxima 6 s and 12 s from the calibration), R-E11 (differential-pair delay converter, 0.68 ms at slider 0) and R-E16 (soft knee of the control stage). The owner decided two calibration anchors and one deviation: VCF key follow 1:1 at slider 7.5 (R-E8, calibration ¶13) and a VCO LFO MOD depth of g^1.5 (R-E4, D). Files, state and host parameters are unchanged.
+**v1.5 (Dec 6, 2026).** A second pass over the service manual (`docs/sn-review-2026-12-05.md`, section "Second pass") corrected R-E1 (LFO rate smoothing 0.25 ms; envelope times not smoothed), R-E4 (cross mod from 0 V: saw and pulse modulate upward only), R-E9 (full-wave tremolo with an offset; VCA LEVEL through its biased input network), R-E10 (envelope maxima 6 s and 12 s from the calibration), R-E11 (differential-pair delay converter, 0.68 ms at slider 0) and R-E16 (soft knee of the control stage). The owner decided two calibration anchors, ATTACK 10 = 6 s (R-E10, calibration ¶20) and VCF key follow 1:1 at slider 7.5 (R-E8, calibration ¶13), and one deviation, a VCO LFO MOD depth of g^1.5 (R-E4, D). Files, state and host parameters are unchanged.
 
 Sources are listed in §15.5.
 
@@ -892,7 +892,7 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 | WRITE a patch preset while a half is Manual | The preset stores that half's current slot (the last slot it was loaded from). |
 | Recalling a patch preset whose slots were overwritten | The current contents of those slots load. |
 | LOWER controls in WHOLE | PANEL MODE LOWER is disabled; `l_` host parameters change the Lower edit buffer silently. |
-| Slot selection while a note sounds | The voice takes the new patch over about 10 ms, without retrigger. |
+| Slot selection while a note sounds | The voice takes the new patch over about 10 ms (the smoothed voltages; the envelope times change at once), without retrigger. |
 | TUNE while notes sound | Pitches move to the new tuning at the next control boundary. |
 | Key CV resolution changed | Takes effect at the next control boundary; no computune pass is run. |
 | Voice variation changed | Acts like `prepare()` (R-E14): voices stop and computune runs. |
@@ -1076,6 +1076,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E9.1 | Test patch with VCO-1 square | VCA LEVEL 0, 30, 128, 255; VCA LFO MOD 0–3 with a square LFO, delay 0; Velocity → VCA on with velocities 1, 64, 127 | Gains 0.0098, 0.116, 0.498, 1 ± 1 %; during the LFO's negative half the gain is 1, 0.766, 0.468, 0 ± 1 % and during the positive half 1, 0.959, 0.906, 0.824 ± 1 %; velocity gains (v/127)^0.5 ± 1 % |
 | AC-E9.2 | Test patch, sine LFO at rate byte 128, delay 0; the VCA control value read through the test interface at every control step | VCA LFO MOD 0–3, over 8 LFO cycles | The gain is `1 − d × (1.427 − lfo)/2.427` at every control step, within 1e−9; its minimum is 1 − d = 1, 0.766, 0.468, 0 ± 1 %; its mean is `1 − 0.588 d` = 1, 0.862, 0.687, 0.412 ± 1 % |
 | AC-E9.3 | Test patch with VCO-1 square, ENV-2 forced to 0.03, 0.06, 0.10, 0.50, 1.0 | Gain measured as in AC-E9.1 | 0, 0, 0.0426, 0.4681, 1, each ± 1 % (± 0.01 absolute where the value is 0) |
+| AC-E9.4 | Test patch, square LFO, LFO DELAY 255 (Td = 4 s), a key through the assigner (it triggers the delay); the VCA control value read through the test interface at every control step | VCA LFO MOD 0–3; the first 0.3 s after gate-on, then 1.45 s from Td + 50 ms | The tremolo offset is not delayed: until 0.3 s g_delay < 0.001 and the gain is `1 − d × 1.427/2.427` = 1, 0.862, 0.687, 0.412 ± 0.001 absolute; after the delay g_delay = 1 and the gain is the full wave of AC-E9.1, `1 − d × 0.427/2.427` = 1, 0.959, 0.906, 0.824 on the LFO's positive half and 1 − d = 1, 0.766, 0.468, 0 on its negative half, each within 1e−9 absolute, both halves present |
 | AC-E10.1 | Sustain 128; A, D, R bytes 0, 128, 255; both envelopes | Times (attack 0 → 1; decay 1 → S + 0.0067(1 − S); release from level Lv to 0.0067 Lv) | A 1 ms / 354.7 ms / 6 s; D and R 1 ms / 566.2 ms / 12 s; ± 3 % or ± 2 host samples, whichever is larger |
 | AC-E10.2 | Attack byte 191 | Shape; gate-off at level 0.5 then gate-on | Matches 1.5(1 − e^(−t/τ)) within 1 % until 1.0; the new attack starts from the current level |
 | AC-E10.3 | Key follow on for each envelope; D = 128; notes 36, 66, 96 | Decay time | × 1.0, 0.667, 0.5 ± 3 %; with key follow off × 1.0 for all |
@@ -1285,12 +1286,12 @@ Each row is a D constant or something CI cannot check. Measurements are made on 
 | HPF range and law | 8 Hz … 4 kHz, linear in g(u) | Noise sweeps at HPF 0, 2.5, 5, 7.5, 10 |
 | Envelope end points, attack shape, key follow | 1 ms…6 s (SN para 20: ATTACK 10 = 6 s) and 1 ms…12 s (D, scaled with the attack); target 1.5; halves at the top key | ENV-2 through the VCA with a square at A/D/R 0, 2.5, 5, 7.5, 10; the same at the lowest and highest key with key follow on |
 | LFO rate span | 9.8 octaves below 30 Hz | Period at rate 0…10 |
-| LFO delay: span, onset threshold, fade shape | differential pair at balance, 12.5 octaves (0.68 ms at slider 0, 132 ms at 5); soft onset, knee at 0.12 of the delay time (R-E16) | Scope the vibrato onset and the time to full depth at delay 0, 5, 10 |
+| LFO delay: span, onset threshold, fade shape | differential pair at balance (`kLfoDelayVr8Offset` = 0 V_T, D; `kLfoDelayExp` = 9.369 V_T, SCH), 12.5 octaves (0.68 ms at slider 0, 132 ms at 5); soft onset, knee at 0.12 of the delay time (R-E16) | Scope the vibrato onset and the time to full depth at delay 0, 5, 10 |
 | LOW FREQ range | 2.04 Hz at 8′ | VCO-2 pulse at PWM 0 in LOW through cross mod; period at 16′, 8′, 4′, 2′ |
 | Cross-mod law | g(u), anchored at +3 octaves for a held-high square at slider 5 (the polarity, from 0 V for saw and pulse, is SCH) | VCO-1 pitch with VCO-2 in LOW (pulse at PWM 0) at cross mod 2.5, 5, 7.5, 10: both pitches, against VCO-1's own |
 | PWM in LFO and ENV-1 modes | square ↔ limit; signed envelope | Scope the pulse at PWM 10 in each mode |
 | Waveform polarities; sine and triangle purity | R-E5 | Scope VCO-1 and VCO-2 with sync on |
-| VCA LFO MOD full depth and polarity | level 0 at the LFO's negative peak at position 3, negative half deeper (both D); relative depths 0.234, 0.532, 1 and offset 1.427 (SCH) | Level on both halves of a square LFO, and with the switch on before the delay has let the LFO in, at positions 1–3 |
+| VCA LFO MOD full depth and polarity | level 0 at the LFO's negative peak at position 3 (`kTremDepthFull` = 1), negative half deeper (both D); relative depths 0.234, 0.532, 1 and offset 1.427 (SCH) | Level on both halves of a square LFO, and with the switch on before the delay has let the LFO in, at positions 1–3 |
 | VCA envelope threshold | 0.06 | Level of a slow release against ENV-2 at TP7 |
 | VCA LEVEL input network | knee near byte 2 (SCH); about 1 % (−40 dB) left at LEVEL 0 (D) | Level of a held square at VCA LEVEL 0, 0.5, 1, 2.5, 5 against 10 |
 | Random LFO distribution | Gaussian, σ = 0.5, clipped at ±1 | Histogram of the random LFO through VCO LFO MOD (from S/N 202100 the source is pink noise with VCO-2 in LOW) |

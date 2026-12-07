@@ -153,7 +153,7 @@ TEST_CASE("AC-A2.2 POLY 2 damped release", "[assign][A2]") {
 TEST_CASE("AC-A2.3 UNISON", "[assign][A2]") {
   Rig r(48000.0);
   r.cmdPerf(PerfId::Assign, AM_UNISON);
-  r.setB(B_ENV2_A, 128);  // a 314 ms attack and sustain 0.5 make a retrigger visible
+  r.setB(B_ENV2_A, 128);  // a 355 ms attack and sustain 0.5 make a retrigger visible
   r.setB(B_ENV2_S, 128);
   const int keys[9] = {60, 62, 64, 65, 67, 69, 71, 72, 74};
   auto counts = [&](Rig& x, int from, int to) {

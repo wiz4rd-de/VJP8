@@ -148,6 +148,61 @@ TEST_CASE("AC-E9.3 VCA envelope threshold", "[engine][E9]") {
   }
 }
 
+TEST_CASE("AC-E9.4 the tremolo offset is not delayed", "[engine][E9]") {
+  // Square LFO, LFO DELAY 255 (Td = 4 s), a key through the assigner (it triggers the delay). With the
+  // test patch LEVEL, the voice deviation and the velocity gain are all 1.
+  const double c = k::kTremOffset;
+  for (int pos = 0; pos < 4; ++pos) {
+    Rig r(48000.0);
+    r.setW(W_LFO_WAVE, 2);
+    r.setB(B_LFO_DELAY, 255);
+    r.setW(W_VCA_LFO, pos);
+    r.seconds(1.0);
+    const double td = law::lfoDelaySec(r.eng->halves[kUpper].smooth[B_LFO_DELAY]);
+    REQUIRE(td == Catch::Approx(4.0).epsilon(0.001));
+    r.key(60);
+    r.render(1);
+    const std::vector<int> on = r.gated();
+    REQUIRE(on.size() == 1);
+    const Voice& v = r.eng->voices[on[0]];
+    const double d = k::kTremDepth[pos];
+    const double early = 1.0 - d * c / (1.0 + c);       // g_delay = 0: 1, 0.862, 0.687, 0.412
+    const double posHalf = 1.0 - d * (c - 1.0) / (1.0 + c);  // lfo = +1: 1, 0.959, 0.906, 0.824
+    const double negHalf = 1.0 - d;                          // lfo = -1: 1, 0.766, 0.468, 0
+    const double dt = k::kControlStep / r.fs;
+    double eMin = 1e9, eMax = -1e9, pMin = 1e9, pMax = -1e9, nMin = 1e9, nMax = -1e9, gdMax = 0.0;
+    for (long n = 1; n * dt < td + 1.5; ++n) {
+      r.render(k::kControlStep);
+      const double t = n * dt;
+      const HalfDsp& h = r.eng->halves[kUpper];
+      const double g = v.vcaCur / k::kVcaConstant;
+      if (t <= 0.3) {  // g_delay below 0.001 (AC-E11.2: until 0.371 s)
+        gdMax = std::max(gdMax, h.gDelay);
+        eMin = std::min(eMin, g);
+        eMax = std::max(eMax, g);
+      } else if (t >= td + 0.05) {  // g_delay = 1
+        REQUIRE(h.gDelay == 1.0);
+        REQUIRE(std::fabs(h.lfo) == 1.0);
+        double& lo = h.lfo > 0.0 ? pMin : nMin;
+        double& hi = h.lfo > 0.0 ? pMax : nMax;
+        lo = std::min(lo, g);
+        hi = std::max(hi, g);
+      }
+    }
+    INFO("position " << pos << " g_delay max " << gdMax << " early " << eMin << ".." << eMax << " positive " << pMin
+                     << ".." << pMax << " negative " << nMin << ".." << nMax);
+    CHECK(gdMax < 0.001);
+    // From gate-on: the offset alone (the delayed LFO part is below 0.001 / 2.427).
+    CHECK(eMin == Catch::Approx(early).epsilon(0.0).margin(0.001));
+    CHECK(eMax == Catch::Approx(early).epsilon(0.0).margin(0.001));
+    // After the delay: the full-wave tremolo of AC-E9.1 (the start values 1e9, -1e9 fail if a half is missing).
+    CHECK(pMin == Catch::Approx(posHalf).epsilon(0.0).margin(1e-9));
+    CHECK(pMax == Catch::Approx(posHalf).epsilon(0.0).margin(1e-9));
+    CHECK(nMin == Catch::Approx(negHalf).epsilon(0.0).margin(1e-9));
+    CHECK(nMax == Catch::Approx(negHalf).epsilon(0.0).margin(1e-9));
+  }
+}
+
 namespace {
 // Host samples from the current sample until pred(env) holds, stepping one host sample at a time.
 template <class P>

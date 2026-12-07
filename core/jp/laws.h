@@ -65,7 +65,8 @@ inline double volt(int field, double byte) {
 // ---------------------------------------------------------------- LFO (R-E11)
 inline double lfoRateHz(double b) { return k::kLfoMaxHz * fm::exp2(-k::kLfoSpanOct * (1.0 - b / 255.0)); }  // before ldev
 inline double lfoDelaySec(double b) {  // ramp time Td: differential-pair converter, 4 s at slider 10 (R-E11)
-  return k::kLfoDelayMax * (1.0 + fm::exp(k::kLfoDelayExp * (b / 255.0))) / (1.0 + fm::exp(k::kLfoDelayExp));
+  return k::kLfoDelayMax * (1.0 + fm::exp(k::kLfoDelayExp * (b / 255.0) + k::kLfoDelayVr8Offset)) /
+         (1.0 + fm::exp(k::kLfoDelayExp + k::kLfoDelayVr8Offset));
 }
 inline double lfoDelayGain(double t, double td) { return ota(t < td ? t / td : 1.0); }  // g_delay at time t after the trigger
 

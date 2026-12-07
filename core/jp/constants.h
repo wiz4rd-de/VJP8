@@ -84,7 +84,8 @@ constexpr double kVcfKeyFollowAt = 191.0;        // byte (slider 7.5) of 1:1 key
 constexpr double kVcfMinHz = 10.0;               // cutoff clamp (spec)
 
 // ---------------------------------------------------------------- VCA (R-E9)
-constexpr double kTremDepth[4] = {0.0, 0.234, 0.532, 1.0};  // VCA LFO MOD 0..3: relative depths (SCH: 47k + 180k, 2 x (47k + 470k), TR18-20); full depth at 3 (D)
+constexpr double kTremDepthFull = 1.0;         // VCA LFO MOD at 3: full depth, level 0 at the LFO's negative peak (D, D-075)
+constexpr double kTremDepth[4] = {0.0, 0.234 * kTremDepthFull, 0.532 * kTremDepthFull, kTremDepthFull};  // VCA LFO MOD 0..3: depths relative to full (SCH: 47k + 180k, 2 x (47k + 470k), TR18-20)
 constexpr double kTremOffset = 1.427;            // IC13 offset against the LFO swing: 3 x R119/R117 = 3 x 390k/820k (SCH, revised board)
 constexpr double kVelocityExponent = 0.5;        // vel = (v/127)^0.5 with Velocity -> VCA on (D)
 constexpr double kVcaEnvThreshold = 0.06;         // ENV-2 level below which the VCA is shut: 0.6 V of 10 V (D)
@@ -106,7 +107,8 @@ constexpr double kFreeLevel = 0.001;             // a voice is free when ENV-2 <
 constexpr double kLfoMaxHz = 30.0;               // rate at slider 10: 3 cycles in 100 ms (SN, calibration)
 constexpr double kLfoSpanOct = 9.8;              // exponential converter span over the slider (SCH: 15 kOhm into the 560 Ohm posistor)
 constexpr double kLfoDelayMax = 4.0;             // s, ramp time at slider 10 (SN)
-constexpr double kLfoDelayExp = 9.369;           // delay converter: 5 V x 560/(11k + 560) = 0.2422 V on the TR25 pair = 9.369 V_T (SCH, revised board, V_T 25.852 mV); VR8 at balance (D)
+constexpr double kLfoDelayExp = 9.369;           // delay converter: 5 V x 560/(11k + 560) = 0.2422 V on the TR25 pair = 9.369 V_T (SCH, revised board, V_T 25.852 mV)
+constexpr double kLfoDelayVr8Offset = 0.0;      // VR8 offset on the TR25 pair, in V_T: at balance (D, D-074; its +/-18 mV range is +/-0.70 V_T)
 constexpr int kLfoRandomDraws = 4;               // RANDOM: sum of 4 uniform draws per value (D)
 constexpr double kLfoRandomScale = 0.433;        // times the sum: sigma 0.5, then clipped to +/-1 (D)
 
