@@ -451,3 +451,7 @@ The owner keeps squash merges for every pull request. A squash merge into `main`
 ## D-088 `main` is the default branch again, and protected (§15.1)
 
 After 0.1.1 the repository's default branch is `main` again (it was `develop` while the 0.1.x series ran). `main` is protected, admins included: changes only through a pull request (no approval required), the six CI jobs must pass (licence check, free release tag, WASM and web, Desktop macOS, Windows and Ubuntu) on a branch that is up to date with `main`, history stays linear (squash merges, D-087), no force pushes, no deletion. Because `gh pr create` now defaults to `main`, CLAUDE.md says to pass `--base develop`. `develop` stays unprotected.
+
+## D-089 Performance pass: profile first (0.1.2, AC-N1.1)
+
+The 0.1.2 pass makes the native benchmark cheaper without changing a single output sample: every step keeps the AC-E1.3 goldens bit-exact and every test expectation unchanged. It starts with a profile of the §9.1 benchmark (`tools/bench/profile.sh`, Linux `perf` on the host, a Release build with frame pointers and debug info in `build-prof/`); the baseline and where the time goes are in `docs/perf-profile.md`.

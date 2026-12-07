@@ -133,6 +133,8 @@ tools/bench/run_wasm.sh --enforce             # the same benchmark compiled with
 
 Each prints the five runs, the median as a percentage of real time and the microseconds per 128-sample block (SPEC §9.1, AC-N1.1). `--enforce` fails above the CI limits (native 20 %, WASM 60 %, defined for the GitHub `ubuntu-24.04` runner); without it they only report.
 
+`tools/bench/profile.sh` profiles the native benchmark with Linux `perf` on the host; its header says how to build `build-prof/` for it. The results of the 0.1.2 performance pass are in `docs/perf-profile.md`.
+
 ### Comparing with hardware
 
 `tools/capture/` turns the measurement protocol of SPEC §15.4 into MIDI files and a results table, and compares a hardware unit's recordings with the model using the analysis code of the engine tests:
