@@ -554,6 +554,7 @@ void Engine::renderSamples(float* left, float* right, int n) {
     }
     for (int o = 0; o < os; ++o) sumU[o] = sumL[o] = 0.0;
     const double ctlHost = (pos + 1.0) / k::kControlStep;
+    double fcArg[kNumVoices];  // each voice's cutoff exponent at this host sample
     for (int vi = 0; vi < kNumVoices; ++vi) {
       Voice& v = voices[vi];
       const int h = vi < kVoicesPerHalf ? kUpper : kLower;
@@ -569,12 +570,23 @@ void Engine::renderSamples(float* left, float* right, int n) {
       const bool inv = p.sw(W_ENV1_POL) == 1;
       v.e1s = inv ? -v.env[0].e : v.env[0].e;
       const double esel = p.sw(W_VCF_ENV_SEL) == 0 ? v.e1s : v.env[1].e;
-      double fc = k::kVcfBaseHz *
-                  fm::exp2(lerp(v.fcExpPrev, v.fcExpCur, ctlHost) + lerp(v.fcEnvPrev, v.fcEnvCur, ctlHost) * esel);
-      fc = clampd(fc, k::kVcfMinHz, fcMax);
-      v.fc = fc;
-      v.vcfGPrevHost = v.vcfGHost;
-      v.vcfGHost = fm::tan(fm::kPi * fc / fsOs);
+      fcArg[vi] = lerp(v.fcExpPrev, v.fcExpCur, ctlHost) + lerp(v.fcEnvPrev, v.fcEnvCur, ctlHost) * esel;
+    }
+    // The cutoff and the VCF's TPT g of two voices at once (0.1.2, core/jp/simd2.h): per lane exactly
+    // fc = clamp(kVcfBaseHz exp2(fcArg)) and g = tan(pi fc / fsOs).
+    for (int vi = 0; vi < kNumVoices; vi += 2) {
+      using simd::D2;
+      double fc[2], g[2];
+      (D2::splat(k::kVcfBaseHz) * simd::exp2(D2::set(fcArg[vi], fcArg[vi + 1]))).store(fc);
+      for (int l = 0; l < 2; ++l) {
+        Voice& v = voices[vi + l];
+        fc[l] = clampd(fc[l], k::kVcfMinHz, fcMax);
+        v.fc = fc[l];
+        v.vcfGPrevHost = v.vcfGHost;
+      }
+      simd::tan(D2::splat(fm::kPi) * D2::set(fc[0], fc[1]) / D2::splat(fsOs)).store(g);
+      voices[vi].vcfGHost = g[0];
+      voices[vi + 1].vcfGHost = g[1];
     }
     // The voices are independent within a host sample: rendering all voices for each oversampled
     // sample in turn (rather than each voice's sub-samples in turn) lets the processor overlap the

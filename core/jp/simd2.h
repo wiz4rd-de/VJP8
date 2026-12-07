@@ -236,4 +236,38 @@ V exp2(V x) {
   return p * pow2i(n);  // |n| <= 1000: fm::exp2's branches for k > 1023 and k < -1022 never apply
 }
 
+template <class V>
+V sin2pi(V p) {
+  V r = p - floor(p);                                       // [0, 1)
+  r = select(ge(r, V::splat(0.5)), r - V::splat(1.0), r);   // if (r >= 0.5) r -= 1.0;
+  const auto up = gt(r, V::splat(0.25));                    // if (r > 0.25) r = 0.5 - r;
+  const auto down = lt(r, V::splat(-0.25));                 // else if (r < -0.25) r = -0.5 - r;
+  r = select(up, V::splat(0.5) - r, select(down, V::splat(-0.5) - r, r));
+  const V x = r * V::splat(fm::kTwoPi);
+  const V x2 = x * x;
+  V s = V::splat(1.0 / 51090942171709440000.0);
+  s = s * x2 - V::splat(1.0 / 121645100408832000.0);
+  s = s * x2 + V::splat(1.0 / 355687428096000.0);
+  s = s * x2 - V::splat(1.0 / 1307674368000.0);
+  s = s * x2 + V::splat(1.0 / 6227020800.0);
+  s = s * x2 - V::splat(1.0 / 39916800.0);
+  s = s * x2 + V::splat(1.0 / 362880.0);
+  s = s * x2 - V::splat(1.0 / 5040.0);
+  s = s * x2 + V::splat(1.0 / 120.0);
+  s = s * x2 - V::splat(1.0 / 6.0);
+  s = s * x2 + V::splat(1.0);
+  return s * x;
+}
+
+template <class V>
+V cos2pi(V p) {
+  return sin2pi(p + V::splat(0.25));
+}
+
+template <class V>
+V tan(V x) {
+  const V p = x / V::splat(fm::kTwoPi);
+  return sin2pi(p) / cos2pi(p);
+}
+
 }  // namespace vjp8::simd

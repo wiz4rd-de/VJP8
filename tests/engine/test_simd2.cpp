@@ -138,3 +138,12 @@ TEMPLATE_TEST_CASE("simd2: exp2 equals fm::exp2 bit for bit", "[simd]", simd::D2
   for (long i = -200000; i <= 200000; ++i) xs.push_back(i * 5e-5);  // pitch and cutoff exponents, densely
   CHECK(mismatches<V>(xs, [](V x) { return simd::exp2(x); }, [](double x) { return fm::exp2(x); }) == 0);
 }
+
+TEMPLATE_TEST_CASE("simd2: sin2pi, cos2pi and tan equal fm:: bit for bit", "[simd]", simd::D2, simd::D2s) {
+  using V = TestType;
+  std::vector<double> xs = inputs();
+  for (long i = 0; i <= 200000; ++i) xs.push_back(i * (0.45 * fm::kPi / 200000.0));  // the cutoff's pi fc / fsOs
+  CHECK(mismatches<V>(xs, [](V x) { return simd::sin2pi(x); }, [](double x) { return fm::sin2pi(x); }) == 0);
+  CHECK(mismatches<V>(xs, [](V x) { return simd::cos2pi(x); }, [](double x) { return fm::cos2pi(x); }) == 0);
+  CHECK(mismatches<V>(xs, [](V x) { return simd::tan(x); }, [](double x) { return fm::tan(x); }) == 0);
+}
