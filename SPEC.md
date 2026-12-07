@@ -923,7 +923,7 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 
 ```cmake
 juce_add_plugin(VJP8
-    PRODUCT_NAME "VJP8"  PLUGIN_NAME "VJP8"  VERSION 0.1.1
+    PRODUCT_NAME "VJP8"  PLUGIN_NAME "VJP8"  VERSION 0.1.2
     COMPANY_NAME "Marco Funk"  COMPANY_COPYRIGHT "© 2026 Marco Funk"
     BUNDLE_ID com.marcofunk.vjp8
     PLUGIN_MANUFACTURER_CODE Mfnk  PLUGIN_CODE Vjp8

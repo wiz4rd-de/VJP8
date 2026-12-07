@@ -492,3 +492,7 @@ The four VCF stages of a voice pair (stage outputs, `tanhOverX` linearisation fa
 ## D-098 The VCF cutoff of two voices at once (0.1.2, R-E8, §9.4; no output change)
 
 `Engine::renderSamples` computes the cutoff `kVcfBaseHz · exp2(…)` and the VCF coefficient `tan(π fc / fsOs)` of a voice pair as two lanes of `core/jp/simd2.h`, with two-lane `simd::sin2pi`, `cos2pi` and `tan` that repeat their `fm::` originals operation by operation (checked bit for bit by `tests/engine/test_simd2.cpp`, natively and under WASM); the cutoff exponent and clamp stay per voice, `fm::tan` and its other callers are unchanged. Goldens unchanged. Native benchmark on the Linux machine: 405.0 µs → 384.0 µs per 128-sample block, 15.19 % → 14.40 % of real time (median of 5).
+
+## D-099 0.1.2 ready after the performance pass (§15.1)
+
+`VERSION` and the places that repeat it are raised to 0.1.2. The performance pass (tracking issue #119) is merged into `develop` without a change to any output sample; the full local gate and both benchmarks ran on `develop` (native 14.21 %, WASM 15.03 % on the Linux machine, before the pass 23.88 % native, 25.14 % WASM). The release pull request into `main` comes from `release/0.1.2` (D-087) on the owner's go.
