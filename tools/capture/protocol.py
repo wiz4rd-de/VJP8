@@ -143,8 +143,8 @@ def steps():
                       "modlevel", (1.0, 6.0, 261.626), ((1.5, 9.5, 60),), 11.0))
     # Follow-ups after the second pass, appended so earlier steps keep their numbers.
     for pos in (0.5, 1.0, 1.5, 2.0, 3.0, 5.0, 7.0, 10.0):
-        # ENV-1 held at full (sustain 10): the pitch at the envelope peak. Cents against the nominal C4; the
-        # pitch-8-60 step (VCO ENV MOD 0, SOLO) gives the VCO's own pitch for the same voice.
+        # ENV-1 held at full (sustain 10): the pitch at the envelope peak, in cents against the nominal C4
+        # (261.626 Hz). The protocol has no 8' step at VCO ENV MOD 0; the nearest is pitch-16-60, an octave lower.
         s.append(step(f"vco-env-{pos:g}", "Control-stage knee (VCO ENV MOD sweep)",
                       "3 octaves x g(u) of the soft-knee control stage, beta = 0.1276; B3 has 560 Ohm under the pot",
                       {**TONE, "vco_env": byte(pos), "env1_a": 0, "env1_d": 0, "env1_s": 255, "env1_r": 0},

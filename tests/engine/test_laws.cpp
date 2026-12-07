@@ -68,4 +68,9 @@ TEST_CASE("AC-E16.2 control stage", "[engine][E16]") {
   for (int i = 0; i <= 100000; ++i)
     if (!(law::ota(i / 100000.0) >= 0.0)) nonNegative = false;
   CHECK(nonNegative);
+  // Through the band where the unclamped solve goes negative (down to about -5.5e-35 below 4.3e-19).
+  bool nonNegativeTiny = true;
+  for (double t = 1e-21; t < 1e-17; t *= 1.01)
+    if (!(law::ota(t) >= 0.0)) nonNegativeTiny = false;
+  CHECK(nonNegativeTiny);
 }
