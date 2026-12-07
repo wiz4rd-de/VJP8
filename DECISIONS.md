@@ -463,3 +463,7 @@ The 0.1.2 pass makes the native benchmark cheaper without changing a single outp
 ## D-091 Half-wide law values computed once per half (0.1.2; no output change)
 
 The patch laws that depend only on a half (its smoothed voltage bytes, LFO value, delay gain and switches) are evaluated once per half per control step in `Engine::updateHalfLaws` and stored in `HalfDsp::law`; `updateVoiceControl` and `updateEnvCoefficients` read them instead of evaluating them per voice. The expressions and operand orders are unchanged, so every value is bit-identical. Goldens unchanged. Native benchmark on the Linux machine: 22.99 % → 19.08 % of real time (median of 5).
+
+## D-092 Performance pass: re-profile after the control-step changes (0.1.2, AC-N1.1)
+
+After the control-stage constants (step 02) and the half-wide law values (step 03), the benchmark on the Linux machine is at 19.08 % of real time, 508.7 µs per 128-sample block (baseline 23.88 %, 636.9 µs). `docs/perf-profile.md` has the new profile and the remaining candidates; the owner decides which of them become further steps before the release step.
