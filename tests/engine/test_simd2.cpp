@@ -124,3 +124,10 @@ TEMPLATE_TEST_CASE("simd2: tanhRatio and tanh equal fm:: bit for bit", "[simd]",
   CHECK(mismatches<V>(xs, [](V x) { return simd::tanhRatio(x); }, [](double x) { return fm::tanhRatio(x); }) == 0);
   CHECK(mismatches<V>(xs, [](V x) { return simd::tanh(x); }, [](double x) { return fm::tanh(x); }) == 0);
 }
+
+TEMPLATE_TEST_CASE("simd2: tanhOverX equals fm::tanhOverX bit for bit", "[simd]", simd::D2, simd::D2s) {
+  using V = TestType;
+  std::vector<double> xs = inputs();
+  for (long i = -200000; i <= 200000; ++i) xs.push_back(i * 1e-4);  // the filter's range, densely
+  CHECK(mismatches<V>(xs, [](V x) { return simd::tanhOverX(x); }, [](double x) { return fm::tanhOverX(x); }) == 0);
+}

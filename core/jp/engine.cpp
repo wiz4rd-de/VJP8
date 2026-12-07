@@ -838,31 +838,38 @@ void Engine::vcfPair(Voice& v0, Voice& v1, double x0, double x1, double ca, doub
     const D2 dF = one + kk * c * (one - t * t);
     u = u - F / dF;
   }
-  // The four stages, per voice (step 06 moves them onto the two lanes).
-  double aL[4][2], bL[4][2], uL[2];
+  // The four stages, both voices at once.
+  const D2 two = D2::splat(2.0), dcOff = D2::splat(dcOff_);
+  D2 yin = u;
+  D2 ys[4];
+  double t[2], sNew[2];
   for (int i = 0; i < 4; ++i) {
-    a[i].store(aL[i]);
-    bb[i].store(bL[i]);
+    ys[i] = a[i] * yin + bb[i];
+    simd::tanhOverX((yin - ys[i]) * D2::splat(kInvVsat)).store(t);
+    (two * ys[i] - D2::set(v0.vcfS[i], v1.vcfS[i]) + dcOff).store(sNew);
+    v0.vcfT[i] = t[0];
+    v1.vcfT[i] = t[1];
+    v0.vcfS[i] = sNew[0];
+    v1.vcfS[i] = sNew[1];
+    yin = ys[i];
   }
-  u.store(uL);
-  Voice* vs[2] = {&v0, &v1};
-  for (int l = 0; l < 2; ++l) {
-    Voice& v = *vs[l];
-    double yin = uL[l];
-    double ys[4];
-    for (int i = 0; i < 4; ++i) {
-      ys[i] = aL[i][l] * yin + bL[i][l];
-      v.vcfT[i] = fm::tanhOverX((yin - ys[i]) * kInvVsat);
-      v.vcfS[i] = 2.0 * ys[i] - v.vcfS[i] + dcOff_;
-      yin = ys[i];
-    }
-    const double lp = fbG_ * (ys[3] - v.fbS) + v.fbS;
-    v.fbS = 2.0 * lp - v.fbS + dcOff_;
-    v.y[0] = uL[l];
-    for (int i = 0; i < 4; ++i) v.y[i + 1] = ys[i];
-    y4[l] = ys[3];
-    y2[l] = ys[1];
+  const D2 fbS = D2::set(v0.fbS, v1.fbS);
+  const D2 lp = D2::splat(fbG_) * (ys[3] - fbS) + fbS;
+  double fbNew[2];
+  (two * lp - fbS + dcOff).store(fbNew);
+  v0.fbS = fbNew[0];
+  v1.fbS = fbNew[1];
+  double yL[5][2];
+  u.store(yL[0]);
+  for (int i = 0; i < 4; ++i) ys[i].store(yL[i + 1]);
+  for (int i = 0; i < 5; ++i) {
+    v0.y[i] = yL[i][0];
+    v1.y[i] = yL[i][1];
   }
+  y4[0] = yL[4][0];
+  y4[1] = yL[4][1];
+  y2[0] = yL[2][0];
+  y2[1] = yL[2][1];
 }
 
 // One voice from the VCF outputs to the voice output: the slope switch and the VCA.
