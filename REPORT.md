@@ -1,6 +1,6 @@
 # VJP8 build report
 
-**Update (2026-12-07):** PR #11 was merged and 0.1.0 is released as `v0.1.0`. With the release-readiness pull request of the second service-manual pass (tracking issue #68) merged, `develop` is ready for 0.1.1; see the section "0.1.1: slider laws corrected against the service notes" at the end, and its subsection "Second service-manual pass". The pull request from `develop` into `main` waits for the owner's go. The 0.1.0 report below is kept as written.
+**Update (2026-12-07, 0.1.2):** 0.1.1 is released as `v0.1.1` (release pull request #116). With this pull request merged, `develop` is ready for 0.1.2; see the section "0.1.2: performance pass" at the end. The pull request into `main` waits for the owner's go and comes from a release branch cut from `main` (D-087). The reports below are kept as written.
 
 **Status (2026-12-05, `develop` at 387ae8e plus this report):** every slice is merged into `develop`, the full local suite passes, step 5 (manual testing) is complete, and pull request #11 (`develop` → `main`, "VJP8 0.1.0") is open and unmerged. Its CI run 47503861755 passed every job on macOS, Windows, Ubuntu and WASM, so every CI-only criterion below passed in CI. No criterion is reported as passed unless it ran.
 
@@ -580,3 +580,56 @@ Measured with `tools/capture` (the capture protocol has the steps):
 - **Source-mix drive** (complementary voltages into two control stages).
 - **VCF LFO depth** (3 octaves).
 - **Pad rise time** (audio taper 15 % at the centre, τ 7 ms…1.1 s) at rise 0, 5 and 10.
+
+## 0.1.2: performance pass
+
+The native benchmark (AC-N1.1, SPEC §9.1) rose from 10.56 % of real time in 0.1.0 to 17.52 % in 0.1.1 on CI's Ubuntu runner, against a limit of 20 %. The performance pass of 0.1.2 (tracking issue #119) makes the engine cheaper **without changing a single output sample**: the AC-E1.3 goldens (`tests/golden/e13_renders.txt`) stayed bit-exact and no test expectation changed in any step. Step 01 profiled the benchmark (`tools/bench/profile.sh`, `docs/perf-profile.md`). Steps 02 and 03 compute the control-stage constants once and the laws that depend only on a half once per half instead of once per voice. Step 04 profiled again and listed the remaining candidates. Steps 05 to 08 run the per-sample work in two lanes of 128-bit SIMD (`core/jp/simd2.h`: SSE2, NEON, SIMD128 or plain doubles), each lane with the same IEEE operations in the same order as the scalar `fm::` functions: the VCF Newton step, the four VCF stages and the VCF cutoff of two voices at once, and both VCO frequencies of a voice at once. CI's full matrix ran on every step from 05 on, because only CI runs NEON and MSVC. Files, saved state, host parameters, MIDI and the UI do not change.
+
+### Merged pull requests (tracking issue #119)
+
+| Step | Issue | PR | Title |
+| --- | --- | --- | --- |
+| 01 | #120 | #125 | Profile the native benchmark: `tools/bench/profile.sh`, `docs/perf-profile.md` (no engine change, D-089) |
+| 02 | #121 | #126 | Control-stage constants computed once (bit-exact, D-090) |
+| 03 | #122 | #127 | Half-wide law values computed once per half (bit-exact, D-091) |
+| 04 | #123 | #128 | Re-profile and list the remaining candidates (docs, D-092) |
+| 05 | #129 | #136 | Two doubles per instruction: the VCF Newton step of two voices at once (bit-exact, D-094, D-095) |
+| 06 | #130 | #137 | The VCF stages of two voices at once (bit-exact, D-096) |
+| 07 | #131 | #138 | Both VCO frequencies of a voice at once (bit-exact, D-097) |
+| 08 | #132 | #139 | The VCF cutoff of two voices at once (bit-exact, D-098) |
+
+#133 (the release-tag check runs only on pull requests into `main`, D-093) changed only CI, so that a manual CI run on a branch or on `develop` tests every job. Step 09 (#124) is this pull request: the version raised to 0.1.2 (D-068 lists the places), the full local run and this report (D-099).
+
+### Benchmarks
+
+AC-N1.1 (WHOLE, UNISON, 8 voices, 2×, 48 kHz, 10 s; median of 5 runs; report only), on the Linux machine (Intel Core i7-4770, `vjp8-u24` image: Ubuntu 24.04, GCC 13.3, Node 22, Emscripten 6.0.13):
+
+| Build | Before the pass | Now (`perf/release-0.1.2`) | Change |
+| --- | --- | --- | --- |
+| Native, GCC 13.3 (`tools/dev/docker.sh tools/bench/run_native.sh build`) | 23.88 %, 636.9 µs per 128-sample block | 14.21 % (runs 14.36/14.17/14.25/14.15/14.21), 378.8 µs | −258.1 µs per block (−40.5 %) |
+| WASM, Node 22 (`tools/dev/docker.sh tools/bench/run_wasm.sh`) | 25.14 %, 670.3 µs per 128-sample block | 15.03 % (runs 15.03/15.10/15.03/14.98/14.97), 400.7 µs | −269.6 µs per block (−40.2 %) |
+
+The native figure before the pass is the baseline of `docs/perf-profile.md` (`develop` at `25392d7`). That file has no WASM figure, so the WASM figure before the pass was measured in this run, on the same machine, from a worktree of `25392d7` with its own `tools/bench/run_wasm.sh`. The pass's target for this machine, at least 30 % less time per block than the step-01 baseline, is met on both builds.
+
+For reference, CI's figures of 0.1.1 on the GitHub `ubuntu-24.04` runner (run 47779895584): native 17.52 %, WASM 17.61 % of real time (limits 20 % and 60 %). CI's figures for 0.1.2 come from the release pull request into `main`.
+
+### Gate
+
+`tools/dev/docker.sh tools/gate.sh` on `perf/release-0.1.2` (`develop` at de9556c plus the version change), the full gate without filters:
+
+```
+gate: Linux x86_64, perf/release-0.1.2 @ de9556c, jobs 8, shards 4
+ui             PASS              3s
+configure      PASS              1s
+build          PASS            422s
+ctest          PASS            210s  100% tests passed, 0 tests failed out of 6
+pluginval      PASS              4s  100% tests passed, 0 tests failed out of 1
+wasm-tests     PASS            323s  All tests passed (36814 assertions in 111 test cases, 4 shards)
+web-build      PASS             19s
+vitest         PASS              1s  Tests  18 passed (18)
+svelte-check   PASS              5s  svelte-check found 0 errors and 0 warnings
+e2e            PASS            277s  6 skipped 106 passed (4.6m)
+gate: PASS in 728s
+```
+
+The goldens are unchanged (`git diff develop -- tests/golden` is empty). The AU pluginval run and the `darwin` screenshots run only on macOS and were not run in this step; CI runs them on the release pull request into `main`.

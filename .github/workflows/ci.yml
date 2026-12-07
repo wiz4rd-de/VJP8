@@ -21,7 +21,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: tools/ci/check_tag.sh
+      # Only a pull request into main releases, so only there must VERSION be untagged (D-093). A manual
+      # run on develop skips the step and the job passes, so the matrix still runs.
+      - if: github.event_name == 'pull_request'
+        run: tools/ci/check_tag.sh
 
   licence:
     name: Licence check (AC-L1.1)
