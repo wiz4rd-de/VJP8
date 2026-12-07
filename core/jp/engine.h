@@ -121,6 +121,31 @@ struct Voice {
 #endif
 };
 
+// Law values that depend only on the half, computed once per control step by Engine::updateHalfLaws
+// with exactly the expressions updateVoiceControl and updateEnvCoefficients used per voice (0.1.2).
+struct HalfLaws {
+  double vcoLfoOct = 0.0;  // law::vcoLfoModOct(s[B_VCO_LFO])
+  double vcoEnvOct = 0.0;  // law::vcoEnvModOct(s[B_VCO_ENV])
+  double vco2Range = 0.0;  // law::vco2RangeSemis(s[B_VCO2_RANGE]) / 12.0
+  double vco2Fine = 0.0;   // law::fineCents(s[B_VCO2_FINE])
+  double xmodOct = 0.0;    // law::xmodOct(s[B_XMOD])
+  double pwSpan = 0.0;     // law::pwmDutySpan(s[B_PWM])
+  double mix1 = 0.0;       // law::mixVco1(s[B_MIX])
+  double mix2 = 0.0;       // law::mixVco2(s[B_MIX])
+  double hpfG = 0.0;       // fm::tan(fm::kPi * fh / fsOs), fh the clamped law::hpfHz(s[B_HPF])
+  double vcfFreqOct = 0.0; // law::vcfFreqOct(s[B_VCF_FREQ])
+  double vcfLfoOct = 0.0;  // law::vcfLfoOct(s[B_VCF_LFO])
+  double vcfKf = 0.0;      // law::vcfKeyFollow(s[B_VCF_KF])
+  double vcfEnvOct = 0.0;  // law::vcfEnvOct(s[B_VCF_ENV])
+  double resK = 0.0;       // law::resK(s[B_VCF_RES]), before the voice's kdev
+  double trem = 1.0;       // law::tremGain(k::kTremDepth[p.sw(W_VCA_LFO)], hd.gDelay, hd.lfo)
+  double vcaLevel = 0.0;   // law::vcaLevelGain(s[B_VCA_LEVEL])
+  double envA[2] = {};     // law::envAttackSec(s[base]) for ENV-1, ENV-2, before the voice's multiplier
+  double envD[2] = {};     // law::envDecaySec(s[base + 1])
+  double envR[2] = {};     // law::envDecaySec(s[base + 3])
+  double envS[2] = {};     // law::envSustain(s[base + 2])
+};
+
 struct HalfDsp {
   Patch ctl = {};                 // the half's patch as taken at the last control boundary
   double smooth[kNumBytes] = {};  // smoothed voltage bytes Vns (R-E16)
@@ -131,6 +156,7 @@ struct HalfDsp {
   double delayTime = 0.0;         // s since the last trigger
   bool delayTriggered = false;    // a trigger has happened since prepare()
   double gDelay = 1.0;
+  HalfLaws law;                   // this control step's half-wide law values (0.1.2)
   double noise = 0.0;             // noise value of the current host sample
   fm::XorShift32 noiseGen;
   fm::XorShift32 lfoGen;
@@ -196,6 +222,7 @@ class Engine {
  private:
   void drawDeviations();
   void startPhases();
+  void updateHalfLaws(HalfDsp& hd);
   void updateVoiceControl(int vi, double stepSec);
   void updateEnvCoefficients(Voice& v, const Patch& p, const HalfDsp& h);
   void advanceEnvelope(Env& e);
