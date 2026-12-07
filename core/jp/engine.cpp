@@ -634,11 +634,16 @@ void Engine::vcoStep(Voice& v, const Patch& p, double ca, double e1s, double dut
   const double x1 =
       lerp(a.xPrev, a.xCur, ca) + lerp(a.envPrev, a.envCur, ca) * e1s + xmod * law::xmodLevel(wave2, b.naive);
   const double x2 = lerp(b.xPrev, b.xCur, ca) + lerp(b.envPrev, b.envCur, ca) * e1s;
-  auto freqOf = [&](const Vco& c, double x) {
-    const double fi = 440.0 * fm::exp2(c.S * x + (c.O + c.P) / 1200.0);
-    return clampd(fi / (1.0 + c.tauH * fi), 0.01, fMax);
-  };
-  double f1 = freqOf(a, x1), f2 = freqOf(b, x2);
+  // Both VCOs' frequencies at once, VCO-1 in lane 0 and VCO-2 in lane 1 (0.1.2, core/jp/simd2.h): per
+  // lane exactly fi = 440 exp2(S x + (O + P) / 1200), then fi / (1 + tauH fi), clamped.
+  double fr[2];
+  {
+    using simd::D2;
+    const D2 fi = D2::splat(440.0) * simd::exp2(D2::set(a.S, b.S) * D2::set(x1, x2) +
+                                               D2::set((a.O + a.P) / 1200.0, (b.O + b.P) / 1200.0));
+    (fi / (D2::splat(1.0) + D2::set(a.tauH, b.tauH) * fi)).store(fr);
+  }
+  double f1 = clampd(fr[0], 0.01, fMax), f2 = clampd(fr[1], 0.01, fMax);
 #ifdef VJP8_TEST_BUILD
   if (a.forceFreq) f1 = a.forcedFreq;
   if (b.forceFreq) f2 = b.forcedFreq;

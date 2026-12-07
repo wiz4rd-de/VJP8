@@ -214,4 +214,26 @@ V tanhOverX(V x) {
   return select(useR, r, V::splat(1.0) / a);
 }
 
+template <class V>
+V exp2(V x) {
+  const V hi = V::splat(1000.0), lo = V::splat(-1000.0);
+  x = select(gt(x, hi), hi, x);  // if (x > 1000.0) x = 1000.0;
+  x = select(lt(x, lo), lo, x);  // if (x < -1000.0) x = -1000.0;
+  const V n = floor(x + V::splat(0.5));
+  const V y = (x - n) * V::splat(fm::kLn2);
+  V p = V::splat(1.0 / 39916800.0);
+  p = p * y + V::splat(1.0 / 3628800.0);
+  p = p * y + V::splat(1.0 / 362880.0);
+  p = p * y + V::splat(1.0 / 40320.0);
+  p = p * y + V::splat(1.0 / 5040.0);
+  p = p * y + V::splat(1.0 / 720.0);
+  p = p * y + V::splat(1.0 / 120.0);
+  p = p * y + V::splat(1.0 / 24.0);
+  p = p * y + V::splat(1.0 / 6.0);
+  p = p * y + V::splat(0.5);
+  p = p * y + V::splat(1.0);
+  p = p * y + V::splat(1.0);
+  return p * pow2i(n);  // |n| <= 1000: fm::exp2's branches for k > 1023 and k < -1022 never apply
+}
+
 }  // namespace vjp8::simd
