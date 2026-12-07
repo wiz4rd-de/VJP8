@@ -51,6 +51,8 @@ VJP8 ships its own default bank of seven original patches. It does not ship Rola
 
 On Windows, run the commands below in Git Bash.
 
+On a Linux machine that is not Ubuntu 24.04, `tools/dev/Dockerfile` gives the same toolchain as CI's Ubuntu jobs: the packages of `tools/ci/linux_deps.sh`, Node.js 22, Emscripten 6.0.13 and Playwright's Chromium and WebKit. `tools/dev/docker.sh build` builds the image (`vjp8-u24`). After that, `tools/dev/docker.sh <command>` runs any command below in the checkout as your user, and `tools/dev/docker.sh` alone opens a shell. The container starts Xvfb, so the plugin tests, pluginval and Playwright need no display wrapper. Run the JUCE submodule step below on the host. The script's header lists its options: worktrees, host networking for `npm run web`, and the plugin copy in `~/.vst3`.
+
 ### Get the code
 
 ```sh
@@ -149,7 +151,7 @@ CI (SPEC §15.1) packages the builds with `tools/ci/package_desktop.sh <build di
 
 | File | Purpose |
 | --- | --- |
-| [`SPEC.md`](SPEC.md) | The product spec (v1.3) and single source of truth |
+| [`SPEC.md`](SPEC.md) | The product spec (v1.4) and single source of truth |
 | [`KICKOFF.md`](KICKOFF.md) | The prompt for the autonomous build: how to work, the definition of done, the final report |
 | [`.claude/`](.claude) | Claude Code setup for the build: Claude Opus 5.5 at `high` effort, plus two Claude Fable 5.2 agents that review each slice against the spec and take over stuck slices |
 
@@ -177,13 +179,13 @@ Every acceptance criterion in SPEC §13 is an automated test with its ID (for ex
 
 The full rules are in SPEC §15.1.
 
-- **`develop`** is the integration branch. Work happens on short-lived branches cut from it, and every pull request targets `develop`. A pull request is opened only when the full local test suite is green on its branch. CI does not run on these branches or pull requests.
-- **`main`** holds releases. It receives only pull requests from `develop`, opened once everything has passed locally. That pull request runs the whole CI matrix (macOS, Windows, Ubuntu, WASM): every acceptance criterion, the licence check and the benchmarks. It also builds the release packages.
+- **`develop`** is the integration branch. Work happens on short-lived branches cut from it, and every pull request targets `develop`. A pull request is opened only when the full local test suite is green on its branch: `tools/gate.sh` runs all of it (on Linux in the image above: `tools/dev/docker.sh tools/gate.sh`) and writes one log per step to `build-gate-logs/`. CI does not run on these branches or pull requests.
+- **`main`** holds releases. It receives only release pull requests, opened once everything has passed locally on `develop`. Every pull request, into `develop` or `main`, is squash-merged, so `develop` never contains `main`'s commits. A release therefore comes from a branch `release/<VERSION>` cut from `main`, with one commit whose files are exactly `develop`'s (`git read-tree -u --reset origin/develop`); `main` is never merged back into `develop`. The release pull request runs the whole CI matrix (macOS, Windows, Ubuntu, WASM): every acceptance criterion, the licence check and the benchmarks. It also builds the release packages.
 - **Merging into `main`** publishes the packages that pull request built as a GitHub Release tagged `v<VERSION>`, then smoke-tests them. Nothing is rebuilt or re-tested after the merge, and each release needs a new `VERSION`.
 
 ## Licensing
 
-VJP8 has no licence file yet. The spec's rules for third-party code (SPEC §7.9):
+VJP8's own code is released under the MIT licence ([LICENSE](LICENSE)). Third-party components keep their own licences, listed in [docs/LICENSES.md](docs/LICENSES.md); in particular JUCE is not covered by the MIT licence, and anyone building VJP8 from source needs their own JUCE licence. The spec's rules for third-party code (SPEC §7.9):
 
 - JUCE 9 is used under its free Starter licence, as an unmodified git submodule.
 - Nothing under a copyleft licence is linked or shipped. pluginval (GPL-3) is downloaded by CI as a separate tool and never enters the repository.

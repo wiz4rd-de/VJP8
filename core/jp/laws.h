@@ -1,50 +1,117 @@
 // The engine's control laws (SPEC §7.1): how a patch byte or performance byte becomes the engine
 // quantity it controls. The engine computes its control values through these functions, so the
 // tooltip values (R-P4, core/panel/format.cpp) can be checked against the engine's own mapping
-// (AC-P4.1). The argument is the byte as a double (the engine passes the smoothed byte); each
-// function keeps the exact arithmetic the engine used inline, so renders are bit-identical.
+// (AC-P4.1). The argument of every law is the voltage byte as a double (the engine passes the
+// smoothed voltage byte Vns, R-E16); callers that start from a stored byte go through law::volt.
+// Each function keeps the exact arithmetic the engine used inline.
 #pragma once
 
 #include "jp/constants.h"
 #include "jp/mathfn.h"
+#include "vjp8/types.h"
 
 namespace vjp8::law {
 
 inline double clamp(double x, double lo, double hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
+// ---------------------------------------------------------------- slider laws (R-E16)
+// Pot stage: slider travel x = byte/255 -> wiper voltage u as a fraction of full scale; u(1) = 1.
+inline double potPullUp(double x, double pullUpOhm) {  // wiper pulled up to the pot supply
+  const double rb = k::kPotOhm * x, rt = k::kPotOhm * (1.0 - x);
+  const double rtp = rt * pullUpOhm / (rt + pullUpOhm);
+  return rb / (rb + rtp);
+}
+inline double potBase(double x, double baseOhm) {  // a resistor under the pot
+  return (baseOhm + k::kPotOhm * x) / (baseOhm + k::kPotOhm);
+}
+inline double potLoaded(double x, double baseOhm, double loadOhm) {  // resistor under the pot, wiper loaded to ground
+  const double rb = baseOhm + k::kPotOhm * x, rt = k::kPotOhm * (1.0 - x);
+  const double par = rb * loadOhm / (rb + loadOhm);
+  return par / (rt + par);
+}
+// Control stage (R-E16): the OTA's control current from a common-base PNP whose emitter is fed through
+// a resistor. With x = I R / 5 V and the drive v (fraction of 5 V): v = x + n ln(1 + x/s), n = V_T / 5 V.
+// s makes x = 1 - kOtaVebFull at v = 1.
+inline double otaS() { return (1.0 - k::kOtaVebFull) / (fm::exp(k::kOtaVebFull / k::kOtaSlope) - 1.0); }
+// x(v) by Newton's method on w = ln(1 + x/s): the residual s (e^w - 1) + n w - v is convex and increasing
+// in w, and both start values are above the root, so the steps fall monotonically onto it.
+inline double otaX(double v) {
+  if (v <= 0.0) return 0.0;
+  const double n = k::kOtaSlope, s = otaS();
+  const double wLog = fm::log(1.0 + v / s), wLin = v / n;
+  double w = wLog < wLin ? wLog : wLin;
+  for (int i = 0; i < k::kOtaNewtonSteps; ++i) {
+    const double e = fm::exp(w);
+    w -= (s * (e - 1.0) + n * w - v) / (s * e + n);
+  }
+  // For v below about 5.7e-19, v - n w is rounding noise and can fall just below 0; clamp it.
+  const double x = v - n * w;
+  return x < 0.0 ? 0.0 : x;
+}
+// g(u): 0 at u <= 0, exactly 1 at u >= 1, never negative.
+inline double ota(double u) { return u >= 1.0 ? 1.0 : otaX(u) / (1.0 - k::kOtaVebFull); }
+
+// Voltage byte Vn = 255 u(Bn/255) of patch byte `field` (R-E16). A plain pot returns the byte itself, bit for bit.
+inline double volt(int field, double byte) {
+  switch (field) {
+    case B_ENV1_A: case B_ENV1_D: case B_ENV1_R:
+    case B_ENV2_A: case B_ENV2_D: case B_ENV2_R:
+      return 255.0 * potPullUp(byte / 255.0, k::kPotEnvTimePullUpOhm);
+    case B_LFO_DELAY: return 255.0 * potPullUp(byte / 255.0, k::kPotDelayPullUpOhm);
+    case B_VCO_LFO: return 255.0 * potLoaded(byte / 255.0, k::kPotLfoModBaseOhm, k::kPotLfoModLoadOhm);
+    case B_VCO_ENV: return 255.0 * potBase(byte / 255.0, k::kPotEnvModBaseOhm);
+    default: return byte;
+  }
+}
+
 // ---------------------------------------------------------------- LFO (R-E11)
-inline double lfoRateHz(double b) { return k::kLfoMinHz * fm::pow(k::kLfoRatio, b / 255.0); }  // before ldev
-inline double lfoDelaySec(double b) { return k::kLfoDelayMax * b / 255.0; }
+inline double lfoRateHz(double b) { return k::kLfoMaxHz * fm::exp2(-k::kLfoSpanOct * (1.0 - b / 255.0)); }  // before ldev
+inline double lfoDelaySec(double b) {  // ramp time Td: differential-pair converter, 4 s at slider 10 (R-E11)
+  return k::kLfoDelayMax * (1.0 + fm::exp(k::kLfoDelayExp * (b / 255.0) + k::kLfoDelayVr8Offset)) /
+         (1.0 + fm::exp(k::kLfoDelayExp + k::kLfoDelayVr8Offset));
+}
+inline double lfoDelayGain(double t, double td) { return ota(t < td ? t / td : 1.0); }  // g_delay at time t after the trigger
 
 // ---------------------------------------------------------------- VCO (R-E4, R-E5)
-inline double vcoLfoModOct(double b) { return k::kVcoLfoModOct * (b / 255.0); }  // peak, per unit LFO
-inline double vcoEnvModOct(double b) { return k::kVcoEnvModOct * (b / 255.0); }  // per unit ENV-1
-inline double xmodOct(double b) { return k::kXmodOct * (b / 255.0); }            // per unit VCO-2 output
-inline double pwmDutySpan(double b) { return k::kPwmDutySpan * (b / 255.0); }    // duty above the centre at cv = b/255
+inline double vcoLfoModOct(double b) {  // peak, per unit LFO: g^1.5 (R-E4, D)
+  const double g = ota(b / 255.0);
+  return g > 0.0 ? k::kVcoLfoModOct * fm::pow(g, k::kVcoLfoModExponent) : 0.0;
+}
+inline double vcoEnvModOct(double b) { return k::kVcoEnvModOct * ota(b / 255.0); }  // per unit ENV-1
+inline double xmodOct(double b) { return k::kXmodOctAtFive * ota(b / 255.0) / ota(0.5); }  // per 5 V of VCO-2
+// VCO-2's waveform w2 (R-E5) as its voltage from 0 V, in units of 5 V: saw and pulse run 0..+10 V,
+// sine and noise are +/-5 V (R-E4).
+inline double xmodLevel(int wave2, double w2) { return wave2 == 1 || wave2 == 2 ? w2 + 1.0 : w2; }
+inline double pwmDutySpan(double b) { return k::kPwmDutySpan * ota(b / 255.0); }    // duty above the centre at cv = g(b/255)
 inline double pwmDuty(double b) { return k::kPwmDutyCentre + pwmDutySpan(b); }   // MANUAL duty, no deviation
 inline double vco2RangeSemis(double b) { return fm::roundHalfUp(b * 36.0 / 255.0) - 12.0; }
 inline double fineCents(double b) { return clamp((b - 128.0) * k::kFineCents / 127.0, -k::kFineCents, k::kFineCents); }
 
 // ---------------------------------------------------------------- mixer, HPF (R-E6, R-E7)
-inline double mixVco2(double b) { return b / 255.0; }  // VCO-2 share m; VCO-1 gets 1 - m
-inline double hpfHz(double b) { return k::kHpfMinHz + k::kHpfSpanHz * (b / 255.0); }
+inline double mixVco1(double b) { return ota(1.0 - b / 255.0); }  // VCO-1 gain
+inline double mixVco2(double b) { return ota(b / 255.0); }        // VCO-2 gain
+inline double hpfHz(double b) { return k::kHpfMinHz + k::kHpfSpanHz * ota(b / 255.0); }
 
 // ---------------------------------------------------------------- VCF (R-E8)
 inline double vcfFreqOct(double b) { return k::kVcfSpanOct * b / 255.0; }   // octaves above kVcfBaseHz
 inline double vcfFreqHz(double b) { return k::kVcfBaseHz * fm::exp2(vcfFreqOct(b)); }  // note 60, no modulation
-inline double resK(double b) {
-  const double r = clamp(b / 255.0, 0.0, 1.0);
-  return r > 0.0 ? k::kResMax * fm::pow(r, k::kResExponent) : 0.0;  // before kdev
-}
-inline double vcfEnvOct(double b) { return k::kVcfEnvOct * b / 255.0; }
-inline double vcfLfoOct(double b) { return k::kVcfLfoOct * (b / 255.0); }
-inline double vcfKeyFollow(double b) { return k::kVcfKeyFollowMax * (b / 255.0); }  // octaves per octave
+inline double resK(double b) { return k::kResMax * ota(clamp(b / 255.0, 0.0, 1.0)); }  // before kdev
+inline double vcfEnvOct(double b) { return k::kVcfEnvOct * ota(b / 255.0); }
+inline double vcfLfoOct(double b) { return k::kVcfLfoOct * ota(b / 255.0); }
+inline double vcfKeyFollow(double b) { return ota(b / 255.0) / ota(k::kVcfKeyFollowAt / 255.0); }  // octaves per octave, 1 at 191
 
 // ---------------------------------------------------------------- VCA, envelopes (R-E9, R-E10)
-inline double vcaLevelGain(double b) { return b / 255.0; }  // before kVcaConstant
+inline double vcaLevelGain(double b) {  // before kVcaConstant: biased input network, knee near byte 2 (R-E9)
+  if (b >= 255.0) return 1.0;
+  return otaX(k::kVcaLevelScale * (b / 255.0) + k::kVcaLevelBias) / otaX(k::kVcaLevelScale + k::kVcaLevelBias);
+}
 inline double envAttackSec(double b) { return k::kEnvAttackMin * fm::pow(k::kEnvAttackRatio, b / 255.0); }
 inline double envDecaySec(double b) { return k::kEnvDecayMin * fm::pow(k::kEnvDecayRatio, b / 255.0); }  // D and R
 inline double envSustain(double b) { return b / 255.0; }
+inline double vcaEnvGain(double e2) { return e2 > k::kVcaEnvThreshold ? (e2 - k::kVcaEnvThreshold) / (1.0 - k::kVcaEnvThreshold) : 0.0; }
+inline double tremGain(double depth, double gDelay, double lfo) {  // full wave with an offset (R-E9)
+  return 1.0 - depth * (k::kTremOffset - gDelay * lfo) / (1.0 + k::kTremOffset);
+}
 
 // ---------------------------------------------------------------- performance (R-E12, R-E13, R-A4, R-E3)
 inline double volumeGain(double b) { return (b / 255.0) * (b / 255.0); }
@@ -61,7 +128,9 @@ inline double bendVcoCents(double b) { return k::kBendVcoMaxCents * (b / 255.0);
 inline double bendVcfOct(double b) { return k::kVcfBendOct * (b / 255.0); }
 inline double padVcoOct(double b) { return k::kPadVcoOct * (b / 255.0); }  // peak, per unit LFO, pad fully up
 inline double padVcfOct(double b) { return k::kVcfPadOct * (b / 255.0); }
-inline double padRiseSec(double b) { return k::kPadRiseMax * b / 255.0; }
+inline double padTaper(double x) { return (fm::pow(k::kPadTaperBase, x) - 1.0) / (k::kPadTaperBase - 1.0); }
+inline double padTauSec(double b) { return (k::kPadRiseSeriesOhm + k::kPadRisePotOhm * padTaper(b / 255.0)) * k::kPadRiseFarad; }
+inline double padRiseSec(double b) { return 3.0 * padTauSec(b); }  // tooltip: time to 95 %
 inline bool portaBypassed(double b) { return b == 0.0; }
 inline double portaTauSec(double b) { return k::kPortaTauMin * fm::pow(k::kPortaTauRatio, b / 255.0); }
 

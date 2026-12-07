@@ -1,6 +1,6 @@
 # VJP8 — Product Spec
 
-Dec 4, 2026 · Marco Funk · v1.3
+Dec 6, 2026 · Marco Funk · v1.5
 
 This is the single source of truth for building VJP8. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
 
@@ -21,14 +21,14 @@ Every engine constant in §7 carries a provenance, and the provenance decides wh
 | --- | --- | --- |
 | Architecture | 8 voices on 4 boards; two halves (Upper voices 1–4, Lower 5–8), each with its own LFO, noise source and patch control voltages; one key CV per VCO | — |
 | Key CV, tuning | 1 V/octave, lowest key 1 V; auto-tune fits a line through measurements at 3 V and 8 V per VCO; 14-bit DAC over 10 V (12-bit on early units); analog portamento as a one-pole lag per VCO | size of VCO scale, offset and high-frequency errors; portamento time range |
-| VCO | saw-core, 10 Vp-p; VCO-1 triangle/saw/pulse/square, 16′–2′; VCO-2 sine/saw/pulse/noise, 16′–2′ in semitones, ±50 cents fine, LOW FREQ; hard sync (VCO-1 master); cross-mod is exponential FM by VCO-2's selected waveform, 3 octaves at slider 5; pulse space 30 µs at middle C at full PWM; ENV-1 to pitch 3 octaves; LFO to pitch 2-octave swing | waveform polarities, LOW FREQ frequency, bipolar cross-mod, PWM mapping in LFO and ENV-1 modes |
+| VCO | saw-core, 10 Vp-p; VCO-1 triangle/saw/pulse/square, 16′–2′; VCO-2 sine/saw/pulse/noise, 16′–2′ in semitones, ±50 cents fine, LOW FREQ; hard sync (VCO-1 master); cross-mod is exponential FM by VCO-2's selected waveform, DC-coupled, +3 octaves at slider 5 for a held-high square (saw and pulse run 0…+10 V, so they modulate upward only); pulse space 30 µs at middle C at full PWM; ENV-1 to pitch 3 octaves; LFO to pitch 2-octave swing at slider 10 | waveform polarities, LOW FREQ frequency, PWM mapping in LFO and ENV-1 modes, VCO LFO MOD curve (g^1.5) |
 | Mix, HPF | two-OTA crossfade; one-pole OTA high-pass with a tap that feeds the resonance compensation | HPF range and law, noise level |
-| VCF | IR3109, four stages 68 kΩ / 560 Ω / 240 pF; input through 150 kΩ; −12 dB output is stage 2 of the same resonant four-stage loop; resonance loop AC-coupled at 3.4 Hz; cutoff span 8.97 octaves; 442 Hz at slider 4; ENV MOD 6 octaves; key follow 0–120 % about middle C; **no self-oscillation** | resonance law and maximum, compensation strength, LFO and bender depths |
-| VCA | BA662 OTA, ENV-2 × LEVEL; 3 Vp-p voice output for a 10 Vp-p square; LFO MOD switch 0–3 | tremolo depths |
-| Envelopes | two IR3R01 per voice; A 1 ms–5 s, D and R 1 ms–10 s; key follow shortens A, D, R with pitch, with a duty that is linear in the key voltage | slider-to-time law, attack shape, key-follow amount |
-| LFO | one per half; sine, falling saw, square, random; 0.05–40 Hz; delay 0–4 s | slider law, delay fade, random distribution |
+| VCF | IR3109, four stages 68 kΩ / 560 Ω / 240 pF; input through 150 kΩ; −12 dB output is stage 2 of the same resonant four-stage loop; resonance loop AC-coupled at 3.4 Hz; cutoff span 8.97 octaves; 442 Hz at slider 4; ENV MOD 6 octaves; key follow 1:1 at slider 7.5 by calibration (0–140 %) about middle C; **no self-oscillation** | resonance maximum, compensation strength, LFO and bender depths |
+| VCA | BA662 OTA, ENV-2 × LEVEL; 3 Vp-p voice output for a 10 Vp-p square; LFO MOD switch 0–3, full-wave with an offset, relative depths 0.234 : 0.532 : 1; shut below about 6 % of the envelope | tremolo full depth and polarity, envelope threshold value |
+| Envelopes | two IR3R01 per voice; A 1 ms–6 s (calibration: ATTACK 10 = 6 s), exponential in the time voltage; key follow shortens A, D, R with pitch, with a duty that is linear in the key voltage | attack shape, key-follow amount, D and R maxima (12 s, scaled with the attack) |
+| LFO | one per half; sine, falling saw, square, random; exponential rate over 9.8 octaves, 30 Hz at slider 10 by calibration (0.034–30 Hz); delay time from a differential-pair exponential converter, 4 s at slider 10, 12.5 octaves, the LFO fading in along the delay ramp | delay converter balance (0.68 ms at slider 0), onset threshold, random distribution |
 | Assign, arpeggio | Solo (low-note priority), Unison, Poly 1, Poly 2; Dual / Split / Whole; arpeggio Up / Down / U&D / Random, 1–4 octaves, 1–20 Hz, order as played, up to 8 notes; Hold | details the manual leaves open (unison spread, random algorithm, gate length) |
-| Panel, memory | complete control inventory and legends; 64 patches (11–88), 8 patch presets, 4-digit display; all pots 10 kΩ linear read at 8 bits | slider laws (identity), colours not named in the manual |
+| Panel, memory | complete control inventory and legends; 64 patches (11–88), 8 patch presets, 4-digit display; all pots 10 kΩ linear read at 8 bits; nine of them loaded by resistors; depths and levels set through OTA control stages, each a common-base transistor fed through a resistor, with a soft knee near 0.6 V (R-E16) | no firmware table between pot and voltage; the position of the knee; colours not named in the manual |
 
 The engine is built "exact where Roland is exact, parametric where the record is soft". Every D constant is a single named value in `core/jp/constants.h`, so a later measurement replaces it without touching logic.
 
@@ -40,6 +40,10 @@ The engine is built "exact where Roland is exact, parametric where the record is
 2. **Key CV span.** The 1–9 V key CV (key numbers 0–96) covers the 61 keys plus three octaves of arpeggio transposition. Range, fine tune, master tune and all modulation are separate analog voltages summed at each VCO.
 3. **Resonance.** The original does not self-oscillate at RES 10. The calibration turns the resonance trimmer fully up (or uses a factory-only switch) to force oscillation, and a hardware replica of this filter states that the original did not self-oscillate. Gap 5 of the notes ("self-oscillation just at 10") is replaced by R-E8.
 4. **Cutoff range.** Only the span (8.97 octaves) and the tuning point (442 Hz at slider 4) are binding. The 50 Hz and 25 kHz scope readings were taken with trimmers and sliders moved for convenience and are not end points.
+
+**v1.4 (Dec 5, 2026).** A review against the service-note schematics (`docs/sn-review-2026-12-05.md`) replaced the identity slider law of v1.3 by the two-stage law of R-E16 and corrected R-E1 and R-E4 to R-E12: LFO range, smoothing, delay and random wave; half-wave tremolo; VCA envelope threshold; resonance law; cross-mod slope; pad rise. The stored byte is still the slider's travel, so files, state and host parameters are unchanged.
+
+**v1.5 (Dec 6, 2026).** A second pass over the service manual (`docs/sn-review-2026-12-05.md`, section "Second pass") corrected R-E1 (LFO rate smoothing 0.25 ms; envelope times not smoothed), R-E4 (cross mod from 0 V: saw and pulse modulate upward only), R-E9 (full-wave tremolo with an offset; VCA LEVEL through its biased input network), R-E10 (envelope maxima 6 s and 12 s from the calibration), R-E11 (differential-pair delay converter, 0.68 ms at slider 0) and R-E16 (soft knee of the control stage). The owner decided two calibration anchors, ATTACK 10 = 6 s (R-E10, calibration ¶20) and VCF key follow 1:1 at slider 7.5 (R-E8, calibration ¶13), and one deviation, a VCO LFO MOD depth of g^1.5 (R-E4, D). Files, state and host parameters are unchanged.
 
 Sources are listed in §15.5.
 
@@ -149,7 +153,7 @@ A patch is 24 bytes plus 14 switch fields, in panel order from left to right. By
 | W12 | ENV-1 polarity | 0 normal, 1 inverted |
 | W13 | ENV-2 key follow | 0 off, 1 on |
 
-A switch field outside its range is read as 0. The hardware's panel pots are linear and are read, stored and sent to the voice at 8 bits; VJP8 treats the byte as the control voltage (D: no firmware table between pot and voltage), so every slider law in §7.1 is the law of the analog circuit it drives.
+A switch field outside its range is read as 0. The hardware's panel pots are linear and are read, stored and sent to the voice at 8 bits. In VJP8 the byte is the slider's travel: byte/255 is the position x of R-E16, which turns it into the control voltage (the pot stage) and, for depths and levels, into a control current (the control stage). No firmware table is assumed between pot and voltage (D).
 
 ### 4.2 Patch preset
 
@@ -489,7 +493,7 @@ The sound-engine rules define what VJP8 sounds like; the engine tests in §13.1 
 
 - The engine runs at the host sample rate; supported and tested host rates are 44.1–192 kHz (below 44.1 kHz it runs, with every filter corner clamped to 0.45 × its rate, untested). The voice path (R-E4 to R-E9) runs at 2× or 4× oversampling (Settings) with a half-band decimator of ≥ 100 dB stop-band attenuation; the output stage runs at the host rate.
 - LFOs, delay and pad gains, the lever, key-CV lags and all modulation sums are computed at each control step and linearly interpolated per sample. Envelopes are computed per host-rate sample. Values computed per control step or per host-rate sample are linearly interpolated to the oversampled rate where the voice path uses them. Cross-modulation and sync are computed per oversampled sample.
-- **Control-voltage smoothing.** The hardware refreshes each patch voltage through a sample-and-hold with an RC filter. Every patch byte is used through a one-pole low-pass on its value, computed per control step: τ = 150 ms for B0 (LFO rate; SCH: 15 kΩ, 10 µF) and τ = 10 ms for all other bytes (SCH: 1 kΩ, 10 µF on most lines; D for the envelope time bytes). B6 (VCO-2 range) and all switch fields are not smoothed. A slot selection therefore moves each voltage over about 10 ms.
+- **Control-voltage smoothing.** The hardware refreshes each patch voltage through a sample-and-hold with an RC filter. Every patch byte is used through a one-pole low-pass on its voltage byte (R-E16), computed per control step: τ = 0.25 ms for B0 (LFO rate; SCH, p.13 and p.46: C9 is 0.47 µF and sees 15 kΩ ∥ the 560 Ω posistor ∥ 27 kΩ ∥ about 245 kΩ = 528 Ω, τ = 0.248 ms; at 44.1–96 kHz this is shorter than a control step, so B0 follows its byte within two control steps) and τ = 10 ms for all other smoothed bytes (SCH: 1 kΩ, 10 µF on most lines). Not smoothed, so they take their new voltage byte at the next control boundary: the six envelope times A, D and R of both envelopes (B16, B17, B19, B20, B21, B23; SCH, both controller boards and p.16: their sample-and-hold outputs go straight to the module, where the IR3R01 time inputs have only series resistors, 22 kΩ, 19 kΩ and 19 kΩ, and no capacitor), B6 (VCO-2 range) and all switch fields. The sustain bytes keep τ = 10 ms. A slot selection therefore moves the smoothed voltages over about 10 ms and changes the envelope times at once.
 - All incoming events (MIDI, commands) take effect at the first control boundary at or after their absolute sample position, so results do not depend on host block size.
 - Latency is the decimator's group delay; `latencySamples()` reports it and the plugin calls `setLatencySamples`. Changing the oversampling acts like `prepare` (voices stop, state kept) and updates the reported latency.
 - Web: an AudioWorklet runs the same `vjp8_core` compiled to WASM at the context's rate; no resampler.
@@ -527,10 +531,10 @@ f  = fi / (1 + τh·fi)          clamped to 0.01 Hz … 0.45 × oversampled rate
 - **fine:** VCO-2 only, `clamp((B7s − 128) × 50/127, −50, +50)` cents (OM ±50). **tune:** master tune in cents (§4.3).
 - **bend:** `1500 × (bend VCO sensitivity/255) × lever` cents, for VCO-1 only if its bend switch is on, for VCO-2 only if its switch is on (SN: the calibration reaches ±1 octave below the slider's maximum; the 1500-cent maximum is D).
 - **Modulation m** (octaves), with d1 = 1 if W1 ∈ {0, 1} and d2 = 1 if W1 ∈ {1, 2}, else 0:
-  - `dv × 1.0 × (B2s/255) × lfo × g_delay` (SN: full LFO MOD is a 2-octave swing);
-  - `dv × 3.0 × (B3s/255) × e1s` (SN: full ENV MOD is 3 octaves; e1s is the signed ENV-1 of R-E10);
+  - `dv × 1.0 × g(B2s/255)^1.5 × lfo × g_delay` (SN: full LFO MOD is a 2-octave swing, ±1200 cents at slider 10, adjustment 22, p.37; pot network of B2 and g: R-E16. The power 1.5 is D, a deliberate deviation from the circuit, which is linear in g: the owner's listening against factory patches (MID STRINGS at 2.0, CHORUS ORGAN at 2.2) puts their vibrato at about ±17 and ±22 cents, which the linear law gives only at 1.3 and 1.4; the power matches both and keeps the knee and the full-scale calibration. Slider 1.5 gives about ±9 cents, 2.0 ±21, 2.2 ±26, 3.0 ±53, 5 ±150 cents);
+  - `dv × 3.0 × g(B3s/255) × e1s` (SN: full ENV MOD is 3 octaves; e1s is the signed ENV-1 of R-E10; pot network of B3 and g: R-E16. Slider 0.7 gives about 0.05 octave, 5 gives 1.39 octaves);
   - `1.0 × (LFO mod VCO sensitivity/255) × lfo × g_pad`, both VCOs, when the LFO mod VCO switch is on (R-E12; depth D);
-  - VCO-1 only: `3.0 × (B5s/255) × w2`, w2 = VCO-2's selected waveform of R-E5 (SN: CROSS MOD at 5 moves VCO-1 by 3 octaves for a 10 Vp-p square; bipolar is D).
+  - VCO-1 only: `1.5 × g(B5s/255)/g(0.5) × c2`, with c2 VCO-2's selected waveform w2 of R-E5 measured from 0 V in units of 5 V: `c2 = w2 + 1` (0…2, that is 0…+10 V) for saw and pulse, `c2 = w2` (±1, ±5 V) for sine and noise (SCH: at the VCO-2 mux, p.15, the saw runs 0…+10 V, the pulse switches between 0 and +10 V, the sine is ±5 V and the noise is AC-coupled through C1, p.14; the cross-mod path, R102A 100 kΩ into OTA IC18A, is DC-coupled; SN: calibration ¶9, p.33, nulls its balance at 0 V input and ¶10 sets VR11 so that a held-high square, +10 V, raises VCO-1 by 3 octaves at slider 5; g: R-E16). So at slider 5 a saw or pulse moves VCO-1 between its own pitch and 3 octaves above it, a sine ±1.5 octaves. Full scale is 6.95 octaves per 10 V; below slider 1.0 it is under 0.03 octave per 10 V.
 - **VCO-2 LOW FREQ** (W6 = 1): the term `(Vv − 3.75)` is replaced by −7.75, so VCO-2 ignores the keyboard and runs at 2.04 Hz at 8′ (1.02 Hz at 16′, 8.18 Hz at 2′) before fine tune and modulation (OM: keyboard-independent low-frequency signals; the frequency is D).
 - lfo is the LFO of the voice's half (R-E11).
 
@@ -545,52 +549,53 @@ f  = fi / (1 + τh·fi)          clamped to 0.01 Hz … 0.45 × oversampled rate
 | Sine (VCO-2) | `cos(2πp)` | SCH: shaped from the triangle; ideal shape D |
 | Noise (VCO-2) | the noise signal of the voice's half (R-E6) | SCH |
 
-- **Pulse width.** `duty = clamp(0.5 + ddev + 0.4921·cv, 0.0079, 0.9921)` for both VCOs, ddev the voice's duty-centre deviation of R-E14 (SN: at full PWM the space is 30 µs at middle C with A = 442 Hz, 0.79 % of the period; OM: slider 0 is a square). cv by PWM mode: MANUAL `B4s/255`; LFO `(B4s/255) × (1 + lfo)/2`, lfo not delayed (OM: the pulse swings from the square to the limit set by the slider and back; mapping D); ENV-1 `(B4s/255) × e1s` (D: with inverted polarity the duty goes below 50 %).
+- **Pulse width.** `duty = clamp(0.5 + ddev + 0.4921·cv, 0.0079, 0.9921)` for both VCOs, ddev the voice's duty-centre deviation of R-E14 (SN: at full PWM the space is 30 µs at middle C with A = 442 Hz, 0.79 % of the period; OM: slider 0 is a square). cv by PWM mode: MANUAL `g(B4s/255)`; LFO `g(B4s/255) × (1 + lfo)/2`, lfo not delayed (OM: the pulse swings from the square to the limit set by the slider and back; mapping D); ENV-1 `g(B4s/255) × e1s` (D: with inverted polarity the duty goes below 50 %). g is the control stage of R-E16 (SCH: voice board TR14A).
 - **Sync** (W5 = 1): at each wrap of VCO-1, VCO-2's phase is set to 0 at the same sub-sample instant (SCH: VCO-1's reset pulse resets VCO-2's integrator). It also applies in LOW FREQ.
-- **Cross-modulation** uses w2 from the previous oversampled sample (D).
+- **Cross-modulation** uses VCO-2's level c2 of R-E4 from the previous oversampled sample (D).
 - **Band-limiting.** Every step and slope discontinuity (resets, pulse and square edges, sync resets of any waveform) is band-limited: with sync and cross-modulation off, at a 96 kHz host rate and 2× oversampling, all alias components of a saw below 20 kHz are more than 70 dB below its fundamental (AC-E5.4). The hardware's ≈1 µs reset time and the notch it leaves on the triangle are not modelled (§12).
 
 **R-E6 Noise and source mix.**
 
 - One noise generator per half (SCH: one selected transistor per module controller), so the four voices of a half share one noise signal. Each host-rate sample is the sum of four draws u/2 (u as in R-E14, so each is uniform in [−0.5, 0.5)) from the half's generator × 0.289 (RMS 0.167; the ±1.0 limit of R-E2 is never reached). Each value is held for the oversampled samples of its host-rate sample (zero-order hold, D).
-- `x = (1 − m)·lv1·w1 + m·lv2·w2`, m = B8s/255 (OM: in direct proportion, equal at centre), w1 and w2 the selected waveforms, lv1 and lv2 the level deviations of R-E14.
+- `x = g(1 − m)·lv1·w1 + g(m)·lv2·w2`, m = B8s/255, g the control stage of R-E16 (SCH: each VCO level is its own OTA with a control stage; OM: equal at centre; that the two stages are driven by the complementary voltages m and 1 − m is D), w1 and w2 the selected waveforms, lv1 and lv2 the level deviations of R-E14. At the centre each gain is 0.43.
 - Then a one-pole DC blocker at 2 Hz (D).
 
-**R-E7 HPF.** One-pole high-pass, `fh = 8 + 3992 × (B9s/255)` Hz (OM: −6 dB/octave, unchanged at LOW; SCH: an OTA integrator in a subtracting loop whose transconductance is linear in its control current; the 8 Hz and 4 kHz end points are D). Implemented as a TPT section at the oversampled rate.
+**R-E7 HPF.** One-pole high-pass, `fh = 8 + 3992 × g(B9s/255)` Hz, g the control stage of R-E16 (OM: −6 dB/octave, unchanged at LOW; SCH: an OTA integrator in a subtracting loop whose transconductance is linear in its control current, which comes through a control stage; a 1 MΩ bias keeps the filter from closing fully, which is the 8 Hz floor; the 8 Hz and 4 kHz end points are D). Implemented as a TPT section at the oversampled rate.
 
 **R-E8 VCF.** Four cascaded OTA integrator stages with a feedback OTA, solved as a zero-delay-feedback system at the oversampled rate.
 
 - **Stage:** `yi' = ω · Vsat · tanh((u(i−1) − yi) / Vsat)`, i = 1…4, `ω = 2π·fc`, **Vsat = 1.27** (SCH: 68 kΩ into 560 Ω divides the stage input by 122; 2·VT = 52 mV; 122 × 52 mV = 6.37 V).
 - **Input and feedback:** `u0 = g_in·x_hpf − k · Vfb · tanh(h / Vfb)`, **Vfb = 0.70** (SCH: the BA662 sees stage 4 through 100 kΩ : 1.5 kΩ; 67.7 × 52 mV = 3.52 V), where h is y4 through a one-pole high-pass at 3.4 Hz (SCH: 0.47 µF and 100 kΩ in the loop). Because of this coupling the feedback does not act at DC: after a step at its input the filter output settles with a slow tail of time constant (1 + k)/(2π × 3.4 Hz), up to 0.22 s. That is the circuit's behaviour, not a defect to remove.
 - **Resonance compensation:** `g_in = 0.4533 × (1 + 0.23·k)` (SCH: the HPF output also feeds the resonance OTA's input; the factor 0.23 is D, taken from the VJN6 model of the same topology).
-- **Resonance law:** `k = 3.8 × (B11s/255)^1.5 × kdev` (D). k stays below 4, so the filter rings and does not self-oscillate (SN: oscillation for calibration needs the trimmer fully up or the factory switch).
+- **Resonance law:** `k = 3.8 × g(B11s/255) × kdev`, g the control stage of R-E16 (SCH: the resonance OTA has the same control stage as the other depths; the maximum 3.8 is D). k stays below 4, so the filter rings and does not self-oscillate (SN: oscillation for calibration needs the trimmer fully up or the factory switch).
 - **Output:** y4 for −24 dB/oct (W8 = 1), y2 for −12 dB/oct (W8 = 0) (SCH: JFET switches select the stage-4 or stage-2 buffer; the feedback always comes from stage 4).
 - **Small-signal responses** (for the tests), with `s = jf/fc` and `a = jf/(jf + 3.4 Hz)` (the coupling of the feedback path): `H24 = g_in / ((1 + s)^4 + k·a)`, `H12 = g_in·(1 + s)^2 / ((1 + s)^4 + k·a)`. The factor a matters: at RES 255 it lowers the peak at 442 Hz by about 1.2 dB, and at the lowest cutoff settings it removes most of the resonance.
 - **Cutoff:**
 
 ```
-fc = 36.80 · 2^( 8.966·F/255 + 6.0·(E/255)·esel + 3.0·(L/255)·lfo·g_delay
+fc = 36.80 · 2^( 8.966·F/255 + 6.0·g(E/255)·esel + 3.0·g(L/255)·lfo·g_delay
                  + 3.0·(mVCF/255)·lfo·g_pad + 3.0·(bVCF/255)·lever
-                 + 1.2·(K/255)·(nk − 60)/12 + cdev/1200 )  Hz
+                 + g(K/255)/g(191/255)·(nk − 60)/12 + cdev/1200 )  Hz
 ```
 
-  clamped to 10 Hz … 0.45 × oversampled rate, with F = B10s, E = B12s, L = B13s, K = B14s; esel = e1s (W9 = 0) or e2 (W9 = 1); mVCF = LFO mod VCF sensitivity, counted only when its switch is on; bVCF = bend VCF sensitivity, counted only when its switch is on; cdev the cutoff deviation of R-E14.
-  - SN: span 8.966 octaves (ratio 500); 442 Hz at slider 4 (byte 102); full ENV MOD is 6 octaves (500 Hz → 32 kHz); key follow is 1:1 at the calibration setting. OM: key follow 0–120 % about middle C.
+  clamped to 10 Hz … 0.45 × oversampled rate, with F = B10s, E = B12s, L = B13s, K = B14s; esel = e1s (W9 = 0) or e2 (W9 = 1); mVCF = LFO mod VCF sensitivity, counted only when its switch is on; bVCF = bend VCF sensitivity, counted only when its switch is on; cdev the cutoff deviation of R-E14. g is the control stage of R-E16 on ENV MOD, LFO MOD and KEY FOLLOW (SCH); the cutoff, pad and bender terms are linear in their bytes.
+  - SN: span 8.966 octaves (ratio 500); 442 Hz at slider 4 (byte 102); full ENV MOD is 6 octaves (500 Hz → 32 kHz); key follow is 1:1 at slider 7.5 (calibration ¶13, p.35: one cycle at C2 becomes four cycles at C4), so the key-follow term is normalised by g(191/255) and its full scale is 1/g(191/255) = 1.40 (0–140 % about middle C). The printed specification's 0–120 % (p.1) is superseded.
   - D: 36.80 Hz follows from the two SN values with the key-follow term at zero; LFO, pad and bender depths of 3 octaves.
 
-**R-E9 VCA.** `out = y × 0.662 × e2 × (B15s/255) × trem × gdev × vel`.
+**R-E9 VCA.** `out = y × 0.662 × ge(e2) × gL(B15s/255) × trem × gdev × vel`.
 
-- e2 is ENV-2 (R-E10). The gain is linear in the envelope (SCH: BA662 control current from ENV-2 × LEVEL).
-- `trem = 1 − d × g_delay × (1 − lfo)/2`, d = 0, 0.3, 0.6, 1.0 for W10 = 0…3 (OM: three progressively deeper levels; values D).
+- LEVEL reaches the control stage of R-E16 through a biased input network: `gL(u) = x(0.9622·u + 0.1134)/x(1.0756)`, x the control-stage current of R-E16 and u = B15s/255; gL = 1 exactly at byte 255 (SCH, p.13 and p.46: the LEVEL sample-and-hold feeds the line through R91 22 kΩ, with C14 0.47 µF; R92 560 kΩ pulls the line to +15 V; the line drives the emitter of TR17 through R212 10 kΩ. Its Thevenin voltage is 0.962·V + 0.567 V, so the knee lies at about 0.03 V, 0.7 % of the travel, byte 2). LEVEL acts over its whole travel: byte 128 is 0.498 (−6.1 dB), byte 30 0.116, and at byte 0 about 1 % (0.0098, −40.2 dB) remains (D: the residual follows from the soft knee and is not measured).
+- e2 is ENV-2 (R-E10) and `ge(e2) = max(0, e2 − 0.06)/0.94` (SCH: ENV-2, 0–10 V, drives the VCA's control transistor, which is off below about 0.6 V; the value 0.06 and the linear law above it are D). Attacks therefore start slightly late and releases end slightly early. A voice is still free only when ENV-2 is below 0.001 with the gate off (§2).
+- `trem = 1 − d × (1.427 − g_delay × lfo)/2.427`, d = 0, 0.234, 0.532, 1.0 for W10 = 0…3 (SCH, p.13 and revised board p.46: IC13 sums the delayed LFO through R119 390 kΩ and −15 V through R117 820 kΩ with R118 12 kΩ in feedback, so its output follows the whole LFO with an offset, 0.22 V against a swing of ±0.154 V, a ratio of 3 × 390/820 = 1.427; D15 across R118 never conducts for a ±5 V LFO, so nothing is rectified; the three switch positions pass the signal through 47 kΩ + 180 kΩ and 2 × (47 kΩ + 470 kΩ), shunted by TR18–TR20, for relative depths 0.234 : 0.532 : 1. OM: three progressively deeper levels. D: that position 3 takes the level to 0 at the LFO's negative peak, and that the negative half is the deeper one; the op-amp drawings do not settle either). The offset is not delayed: with the switch on, the level drops to 1 − 0.588 d at once (0.86, 0.69, 0.41) and the LFO swings it between 1 − d and 1 − 0.176 d.
 - vel = 1, or `(velocity/127)^0.5` with Velocity → VCA on, using the note-on velocity of the key the voice is playing (for an arpeggio step, the velocity of the listed key).
 
-**R-E10 Envelopes.** Two per voice. Sustain S = byte/255. Times from the smoothed bytes, x = byte/255:
+**R-E10 Envelopes.** Two per voice. Sustain S = byte/255. Times from the voltage bytes, which are not smoothed (R-E1; R-E16: the A, D and R pots have the 4.7 kΩ pull-up), u = Vn/255:
 
 | | Attack | Decay | Release |
 | --- | --- | --- | --- |
-| T(x) | `0.001 × 5000^x` s (1 ms…5 s) | `0.001 × 10000^x` s (1 ms…10 s) | `0.001 × 10000^x` s |
+| T(u) | `0.001 × 6000^u` s (1 ms…6 s) | `0.001 × 12000^u` s (1 ms…12 s) | `0.001 × 12000^u` s |
 
-(End points SN; the exponential law is D.)
+(Attack end points SN: calibration ¶20, p.36, trims VR22, the envelope total-time trimmer, so that ATTACK 10 with D, S and R at 0 takes 6 s from gate-on to the end of the attack; the printed 5 s and 10 s are superseded. Decay and release reach 12 s: D, scaled with the attack because the one trimmer scales all three times. The exponential law is SCH: the IR3R01 time inputs are fed through a posistor-compensated exponential converter. With the pull-up, slider 5 gives 355 ms attack and 566 ms decay.)
 
 - **Shape** (per sample): attack charges toward 1.5 with τA = TA / ln 3 and ends when the level reaches 1.0 (D, the IR3R01 model of VJN6); decay `e' = (S − e)/τD`, τD = TD/5; release `e' = −e/τR`, τR = TR/5 (D: a slider time is five time constants).
 - **Key follow** (W11 for ENV-1, W13 for ENV-2): TA, TD and TR are multiplied by `1 / (1 + (clamp(nk, 36, 132) − 36)/60)`: 1.0 at the lowest key, 0.5 at the highest (OM: shorter with higher pitch; SCH: the modulating duty is linear in the key voltage; the amount is D).
@@ -601,15 +606,15 @@ fc = 36.80 · 2^( 8.966·F/255 + 6.0·(E/255)·esel + 3.0·(L/255)·lfo·g_delay
 
 **R-E11 LFO.** One per half, free-running from `prepare()` with phase φ ∈ [0, 1) starting at 0.
 
-- **Rate:** `f = 0.05 × 800^(B0s/255) × ldev` Hz (SN: 0.05–40 Hz; exponential law D).
-- **Waveforms** (all −1…+1; SCH: all 10 Vp-p): sine `sin(2πφ)`; saw `1 − 2φ` (OM: inverted sawtooth); square +1 for φ < 0.5, else −1; random: a value held for one cycle, drawn uniformly from [−1, 1) from the half's random generator, the first at `prepare()` and the next at each phase wrap (SCH: sample-and-hold of noise clocked by the LFO; distribution D).
-- **Delay.** Dt = 4 s × B1s/255 (SN: 0–4 s). With t the time since the half's last trigger: `g_delay = 0` for t < Dt, then `min(1, (t − Dt)/0.2 s)` (D: linear fade); while the stored byte B1 is 0, g_delay is 1 at all times. After `prepare()` and before the first trigger g_delay is 1. A trigger is: for a pool that the arpeggio does not play, a gate-on in the half's pool at a moment when no voice of that pool has its gate on; for an arpeggio pool, the note list becoming non-empty (the steps that follow do not trigger). In WHOLE both halves' delay generators are triggered together.
+- **Rate:** `f = 30 × 2^(−9.8 × (1 − B0s/255)) × ldev` Hz: 0.0337 Hz at slider 0, 1.02 Hz at 5, 30 Hz at 10 (SN: the calibration sets 3 cycles in 100 ms at RATE 10; SCH: an exponential converter with a posistor, whose input divider gives 9.8 octaves over the slider. The 40 Hz of the printed specification is not a calibration value).
+- **Waveforms** (all −1…+1; SCH: all 10 Vp-p): sine `sin(2πφ)`; saw `1 − 2φ` (OM: inverted sawtooth); square +1 for φ < 0.5, else −1; random: a value held for one cycle, `clamp(0.433 × (u1 + u2 + u3 + u4), −1, 1)` with four successive draws u of the half's random generator (R-E14), the first value at `prepare()` and the next at each phase wrap (SCH: sample-and-hold of the noise generator clocked by the LFO, so the values are roughly Gaussian; the scale, a standard deviation of 0.5, and the clip are D; the pink noise of later units with VCO-2 in LOW is not modelled).
+- **Delay.** The delay time is `Td = 4 s × (1 + e^(9.369·u))/(1 + e^9.369)`, u = B1s/255 (SN: 4 s at slider 10, calibration step 21, p.37; SCH, revised board p.46: the delay voltage, from a pot with a 6.8 kΩ pull-up (R-E16), reaches one base of the matched PNP differential pair TR25 (tail R147 8.2 kΩ to +15 V, other base grounded) through R148 11 kΩ into the 560 Ω posistor, 0.242 V = 9.369 V_T at slider 10; the pair's output current `I_tail/(1 + e^(V/V_T))` charges the timing capacitor. So Td is exponential near the top, 13.5 octaves per unit of u, and flattens near slider 0, where the pair is balanced: 12.5 octaves in all, 0.68 ms at slider 0, 132 ms at slider 5. D: the offset trimmer VR8 at balance; its ±18 mV range gives 11.9–12.9 octaves). With t the time since the half's last trigger, the ramp is `r = min(1, t/Td)` and `g_delay = g(r)`, g the control stage of R-E16 (SCH: the ramp drives the control transistor of the LFO's OTA, so the LFO fades in along the ramp; the knee position is D): 0 at the trigger, below 0.001 until t = 0.093 Td, 0.016 at 0.12 Td, within 0.006 of `(t/Td − 0.12)/0.88` from 0.2 Td, and 1 from t = Td. There is no setting without a delay: slider 0 is a 0.68 ms ramp. After `prepare()` and before the first trigger g_delay is 1. A trigger is: for a pool that the arpeggio does not play, a gate-on in the half's pool at a moment when no voice of that pool has its gate on; for an arpeggio pool, the note list becoming non-empty (the steps that follow do not trigger). In WHOLE both halves' delay generators are triggered together.
 - g_delay applies to VCO LFO MOD, VCF LFO MOD and VCA LFO MOD (OM); it does not apply to PWM or to the pad path.
 
 **R-E12 Bender and pad.**
 
 - **Lever:** −1…+1. MIDI pitch bend v = 0…16383 → `clamp((v − 8192)/8191, −1, 1)`.
-- **Pad gain g_pad:** the pad is held while any of its sources holds it: the mouse or Enter (§5.2), key 3, or a last received CC1 value ≥ 64. While it is held, g_pad rises linearly from 0 to 1 over `3 s × rise/255`, starting when the first source presses (immediately 1 when rise = 0; OM: rise time from immediate to its maximum, the 3 s maximum is D); it is 0 once the last source has released. The pad path uses each half's own LFO at full level.
+- **Pad gain g_pad:** the pad is held while any of its sources holds it: the mouse or Enter (§5.2), key 3, or a last received CC1 value ≥ 64. While it is held, `g_pad = 1 − e^(−t/τ)`, with t the time since the first source pressed and `τ = (3.3 kΩ + 500 kΩ × A(rise/255)) × 2.2 µF`, `A(x) = (32.11^x − 1)/31.11` (SCH: the pad switch charges 2.2 µF through 3.3 kΩ and the 500 kΩ audio-taper rise-time pot, and that voltage sets the gain of the pad's VCAs; the taper, 15 % at the centre, is D). τ runs from 7.3 ms at rise 0 to 1.11 s at rise 255, so the gain reaches 95 % after 22 ms to 3.3 s. It is 0 once the last source has released. The pad path uses each half's own LFO at full level.
 
 **R-E13 Output stage.** `U` = sum of voices 1–4, `L` = sum of voices 5–8. Balance gains from the balance value v: in SPLIT and DUAL `gL = min(1, (255 − v)/127)`, `gU = min(1, v/128)`; in WHOLE both are 1 (OM: inoperative in WHOLE). Routing MIX: left = right = `0.210 × (gU·U + gL·L)`. Routing SPLIT: left = `0.210 × gL·L`, right = `0.210 × gU·U` (the hardware's separate Upper and Lower outputs). Then the master volume gain (§4.3) and a hard clip to ±1.0. A mono host bus gets (left + right)/2. Eight in-phase voices at full level reach −6 dBFS; master volume is the remedy for clipping.
 
@@ -638,6 +643,23 @@ fc = 36.80 · 2^( 8.966·F/255 + 6.0·(E/255)·esel + 3.0·(L/255)·lfo·g_delay
 Values are fixed between computune passes; there is no slow drift (§12). A change of the Voice variation setting acts like `prepare()`: voices stop, state is kept, all generators reseed, the deviations are redrawn at the new setting and computune runs its two passes.
 
 **R-E15 Real-time safety.** No allocation, locks, logging or exceptions inside `render()` or `midi()`. Every recursive float path (filters, envelopes, lags) adds a 1e−20 DC offset to its state update, + on even and − on odd control steps of the absolute counter, which keeps values out of the subnormal range without flush-to-zero. Host block sizes 1–8192 are accepted; n = 0 is a no-op; blocks larger than the prepared maximum are processed in chunks.
+
+**R-E16 Slider laws: pot stage and control stage.** A patch byte is a slider's travel, x = byte/255. Two analog layers stand between it and the sound (SCH: panel boards C and D, module controller, voice boards).
+
+- **Pot stage.** The panel pots are 10 kΩ linear between the pot supply and ground. Nine are loaded by resistors, so their wiper voltage u, as a fraction of full scale, is not x. With `Rb = 10k·x`, `Rt = 10k·(1 − x)` and `a‖b = a·b/(a + b)`:
+
+  | Byte | Network (SCH) | u(x) |
+  | --- | --- | --- |
+  | B1 LFO delay | 6.8 kΩ from the wiper to the pot supply | `Rb / (Rb + Rt‖6.8k)` |
+  | B2 VCO LFO mod | 560 Ω under the pot, 4.7 kΩ from the wiper to ground | `((560 + Rb)‖4.7k) / (Rt + (560 + Rb)‖4.7k)` |
+  | B3 VCO ENV mod | 560 Ω under the pot | `(560 + Rb) / 10560` |
+  | B16, B17, B19, B20, B21, B23 (A, D, R of both envelopes) | 4.7 kΩ from the wiper to the pot supply | `Rb / (Rb + Rt‖4.7k)` |
+  | every other byte | none | `x` |
+
+  u(1) = 1 for all of them (SN: the panel amplifier is trimmed so that full scale reads 5.000 V). Reference values: 4.7 kΩ pull-up u(0.5) = 0.674; 6.8 kΩ pull-up u(0.5) = 0.634; B2 u(0) = 0.048 and u(0.5) = 0.337; B3 u(0) = 0.053. The **voltage byte** of a patch byte is `Vn = 255·u(Bn/255)`; for an unloaded pot it is the byte itself.
+- **Use.** Wherever §7.1 reads a patch byte (Bn, or Bns for the smoothed value of R-E1) it reads the voltage byte: the engine forms Vn at each control step and R-E1 smooths Vn. Tooltips (R-P4) show the engine value of the stored byte's voltage byte. Files, state, host parameters, MIDI and the panel carry the travel byte. VJP8 does not re-quantise u to 8 bits (D).
+- **Control stage.** Each depth and level named below is set by an OTA whose control current comes from a common-base PNP transistor (2SA1015) whose emitter is fed from the 0–5 V parameter voltage through a resistor (SCH: for example TR21 with R116 22 kΩ + VR6). The emitter current solves `V = I·R + V_T·ln(1 + I/I_s)`: there is no hard threshold; the current rises smoothly through a knee near 0.6 V and is nearly linear above it. With u = Vns/255 the drive is v = u (in units of 5 V), and the normalised current x = I·R/5 V solves `v = x + n·ln(1 + x/s)`, `n = V_T/5 V = 0.0051704` (V_T = 25.852 mV at 300 K), `s = (1 − β)/(e^(β/n) − 1)`, so that x = 1 − β at v = 1. Then `g(u) = x(u)/(1 − β)`, 0 for u ≤ 0 and exactly 1 for u ≥ 1, so every full-scale value keeps its calibration. **β = 0.1276417** (D: the base-emitter voltage at full-scale current, 0.638 V, placed so that g(0.5) = 0.38/0.88, the value of a hard knee at θ = 0.12; from u = 0.2 up g stays within 0.006 of `(u − 0.12)/0.88`). Reference values: g(0.05) = 3·10⁻⁷, g(0.1) = 0.0029, g(0.12) = 0.0158, g(0.2) = 0.0968, g(0.5) = 0.4318. g is computed by 8 Newton steps on `w = ln(1 + x/s)` starting at `min(ln(1 + v/s), v/n)`, then `x = v − n·w`, clamped to ≥ 0 because below v ≈ 6·10⁻¹⁹ that difference is rounding noise and can fall just below 0 (the residual is convex and increasing in w and both start values lie above the root, so the steps converge from above; the same operations on every platform, §9.4). g applies to VCO LFO MOD (raised to the power 1.5 there, R-E4), VCO ENV MOD, PULSE WIDTH MOD, CROSS MOD, both SOURCE MIX gains, HPF, RES, VCF ENV MOD, VCF LFO MOD, VCF KEY FOLLOW and VCA LEVEL (each rule gives its formula; VCA LEVEL reaches its stage through a biased input network, R-E9) and to the LFO delay ramp (R-E11). On a plain pot g is below 0.001 for bytes 0–23 and 0.014 at byte 30.
+- Performance controls (§4.3) have plain pots and no control stage; the pad's rise-time pot has an audio taper (R-E12).
 
 ### 7.2 Voice assignment
 
@@ -722,11 +744,11 @@ A CC that changes a patch field is an external change (R-S2). Changing the recei
 | Control | Engine value in the tooltip |
 | --- | --- |
 | LFO RATE, DELAY TIME | Hz; s |
-| VCO LFO MOD, ENV MOD, CROSS MOD | ± cents; + octaves; ± octaves |
-| PULSE WIDTH MOD | duty % at cv = B4/255 |
+| VCO LFO MOD, ENV MOD, CROSS MOD | ± cents; + octaves; octaves per 10 V of VCO-2 (the shift of a full saw or pulse; a sine swings ± half of it) |
+| PULSE WIDTH MOD | duty % at cv = g(B4/255) |
 | VCO-2 RANGE | v shown and typed as semitones `-12`…`+24`; engine value the same, with `16'`, `8'`, `4'`, `2'` at −12, 0, +12, +24 |
 | VCO-2 FINE TUNE, MASTER TUNE | v shown and typed in cents, one decimal, −50.0…+50.0 |
-| SOURCE MIX | `VCO-1 ‹a› % · VCO-2 ‹b› %` |
+| SOURCE MIX | `VCO-1 ‹a› % · VCO-2 ‹b› %`, the two gains of R-E6 |
 | HPF, VCF CUTOFF | Hz (VCF at note 60, no modulation) |
 | RES | k, two decimals |
 | VCF ENV MOD, LFO MOD | octaves, signed for LFO |
@@ -737,7 +759,7 @@ A CC that changes a patch field is an external change (R-S2). Changing the recei
 | BALANCE | v shown as `L ‹n› %` with n = round((128 − v) × 100/128) for v < 128, `CENTER` at 128, `U ‹n› %` with n = round((v − 128) × 100/127) for v > 128; engine value the same |
 | ARPEGGIO RATE | steps/s |
 | BEND VCO, BEND VCF, LFO MOD VCO, LFO MOD VCF | ± cents; ± octaves; ± cents; ± octaves |
-| LFO MOD RISE TIME, PORTAMENTO | s; time constant in ms or s (`off` at 0) |
+| LFO MOD RISE TIME, PORTAMENTO | time to 95 % (3τ of R-E12) in ms or s; time constant in ms or s (`off` at 0) |
 
 Formats: times under 1 s in ms without decimals, others in s with two decimals; Hz with three significant digits; dB and cents with one decimal and a sign; octaves with two decimals; % as integers. Tooltips use the stored byte, not the smoothed one.
 
@@ -815,7 +837,7 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 
 ### 7.9 Licensing and branding
 
-**R-L1 JUCE licence.** JUCE 9 **Starter** (free) applies only while the licensee's revenue or funding over the previous 12 months is at most $20,000. VJP8 is a personal project owned by Marco Funk. If the cap is exceeded, the options are JUCE Indie or relicensing VJP8 under the AGPLv3. The JUCE EULA forbids combining JUCE with anything that would force JUCE under an open-source licence, so nothing GPL or AGPL is ever linked or shipped.
+**R-L1 JUCE licence.** JUCE 9 **Starter** (free) applies only while the licensee's revenue or funding over the previous 12 months is at most $20,000. VJP8 is a personal project owned by Marco Funk. If the cap is exceeded, the options are JUCE Indie or relicensing VJP8 under the AGPLv3. The JUCE EULA forbids combining JUCE with anything that would force JUCE under an open-source licence, so nothing GPL or AGPL is ever linked or shipped. VJP8's own code is under the MIT licence (`LICENSE`, shipped in every package); MIT puts no terms on JUCE, so it fits the Starter EULA, and it stays compatible with the AGPLv3 fallback.
 
 **R-L2 Sources.**
 
@@ -870,7 +892,7 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 | WRITE a patch preset while a half is Manual | The preset stores that half's current slot (the last slot it was loaded from). |
 | Recalling a patch preset whose slots were overwritten | The current contents of those slots load. |
 | LOWER controls in WHOLE | PANEL MODE LOWER is disabled; `l_` host parameters change the Lower edit buffer silently. |
-| Slot selection while a note sounds | The voice takes the new patch over about 10 ms, without retrigger. |
+| Slot selection while a note sounds | The voice takes the new patch over about 10 ms (the smoothed voltages; the envelope times change at once), without retrigger. |
 | TUNE while notes sound | Pitches move to the new tuning at the next control boundary. |
 | Key CV resolution changed | Takes effect at the next control boundary; no computune pass is run. |
 | Voice variation changed | Acts like `prepare()` (R-E14): voices stop and computune runs. |
@@ -901,7 +923,7 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 
 ```cmake
 juce_add_plugin(VJP8
-    PRODUCT_NAME "VJP8"  PLUGIN_NAME "VJP8"  VERSION 0.1.0
+    PRODUCT_NAME "VJP8"  PLUGIN_NAME "VJP8"  VERSION 0.1.1
     COMPANY_NAME "Marco Funk"  COMPANY_COPYRIGHT "© 2026 Marco Funk"
     BUNDLE_ID com.marcofunk.vjp8
     PLUGIN_MANUFACTURER_CODE Mfnk  PLUGIN_CODE Vjp8
@@ -1013,7 +1035,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 **Where criteria run.** The build environment is taken to be Linux x64; if it is macOS or Windows, that system's criteria move from the CI list to the local list.
 
 - **Local** (must pass in the build environment): every core criterion natively and under WASM; AC-E1.3 for Linux native and WASM, which must match each other bit for bit; AC-PL1 for VST3 under xvfb; every Playwright criterion in Chromium and WebKit; every Vitest criterion; AC-L, AC-B1 for Ubuntu and emcc, AC-B2; the §9.1 benchmarks, with their numbers reported.
-- **CI only:** the macOS and Windows builds and their test runs; AU and its pluginval run; the cross-OS comparison of AC-E1.3; the thresholds of AC-N1.1, which are defined for the GitHub runner. These must pass in CI, which runs them on the pull request from `develop` into `main` (§15.1), where the CI can be run. Where it cannot, the workflows are still written, and REPORT.md lists each such criterion as not run, with the reason.
+- **CI only:** the macOS and Windows builds and their test runs; AU and its pluginval run; the cross-OS comparison of AC-E1.3; the thresholds of AC-N1.1, which are defined for the GitHub runner. These must pass in CI, which runs them on the release pull request into `main` (§15.1), where the CI can be run. Where it cannot, the workflows are still written, and REPORT.md lists each such criterion as not run, with the reason.
 - A criterion that needs something the build environment lacks (for example audio output in headless WebKit) runs every part it can; the missing part is listed in REPORT.md in the same way. A criterion is never reported as passed when it did not run, and none is silently skipped.
 
 **Test patch.** Where a criterion says "test patch": the INIT patch (R-P6) in both edit buffers, variation 0 %, key CV 14-bit, 2× oversampling, routing MIX, velocity off, key mode WHOLE, assign POLY 1, all performance settings at their defaults except bend VCO sensitivity 0 and LFO mod VCO sensitivity 0, note 60 placed on a control boundary, measured on the engine output before master volume, after the control-voltage smoothing has settled (≥ 1 s after the last patch change). Spectral measurements use a 2^17-point FFT of steady state at 96 kHz host rate unless stated; responses are transfer functions from the injected signal to the captured one (cross-spectrum divided by the input's auto-spectrum, Welch-averaged over ≥ 16 segments). Tests use the test-build interface of §9.4. Pitch is measured as the fundamental over ≥ 1 s.
@@ -1023,7 +1045,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
 | AC-E1.1 | Host rates 44.1, 48, 96 kHz; 2× and 4× | An impulse is injected at the voice output of voice 1 (after the VCA, so only the decimator follows) | The output peak arrives `latencySamples()` ± 1 host sample later; left = right |
-| AC-E1.2 | Test patch | B10 is stepped 0 → 255; B0 is stepped 0 → 255 | The smoothed bytes follow one-pole steps with τ = 10 ms ± 5 % and 150 ms ± 5 %; a switch field and B6 change at the next control boundary |
+| AC-E1.2 | Test patch, 96 kHz | B10 is stepped 0 → 255; B0 is stepped 0 → 255; ENV-1 A set to 128 and ENV-2 R to 255 a few samples before a control boundary; ENV-1 S stepped 0 → 255 | B10's smoothed byte follows a one-pole step with τ = 10 ms ± 5 %; B0's smoothed byte after each of the first 8 control steps equals `255 × (1 − e^(−n·Δ/0.25 ms))` within 0.01 (Δ = 32/96 kHz = 0.333 ms is longer than τ, so no 63 % time is read): 187.78, 237.28, 250.33, 253.77, …; a switch field, B6 and the envelope times change at the next control boundary (the times to their voltage byte of R-E16 exactly); ENV-1 S follows τ = 10 ms ± 5 % |
 | AC-E1.3 (goldens) | 18 renders at 48 kHz, variation 50 %, notes 48-60-67 held 1 s + 1 s released: slots 1–8 of the default bank in WHOLE with POLY 1 and with UNISON (16), and patch presets D and E with POLY 1 (2) | Rendered on all three OSes and WASM | Bit-identical to committed goldens; regenerated only with an intended change |
 | AC-E1.4 | 48 kHz, latency read at 2× | Oversampling switched to 4× while a note sounds | Voices stop; `latencySamples()` changes to the 4× value and the plugin reports it to the host |
 | AC-E2.1 | Test patch with VCO-1 square | Levels measured (the HPF and DC blocker tilt the plateaus, so the fundamental is measured: its amplitude is 4/π × the plateau) | Mixer output: plateaus ±1.0 ± 1 % (mean of the middle half of each half-period; the band-limited edges overshoot); fundamental amplitude 0.382 ± 2 % at the voice output (plateau 0.30) and 0.0802 ± 0.3 dB at the engine output (plateau 0.063 = −24 dBFS) |
@@ -1036,32 +1058,41 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E4.1 | Test patch; VCO-1 ranges 16′–2′; notes 36, 60, 96 | VCO-1 fundamental | `440 × 2^((n − 69)/12 + r)` ± 0.5 cent |
 | AC-E4.2 | Source mix 255, VCO-2 saw | B6 = 0, 85, 88, 170, 255; B7 = 0, 1, 128, 255 | Offsets −12, 0, 0, +12, +24 semitones ± 0.5 cent; fine −50, −50, 0, +50 cents ± 0.5 |
 | AC-E4.3 | Test patch | ENV MOD 255 with ENV-1 forced to 1, both polarities; LFO MOD 255 with a square LFO, delay 0; destination VCO-1 / BOTH / VCO-2; bend VCO sensitivity 34 and 255 with lever ±1 and each bend switch; master tune 0, 128, 255 | ±3 octaves ± 3 cents; ±1 octave ± 3 cents; only the selected VCOs move; ±200 and ±1500 cents ± 2 cents on the switched VCOs only; −50, 0, +50 cents ± 0.5 |
-| AC-E4.4 | VCO-2 LOW FREQ, pulse with PWM 0 (a square), range byte 85, sync off, cross mod 128 | VCO-1 pitch observed; notes 36 and 96 | VCO-1 alternates between two pitches 3.012 octaves apart ± 5 cents; VCO-2 runs at 2.044 Hz ± 0.5 % for both notes |
+| AC-E4.4 | VCO-2 LOW FREQ, pulse with PWM 0 (a square), range byte 85, sync off, cross mod 128 | VCO-1 pitch observed; notes 36 and 96 | VCO-1 alternates between its own pitch and 3.015 octaves above it, each ± 5 cents; VCO-2 runs at 2.044 Hz ± 0.5 % for both notes |
+| AC-E4.5 | Test patch, square LFO, delay 0 | VCO LFO MOD bytes 0, 38, 51, 56, 128 | Pitch swing of both VCOs 0, ±8.8, ±20.6, ±25.9, ±150.2 cents, each ± 1 cent |
+| AC-E4.6 | Test patch, ENV-1 forced to 1 | VCO ENV MOD bytes 0, 18, 128 | Pitch of both VCOs raised by 0, 56.6, 1670.1 cents (1.3917 octaves), each ± 3 cents |
+| AC-E4.7 | Test patch, VCO-2 LOW FREQ, sync off, cross mod 128, PWM 0; VCO-2 sine, saw, pulse | VCO-1's frequency read at every host sample for 1 s | Lowest and highest pitch against VCO-1's own: sine −1809.3 and +1809.3 cents; saw and pulse 0 and +3618.6 cents; each ± 3 cents |
 | AC-E5.1 | Each waveform of each VCO, forced frequency 100 Hz, phase forced to 0 | One period at the mixer output | Matches the R-E5 definition within 2 % of full scale outside 2 % of the period around each discontinuity; the saw rises; the triangle and the sine are at +1 at the reset |
-| AC-E5.2 | Pulse on VCO-1 and VCO-2; PWM MANUAL bytes 0, 128, 255; LFO mode byte 255 with a square LFO; ENV-1 mode byte 255, ENV-1 forced to 1, both polarities | Duty measured; low time at note 60 | 50.0 %, 74.7 %, 99.21 % ± 0.3 %; low time 30 µs ± 2 µs at byte 255; LFO mode alternates 50.0 % and 99.21 %; ENV-1 99.21 % (normal) and 0.79 % (inverted) |
+| AC-E5.2 | Pulse on VCO-1 and VCO-2; PWM MANUAL bytes 0, 30, 128, 255; LFO mode byte 255 with a square LFO; ENV-1 mode byte 255, ENV-1 forced to 1, both polarities | Duty measured; low time at note 60 | 50.0 %, 50.68 %, 71.36 %, 99.21 % ± 0.3 %; low time 30 µs ± 2 µs at byte 255; LFO mode alternates 50.0 % and 99.21 %; ENV-1 99.21 % (normal) and 0.79 % (inverted) |
 | AC-E5.3 | Sync on, VCO-1 at 220 Hz, VCO-2 saw at 330 Hz and at 150 Hz | Spectrum at the mixer output with source mix 255 | Below 20 kHz only harmonics of 220 Hz (other components more than 70 dB below the fundamental); fundamental 220 Hz ± 0.1 cent |
 | AC-E5.4 | Test patch, saw, notes 60 and 96 | Spectrum at the mixer output | All alias components below 20 kHz are more than 70 dB below the fundamental |
-| AC-E6.1 | VCO-1 square 200 Hz, VCO-2 sine 300 Hz (forced); source mix 0, 128, 255 | Component levels at the mixer output | VCO-1 gain 1, 0.498, 0 and VCO-2 gain 0, 0.502, 1, ± 1 % |
-| AC-E7.1 | White noise injected at the HPF input; B9 = 0, 64, 255 | Response | Within ± 0.5 dB of a one-pole high-pass at 8, 1010 and 4000 Hz from 20 Hz to 20 kHz |
-| AC-E8.1 | White noise at −60 dBFS injected at the VCF input; (B10, B11) = (102, 0), (102, 128), (102, 255), (153, 255); both slopes | Response at the VCF output, from 40 Hz to 20 kHz or to where the analytic response is 60 dB below its maximum, whichever is lower | Within ± 0.75 dB up to 4 fc and ± 1.5 dB above, of H24 or H12 of R-E8 with fc = 442.0 Hz or 1532 Hz and k = 3.8 × (B11/255)^1.5 |
-| AC-E8.2 | As AC-E8.1 at (102, 255) and (191, 255), −24 dB; then B10 = 102 and the voice's fc read through the test interface | Peak frequency of the response; fc with ENV MOD 255 and the selected envelope forced 0 then 1, for ENV-1 normal and ENV-2, and from B10 = 191 for ENV-1 inverted; key follow 213 at notes 60 and 84; VCF LFO MOD 255 with a square LFO, delay 0; bend VCF 255, switch on, lever ±1; LFO mod VCF 255, switch on, pad held, rise 0 | Peaks at 437 Hz and 3819 Hz ± 1 %; fc ratio 64 (1/64 inverted); 4.013; 8 each side, for each of the three; every ratio ± 0.1 % |
+| AC-E6.1 | VCO-1 square 200 Hz, VCO-2 sine 300 Hz (forced); source mix 0, 64, 128, 255 | Component levels at the mixer output | VCO-1 gain 1, 0.714, 0.430, 0 and VCO-2 gain 0, 0.153, 0.434, 1, ± 1 % |
+| AC-E7.1 | White noise injected at the HPF input; B9 = 0, 64, 255 | Response | Within ± 0.5 dB of a one-pole high-pass at 8, 617 and 4000 Hz from 20 Hz to 20 kHz |
+| AC-E8.1 | White noise at −60 dBFS injected at the VCF input; (B10, B11) = (102, 0), (102, 128), (102, 255), (153, 255); both slopes | Response at the VCF output, from 40 Hz to 20 kHz or to where the analytic response is 60 dB below its maximum, whichever is lower | Within ± 0.75 dB up to 4 fc and ± 1.5 dB above, of H24 or H12 of R-E8 with fc = 442.0 Hz or 1532 Hz and k = 3.8 × g(B11/255) (0, 1.649 and 3.8) |
+| AC-E8.2 | As AC-E8.1 at (102, 255) and (191, 255), −24 dB; then B10 = 102 and the voice's fc read through the test interface | Peak frequency of the response; fc with ENV MOD 255 and the selected envelope forced 0 then 1, for ENV-1 normal and ENV-2, and from B10 = 191 for ENV-1 inverted; key follow 191 at notes 60 and 84; VCF LFO MOD 255 with a square LFO, delay 0; bend VCF 255, switch on, lever ±1; LFO mod VCF 255, switch on, pad held, rise 0 | Peaks at 437 Hz and 3819 Hz ± 1 %; fc ratio 64 (1/64 inverted); 4 (1:1); 8 each side, for each of the three; every ratio ± 0.1 % |
 | AC-E8.3 | RES 255, cutoff bytes 0, 102, 191, both slopes, a saw burst of amplitude 1.0 for 20/fc then silence at the VCF input | The ringing after the burst: the VCF output minus its moving average over 1/fc (this removes the slow tail of R-E8) | Its peak level 105/fc after the burst is at least 60 dB below its level 5/fc after the burst; with the test resonance switch at k = 4.5 it keeps oscillating instead (peak above −40 dB re 1.0 at 400/fc) at a frequency between 0.85 fc and 1.05 fc |
 | AC-E8.4 | White noise at −60 dBFS at the VCF input, B10 = 191, RES 255, both slopes | Gain at 100 Hz, VCF input → output | `0.4533 × (1 + 0.23 × 3.8)/(1 + 3.8)` = 0.177 ± 3 % for −24 dB and for −12 dB |
-| AC-E9.1 | Test patch with VCO-1 square | VCA LEVEL 0, 128, 255; VCA LFO MOD 0–3 with a square LFO, delay 0; Velocity → VCA on with velocities 1, 64, 127 | Gains 0, 0.502, 1 ± 1 %; during the LFO's negative half the gain is 1, 0.7, 0.4, 0 ± 1 % and during the positive half 1; velocity gains (v/127)^0.5 ± 1 % |
-| AC-E10.1 | Sustain 128; A, D, R bytes 0, 128, 255; both envelopes | Times (attack 0 → 1; decay 1 → S + 0.0067(1 − S); release from level Lv to 0.0067 Lv) | A 1 ms / 71.9 ms / 5 s; D and R 1 ms / 101.8 ms / 10 s; ± 3 % or ± 2 host samples, whichever is larger |
+| AC-E8.5 | B10 = 102; the voice's fc read through the test interface | ENV MOD 30 and 128 with ENV-1 forced 0 then 1; VCF LFO MOD 30 and 128 with a square LFO, delay 0; key follow 30 and 128 at notes 60 and 84 | fc ratios 1.059 and 6.081; 1.029 and 2.466 each side of the unmodulated cutoff; 1.027 and 2.322; every ratio ± 0.1 % |
+| AC-E9.1 | Test patch with VCO-1 square | VCA LEVEL 0, 30, 128, 255; VCA LFO MOD 0–3 with a square LFO, delay 0; Velocity → VCA on with velocities 1, 64, 127 | Gains 0.0098, 0.116, 0.498, 1 ± 1 %; during the LFO's negative half the gain is 1, 0.766, 0.468, 0 ± 1 % and during the positive half 1, 0.959, 0.906, 0.824 ± 1 %; velocity gains (v/127)^0.5 ± 1 % |
+| AC-E9.2 | Test patch, sine LFO at rate byte 128, delay 0; the VCA control value read through the test interface at every control step | VCA LFO MOD 0–3, over 8 LFO cycles | The gain is `1 − d × (1.427 − lfo)/2.427` at every control step, within 1e−9; its minimum is 1 − d = 1, 0.766, 0.468, 0 ± 1 %; its mean is `1 − 0.588 d` = 1, 0.862, 0.687, 0.412 ± 1 % |
+| AC-E9.3 | Test patch with VCO-1 square, ENV-2 forced to 0.03, 0.06, 0.10, 0.50, 1.0 | Gain measured as in AC-E9.1 | 0, 0, 0.0426, 0.4681, 1, each ± 1 % (± 0.01 absolute where the value is 0) |
+| AC-E9.4 | Test patch, square LFO, LFO DELAY 255 (Td = 4 s), a key through the assigner (it triggers the delay); the VCA control value read through the test interface at every control step | VCA LFO MOD 0–3; the first 0.3 s after gate-on, then 1.45 s from Td + 50 ms | The tremolo offset is not delayed: until 0.3 s g_delay < 0.001 and the gain is `1 − d × 1.427/2.427` = 1, 0.862, 0.687, 0.412 ± 0.001 absolute; after the delay g_delay = 1 and the gain is the full wave of AC-E9.1, `1 − d × 0.427/2.427` = 1, 0.959, 0.906, 0.824 on the LFO's positive half and 1 − d = 1, 0.766, 0.468, 0 on its negative half, each within 1e−9 absolute, both halves present |
+| AC-E10.1 | Sustain 128; A, D, R bytes 0, 128, 255; both envelopes | Times (attack 0 → 1; decay 1 → S + 0.0067(1 − S); release from level Lv to 0.0067 Lv) | A 1 ms / 354.7 ms / 6 s; D and R 1 ms / 566.2 ms / 12 s; ± 3 % or ± 2 host samples, whichever is larger |
 | AC-E10.2 | Attack byte 191 | Shape; gate-off at level 0.5 then gate-on | Matches 1.5(1 − e^(−t/τ)) within 1 % until 1.0; the new attack starts from the current level |
 | AC-E10.3 | Key follow on for each envelope; D = 128; notes 36, 66, 96 | Decay time | × 1.0, 0.667, 0.5 ± 3 %; with key follow off × 1.0 for all |
 | AC-E10.4 | ENV-1 polarity inverted | e1s read | −e1 exactly; ENV-2 unaffected |
-| AC-E11.1 | LFO rate bytes 0, 128, 255; each waveform | Frequency over ≥ 10 periods; shape over one period | 0.05, 1.433, 40 Hz ± 2 %; shapes match R-E11 within 1 %; RANDOM changes once per cycle and its first 8 values, starting with the value at `prepare()`, equal the generator's first 8 draws |
-| AC-E11.2 | Delay 255; then delay 0 | Note-on after silence; a second note while the first is held; all notes released and a new note | g_delay is 0 for 4.0 s ± 20 ms, then 1 within 0.2 s ± 20 ms; the second note does not restart it; the new note does; with delay 0 g_delay is 1 at all times |
-| AC-E11.3 | Variation 0, WHOLE; then SPLIT with LFO rates 64 (Lower) and 191 (Upper) | Both LFOs read | WHOLE: identical values at every control step; SPLIT: 0.268 Hz and 7.47 Hz ± 2 %, and a note in the Lower pool triggers only the Lower delay |
-| AC-E12.1 | LFO mod VCO sensitivity 255, switch on, square LFO; rise 0 and 128 | Pad pressed (mouse, key 3, CC1 = 127), then released; mouse and CC1 = 127 both pressing, then the mouse released, then CC1 = 0 | Pitch swing ±1 octave ± 3 cents at once (rise 0) or g_pad ramps linearly to 1 over 1.506 s ± 20 ms; 0 on release; with two sources, releasing the mouse leaves g_pad unchanged and CC1 = 0 sets it to 0; with the switch off no swing; pitch bend 0, 8192, 16383 → lever −1, 0, +1 |
+| AC-E11.1 | LFO rate bytes 0, 128, 255; each waveform | Frequency over ≥ 10 periods; shape over one period | 0.0337, 1.018, 30 Hz ± 2 %; shapes match R-E11 within 1 %; RANDOM takes a new value once per cycle, at the wrap, and its first 8 values, starting with the value at `prepare()`, equal the R-E11 formula applied to the generator's first 32 draws, four per value |
+| AC-E11.2 | Delay 255; then delay 0 | Note-on after silence; a second note while the first is held; all notes released and a new note | g_delay is below 0.001 until 0.371 s ± 20 ms after the trigger, 0.0158 ± 0.001 at 0.48 s, within 0.007 of (t/4 s − 0.12)/0.88 from 0.8 s, and 1 from 4.0 s ± 20 ms; the second note does not restart it; the new note does; with delay 0 g_delay is 1 from 2.7 ms after the trigger (Td = 0.68 ms) |
+| AC-E11.3 | Variation 0, WHOLE; then SPLIT with LFO rates 64 (Lower) and 191 (Upper) | Both LFOs read | WHOLE: identical values at every control step; SPLIT: 0.185 Hz and 5.45 Hz ± 2 %, and a note in the Lower pool triggers only the Lower delay |
+| AC-E12.1 | LFO mod VCO sensitivity 255, switch on, square LFO; rise 0 and 128 | Pad pressed (mouse, key 3, CC1 = 127), then released; mouse and CC1 = 127 both pressing, then the mouse released, then CC1 = 0 | Pitch swing ±1 octave ± 3 cents from 0.1 s after the press (rise 0: τ = 7.3 ms); at rise 128 g_pad follows 1 − e^(−t/τ) with τ = 0.1736 s within 0.01 and passes 63.2 % at 0.174 s ± 20 ms; 0 on release; with two sources, releasing the mouse leaves g_pad unchanged and CC1 = 0 sets it to 0; with the switch off no swing; pitch bend 0, 8192, 16383 → lever −1, 0, +1 |
 | AC-E13.1 | SPLIT, a note in each pool, VCO-1 square; balance 0, 128, 255; routing MIX and SPLIT; then WHOLE with balance 0 | Left and right levels | MIX: Lower gain 1, 1, 0 and Upper gain 0, 1, 1 on both channels; SPLIT routing: Lower on the left only, Upper on the right only, same gains; WHOLE: all eight voices at gain 1; volume 128 → (128/255)² ± 0.01 dB; a mono bus gets (left + right)/2 |
 | AC-E13.2 | WHOLE, UNISON, VCO-1 square, VCO phases forced equal | Fundamental amplitude before the clip | 8 × 0.0802 = 0.642 ± 1 % (plateau 0.504) |
 | AC-E14.1 | Variation 0 vs 100 %, phases forced equal | Per-voice and per-half deviations read | 0 %: all voices identical; 100 %: every deviation equals the value computed from the R-E14 generator and table ± 1e−6 relative; start phases equal the generator's at both settings; after the setting is changed, every deviation, W and T equals that of a fresh `prepare()` at the new setting |
 | AC-E15.1 | Native build with subnormal checks | 60 s of decay at 44.1/48/96 kHz | No subnormal in any state variable |
 | AC-E15.2 | Allocation hook | 10 s of notes, commands, key-mode changes, TUNE | Zero allocations, locks or logs in `render()`/`midi()` |
 | AC-E15.3 | Host block sizes 1, 7, 64, 513, 8192, 0 | Same MIDI and commands | Bit-identical to the render with host block size 64; 0 renders nothing |
+| AC-E16.1 | The pot-stage functions of R-E16 | u at bytes 0, 64, 128, 191, 255 (x = byte/255) | 6.8 kΩ pull-up: 0, 0.413203, 0.635841, 0.803377, 1; B2 network: 0.047654, 0.198664, 0.338723, 0.541779, 1; B3 network: 0.053030, 0.290701, 0.528372, 0.762329, 1; 4.7 kΩ pull-up: 0, 0.464977, 0.674889, 0.820725, 1; each ± 1e−6, and the values printed as 0 and 1 exactly |
+| AC-E16.2 | The control-stage function g of R-E16 | u = 0, 0.05, 0.1, 0.12, 0.2, 0.3, 0.5, 1; the solve for v = 0.1 … 1.1 | 0, 0.0000003, 0.002915, 0.015817, 0.096786, 0.206915, 0.431818, 1, each ± 1e−6; exactly 0 at and below 0 and exactly 1 at 1; x(1) = 1 − β ± 1e−12; `x + n·ln(1 + x/s)` returns v within 1e−12; g strictly increasing |
 
 ### 13.2 Voice assignment and MIDI
 
@@ -1091,7 +1122,7 @@ All file and import criteria run with memory protect off unless stated.
 | AC-P2.1 | CLEAN | Each edit source; an unchanged-value host write; then MANUAL | EDITED for that half only; still CLEAN after the unchanged write (tested first); MANUAL clears it; a performance control does not set it |
 | AC-P3.1 | Every §5.3 state and priority combination and every §5.2 LED rule, including the 400 ms blink | Display, decimal points and LEDs read | Match a golden matrix derived by hand from §5.2 and §5.3 |
 | AC-P3.2 | A display message showing | Hovering a slider; a panel input; a second message | Hovering leaves the message; the input dismisses it and acts; the new message replaces it and restarts 2 s |
-| AC-P4.1 | Every slider and knob at bytes 0, 128, 255 | Panel, tooltip, host strings | Identical values; tooltip values equal the engine's, formatted per R-P4 (VCF CUTOFF 255 → `18400 Hz`; VCO-2 RANGE 85 → `0` and `8'`; VCA LEVEL 0 → `-inf dB`; BALANCE 0, 128, 191 → `L 100 %`, `CENTER`, `U 50 %`) |
+| AC-P4.1 | Every slider and knob at bytes 0, 128, 255 | Panel, tooltip, host strings | Identical values; tooltip values equal the engine's, formatted per R-P4 (VCF CUTOFF 255 → `18400 Hz`; VCO-2 RANGE 85 → `0` and `8'`; VCA LEVEL 0 → `-40.2 dB`; VOLUME 0 → `-inf dB`; BALANCE 0, 128, 191 → `L 100 %`, `CENTER`, `U 50 %`) |
 | AC-P6.1 | — | An empty slot of the default bank is read | Bytes, switches and name equal R-P6 |
 | AC-F1.1 | Standalone with saved state (Upper slot 5, SPLIT); a corrupt `state.bin`; web | Start | The saved state shown, a MIDI note at the first render sounds, computune has run; corrupt: `rE`, `state.bad` exists; web: the start card shows first, and its dismissing click activates nothing |
 | AC-F3.1 | EDITED on slot 3 | MANUAL | The pair shows `--`, CLEAN, slot 3 still current, the patch bytes unchanged |
@@ -1148,7 +1179,7 @@ All file and import criteria run with memory protect off unless stated.
 
 | Rules / flows | Covered by |
 | --- | --- |
-| R-E1 – R-E15 | AC-E1.x – AC-E15.x (matching numbers) |
+| R-E1 – R-E16 | AC-E1.x – AC-E16.x (matching numbers) |
 | R-A1 – R-A4 | AC-A1.1, A2.x, A3.1, A4.x |
 | R-M1, R-M2 | AC-M1.x, AC-M2.1 |
 | R-P1 – R-P6 | AC-P1.1, P2.1, P3.x, P4.1 (R-P4, R-P5), P6.1 |
@@ -1204,7 +1235,7 @@ These are yours to decide. Record every such choice in `DECISIONS.md`. Where a r
 
 The README documents configure, build and test for desktop with CMake ≥ 3.25 (options `VJP8_BUILD_PLUGIN`, `VJP8_BUILD_WEB`, `VJP8_BUILD_TESTS`), the WASM build (`web/build.sh`) and `npm run web`.
 
-**Branches.** `develop` is the integration branch. All work happens on short-lived branches cut from `develop`, and every pull request targets `develop`. A pull request into `develop` is opened only when the full local suite (§13, "Where criteria run") is green on its branch. `main` receives only pull requests from `develop`, opened once the full local suite is green on `develop` as a whole. Nothing is committed to `main` directly.
+**Branches.** `develop` is the integration branch. All work happens on short-lived branches cut from `develop`, and every pull request targets `develop`. A pull request into `develop` is opened only when the full local suite (§13, "Where criteria run") is green on its branch. `main` receives only release pull requests, opened once the full local suite is green on `develop` as a whole. Every pull request is squash-merged, so `develop` never contains `main`'s commits: a release comes from a branch `release/<VERSION>` cut from `main`, with one commit whose files are exactly `develop`'s, and `main` is never merged back into `develop`. Nothing is committed to `main` directly.
 
 **CI** (GitHub Actions) runs at two points only. No workflow triggers on pushes to working branches or `develop`, or on pull requests into `develop`.
 
@@ -1246,19 +1277,27 @@ Each row is a D constant or something CI cannot check. Measurements are made on 
 
 | Item | Constant(s) | Measurement |
 | --- | --- | --- |
-| Slider laws are the identity (no firmware table) | §4.1 | Voltage at the module-controller test points for each slider at 0, 2.5, 5, 7.5, 10; or a disassembly of the v3.2 firmware, which would also settle assignment and arpeggio details |
-| Resonance maximum and law; compensation | k = 3.8 × r^1.5; 0.23 | Noise sweeps at RES 0, 2.5, 5, 7.5, 10 in both slopes; fit k from the peak height and the 100 Hz gain |
+| No firmware table between pot and DAC | R-E16 | Voltage at TP2 or at a sample-and-hold output of the module controller while one plain pot (VCF CUTOFF) is moved through 0, 2.5, 5, 7.5, 10: proportional to travel means no table. Or a disassembly of the v3.2 firmware, which would also settle assignment and arpeggio details |
+| Control-stage knee | soft knee of R-E16, β = 0.1276 (g(0.5) of a hard knee at θ = 0.12) | VCO ENV MOD at slider 0.5, 1, 1.5, 2, 3, 5, 7, 10 with ENV-1 held at full (sustain 10), pitch read. One sweep fits every depth except VCO LFO MOD (R-E4), because they share one topology |
+| VCO LFO MOD curve | depth = g^1.5 (D: owner's listening; the circuit is linear in g) | Peak cents of a square-LFO vibrato at VCO LFO MOD 1.0, 1.5, 2.0 and 3.0, with 5 and 10 as anchors |
+| Resonance maximum and law; compensation | k = 3.8 × g(u); 0.23 | Noise sweeps at RES 0, 2.5, 5, 7.5, 10 in both slopes; fit k from the peak height and the 100 Hz gain |
 | Cutoff end points and key-follow condition of the 442 Hz tuning point | 36.80 Hz, 8.966 octaves | Resonance-peak frequency at cutoff 0, 2, 4, 6, 8, 10 with key follow 0 and 10, middle C |
 | VCF LFO, bender and pad depths | 3 octaves each | Peak frequency at the LFO extremes (square LFO), lever at both ends |
-| HPF range and law | 8 Hz … 4 kHz, linear | Noise sweeps at HPF 0, 2.5, 5, 7.5, 10 |
-| Envelope law, attack shape, key follow | exponential in the slider; target 1.5; halves at the top key | ENV-2 through the VCA with a square at A/D/R 0, 2.5, 5, 7.5, 10; the same at the lowest and highest key with key follow on |
-| LFO rate law and delay fade | exponential; 0.2 s | Period at rate 0…10; vibrato onset at delay 5 and 10 |
+| HPF range and law | 8 Hz … 4 kHz, linear in g(u) | Noise sweeps at HPF 0, 2.5, 5, 7.5, 10 |
+| Envelope end points, attack shape, key follow | 1 ms…6 s (SN para 20: ATTACK 10 = 6 s) and 1 ms…12 s (D, scaled with the attack); target 1.5; halves at the top key | ENV-2 through the VCA with a square at A/D/R 0, 2.5, 5, 7.5, 10; the same at the lowest and highest key with key follow on |
+| LFO rate span | 9.8 octaves below 30 Hz | Period at rate 0…10 |
+| LFO delay: span, onset threshold, fade shape | differential pair at balance (`kLfoDelayVr8Offset` = 0 V_T, D; `kLfoDelayExp` = 9.369 V_T, SCH), 12.5 octaves (0.68 ms at slider 0, 132 ms at 5); soft onset, knee at 0.12 of the delay time (R-E16) | Scope the vibrato onset and the time to full depth at delay 0, 5, 10 |
 | LOW FREQ range | 2.04 Hz at 8′ | VCO-2 pulse at PWM 0 in LOW through cross mod; period at 16′, 8′, 4′, 2′ |
-| Cross-mod polarity and law | bipolar, linear in the slider | VCO-1 pitch with VCO-2 in LOW (pulse at PWM 0) at cross mod 2.5, 5, 7.5, 10 |
+| Cross-mod law | g(u), anchored at +3 octaves for a held-high square at slider 5 (the polarity, from 0 V for saw and pulse, is SCH) | VCO-1 pitch with VCO-2 in LOW (pulse at PWM 0) at cross mod 2.5, 5, 7.5, 10: both pitches, against VCO-1's own |
 | PWM in LFO and ENV-1 modes | square ↔ limit; signed envelope | Scope the pulse at PWM 10 in each mode |
 | Waveform polarities; sine and triangle purity | R-E5 | Scope VCO-1 and VCO-2 with sync on |
-| VCA LFO MOD depths | 0.3, 0.6, 1.0 | Tremolo depth at positions 1–3 with a square LFO |
-| Bender range, pad rise time, portamento range | 1500 cents; 3 s; 2 ms…1.5 s | Lever at both ends with sensitivity 10; rise 10; glide of two octaves at portamento 5 and 10 |
+| VCA LFO MOD full depth and polarity | level 0 at the LFO's negative peak at position 3 (`kTremDepthFull` = 1), negative half deeper (both D); relative depths 0.234, 0.532, 1 and offset 1.427 (SCH) | Level on both halves of a square LFO, and with the switch on before the delay has let the LFO in, at positions 1–3 |
+| VCA envelope threshold | 0.06 | Level of a slow release against ENV-2 at TP7 |
+| VCA LEVEL input network | knee near byte 2 (SCH); about 1 % (−40 dB) left at LEVEL 0 (D) | Level of a held square at VCA LEVEL 0, 0.5, 1, 2.5, 5 against 10 |
+| Random LFO distribution | Gaussian, σ = 0.5, clipped at ±1 | Histogram of the random LFO through VCO LFO MOD (from S/N 202100 the source is pink noise with VCO-2 in LOW) |
+| Source-mix drive | complementary voltages into two control stages | VCO-1 and VCO-2 levels at SOURCE MIX 0, 2.5, 5, 7.5, 10 |
+| VCF LFO depth | 3 octaves ("50 % modulation" in calibration para 23 has no clear meaning) | Peak frequency at the LFO extremes with VCF LFO MOD at 10 |
+| Bender range, pad rise time, portamento range | 1500 cents; audio taper 15 % at the centre (τ 7 ms…1.1 s); 2 ms…1.5 s | Lever at both ends with sensitivity 10; rise 0, 5 and 10; glide of two octaves at portamento 5 and 10 |
 | VCO errors after tuning | S ± 0.1 %, O ± 10 cents, τh ± 0.3 µs, P ± 2 cents | Per-voice pitch at C0…C5 in 16′ and 2′, right after TUNE and 15 minutes later |
 | Other voice deviations and LFO matching | R-E14 | Per-voice level, cutoff and envelope times; both LFO LEDs in WHOLE |
 | Noise level and spectrum | RMS 0.167, white | Noise only, filter open |

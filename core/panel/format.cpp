@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "jp/constants.h"
+#include "jp/laws.h"
 #include "jp/mathfn.h"
 
 namespace vjp8 {
@@ -111,28 +112,29 @@ std::string valueText(Ctl c, int b) {
 }
 
 std::string engineText(Ctl c, int b) {
-  const double x = b / 255.0;
+  const double v = b;
   switch (c) {
-    case Ctl::Volume: return db(x * x);
+    case Ctl::Volume: return db(law::volumeGain(v));
     case Ctl::Balance: return balanceText(b);
-    case Ctl::ArpRate: return fixed(fm::pow(k::kArpRateRatio, x), 2) + " steps/s";
+    case Ctl::ArpRate: return fixed(law::arpRateHz(v), 2) + " steps/s";
     case Ctl::Tune: return signedFixed(fineCents(b), 1) + " cents";
-    case Ctl::BendVco: return swingCents(k::kBendVcoMaxCents * x);
-    case Ctl::BendVcf: return swingOct(k::kVcfBendOct * x);
-    case Ctl::ModVco: return swingCents(1200.0 * k::kPadVcoOct * x);
-    case Ctl::ModVcf: return swingOct(k::kVcfPadOct * x);
-    case Ctl::ModRise: return seconds(k::kPadRiseMax * x);
-    case Ctl::Porta: return b == 0 ? "off" : seconds(k::kPortaTauMin * fm::pow(k::kPortaTauRatio, x));
+    case Ctl::BendVco: return swingCents(law::bendVcoCents(v));
+    case Ctl::BendVcf: return swingOct(law::bendVcfOct(v));
+    case Ctl::ModVco: return swingCents(1200.0 * law::padVcoOct(v));
+    case Ctl::ModVcf: return swingOct(law::padVcfOct(v));
+    case Ctl::ModRise: return seconds(law::padRiseSec(v));
+    case Ctl::Porta: return law::portaBypassed(v) ? "off" : seconds(law::portaTauSec(v));
     case Ctl::Count: return "";
     default: break;
   }
+  const double pv = law::volt(static_cast<int>(c), v);
   switch (static_cast<int>(c)) {
-    case B_LFO_RATE: return hz(k::kLfoMinHz * fm::pow(k::kLfoRatio, x));
-    case B_LFO_DELAY: return seconds(k::kLfoDelayMax * x);
-    case B_VCO_LFO: return swingCents(1200.0 * k::kVcoLfoModOct * x);
-    case B_VCO_ENV: return "+" + oct(k::kVcoEnvModOct * x);
-    case B_PWM: return pct(k::kPwmDutyCentre + k::kPwmDutySpan * x);
-    case B_XMOD: return swingOct(k::kXmodOct * x);
+    case B_LFO_RATE: return hz(law::lfoRateHz(pv));
+    case B_LFO_DELAY: return seconds(law::lfoDelaySec(pv));
+    case B_VCO_LFO: return swingCents(1200.0 * law::vcoLfoModOct(pv));
+    case B_VCO_ENV: return "+" + oct(law::vcoEnvModOct(pv));
+    case B_PWM: return pct(law::pwmDuty(pv));
+    case B_XMOD: return oct(2.0 * law::xmodOct(pv));  // octaves per 10 V of VCO-2 (R-P4)
     case B_VCO2_RANGE: {
       const int s = roundInt(b * 36.0 / 255.0) - 12;
       if (s == -12) return "16'";
@@ -142,24 +144,25 @@ std::string engineText(Ctl c, int b) {
       return valueText(c, b);
     }
     case B_VCO2_FINE: return signedFixed(fineCents(b), 1) + " cents";
-    case B_MIX:
-      return "VCO-1 " + std::to_string(roundInt((1.0 - x) * 100.0)) + " % \xC2\xB7 VCO-2 " +
-             std::to_string(roundInt(x * 100.0)) + " %";
-    case B_HPF: return hz(k::kHpfMinHz + k::kHpfSpanHz * x);
-    case B_VCF_FREQ: return hz(k::kVcfBaseHz * fm::exp2(k::kVcfSpanOct * x));
-    case B_VCF_RES: return fixed(x > 0.0 ? k::kResMax * fm::pow(x, k::kResExponent) : 0.0, 2);
-    case B_VCF_ENV: return oct(k::kVcfEnvOct * x);
-    case B_VCF_LFO: return swingOct(k::kVcfLfoOct * x);
-    case B_VCF_KF: return pct(k::kVcfKeyFollowMax * x);
-    case B_VCA_LEVEL: return db(x);
+    case B_MIX: {
+      return "VCO-1 " + std::to_string(roundInt(law::mixVco1(pv) * 100.0)) + " % \xC2\xB7 VCO-2 " +
+             std::to_string(roundInt(law::mixVco2(pv) * 100.0)) + " %";
+    }
+    case B_HPF: return hz(law::hpfHz(pv));
+    case B_VCF_FREQ: return hz(law::vcfFreqHz(pv));
+    case B_VCF_RES: return fixed(law::resK(pv), 2);
+    case B_VCF_ENV: return oct(law::vcfEnvOct(pv));
+    case B_VCF_LFO: return swingOct(law::vcfLfoOct(pv));
+    case B_VCF_KF: return pct(law::vcfKeyFollow(pv));
+    case B_VCA_LEVEL: return db(law::vcaLevelGain(pv));
     case B_ENV1_A:
-    case B_ENV2_A: return seconds(k::kEnvAttackMin * fm::pow(k::kEnvAttackRatio, x));
+    case B_ENV2_A: return seconds(law::envAttackSec(pv));
     case B_ENV1_D:
     case B_ENV1_R:
     case B_ENV2_D:
-    case B_ENV2_R: return seconds(k::kEnvDecayMin * fm::pow(k::kEnvDecayRatio, x));
+    case B_ENV2_R: return seconds(law::envDecaySec(pv));
     case B_ENV1_S:
-    case B_ENV2_S: return pct(x);
+    case B_ENV2_S: return pct(law::envSustain(pv));
     default: return "";
   }
 }

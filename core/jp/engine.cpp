@@ -50,6 +50,13 @@ inline double vco2Naive(int wave, double p, double duty, double noise) {
   }
 }
 
+// One value of the LFO's RANDOM wave (R-E11): roughly Gaussian, clipped.
+inline double lfoRandomValue(fm::XorShift32& g) {
+  double acc = 0.0;
+  for (int d = 0; d < k::kLfoRandomDraws; ++d) acc += g.uniform();
+  return clampd(k::kLfoRandomScale * acc, -1.0, 1.0);
+}
+
 }  // namespace
 
 Engine::Engine() = default;
@@ -87,9 +94,9 @@ void Engine::reset(bool restartCounter) {
     HalfDsp& hd = halves[h];
     const Patch& p = *in_->patch[h];
     hd.ctl = p;
-    for (int i = 0; i < kNumBytes; ++i) hd.smooth[i] = p.b[i];
+    for (int i = 0; i < kNumBytes; ++i) hd.smooth[i] = law::volt(i, p.b[i]);
     hd.lfoPhase = 0.0;
-    hd.lfoRandom = hd.lfoGen.uniform();  // the first draw at prepare() (R-E11)
+    hd.lfoRandom = lfoRandomValue(hd.lfoGen);  // the first draw at prepare() (R-E11)
     hd.delayTime = 0.0;
     hd.delayTriggered = false;
     hd.gDelay = 1.0;
@@ -117,7 +124,8 @@ void Engine::reset(bool restartCounter) {
     v.xmodPrev = v.xmodCur;
     v.dutyPrev = v.dutyCur;
     v.pwmEnvPrev = v.pwmEnvCur;
-    v.mixPrev = v.mixCur;
+    v.mix1Prev = v.mix1Cur;
+    v.mix2Prev = v.mix2Cur;
     v.hpfGPrev = v.hpfGCur;
     v.fcExpPrev = v.fcExpCur;
     v.fcEnvPrev = v.fcEnvCur;
@@ -267,22 +275,23 @@ void Engine::controlStep() {
 
   const double aLfoRate = 1.0 - fm::exp(-stepSec / k::kTauSmoothLfoRate);
   const double aDefault = 1.0 - fm::exp(-stepSec / k::kTauSmoothDefault);
-  const double aEnvTime = 1.0 - fm::exp(-stepSec / k::kTauSmoothEnvTimes);
 
   for (int h = 0; h < 2; ++h) {
     HalfDsp& hd = halves[h];
     hd.ctl = *in_->patch[h];  // switch fields and B6 change at the control boundary
     const Patch& p = hd.ctl;
-    // Control-voltage smoothing (R-E1): B6 is not smoothed.
+    // Control-voltage smoothing (R-E1): B6 and the envelope times A, D, R are not smoothed.
     for (int i = 0; i < kNumBytes; ++i) {
       if (i == B_VCO2_RANGE) {
         hd.smooth[i] = p.b[i];
         continue;
       }
-      double a = aDefault;
-      if (i == B_LFO_RATE) a = aLfoRate;
-      else if (i >= B_ENV1_A && i != B_ENV1_S && i != B_ENV2_S) a = aEnvTime;
-      hd.smooth[i] += (p.b[i] - hd.smooth[i]) * a + dcOff_;
+      if (i >= B_ENV1_A && i != B_ENV1_S && i != B_ENV2_S) {  // B16, B17, B19, B20, B21, B23
+        hd.smooth[i] = law::volt(i, p.b[i]);
+        continue;
+      }
+      const double a = i == B_LFO_RATE ? aLfoRate : aDefault;
+      hd.smooth[i] += (law::volt(i, p.b[i]) - hd.smooth[i]) * a + dcOff_;
     }
     // LFO (R-E11): the value of this step, then the phase advances to the next step.
     const int wave = p.sw(W_LFO_WAVE);
@@ -297,23 +306,20 @@ void Engine::controlStep() {
     hd.lfoPhase += f * stepSec;
     if (hd.lfoPhase >= 1.0) {
       hd.lfoPhase -= std::floor(hd.lfoPhase);
-      hd.lfoRandom = hd.lfoGen.uniform();
+      hd.lfoRandom = lfoRandomValue(hd.lfoGen);
     }
-    // Delay (R-E11).
-    if (p.b[B_LFO_DELAY] == 0 || !hd.delayTriggered) {
+    // Delay (R-E11): the LFO fades in along the delay ramp.
+    if (!hd.delayTriggered) {
       hd.gDelay = 1.0;
     } else {
-      const double dt = law::lfoDelaySec(hd.smooth[B_LFO_DELAY]);
-      const double t = hd.delayTime;
-      hd.gDelay = t < dt ? 0.0 : std::min(1.0, (t - dt) / k::kLfoDelayFade);
+      hd.gDelay = law::lfoDelayGain(hd.delayTime, law::lfoDelaySec(hd.smooth[B_LFO_DELAY]));
     }
     if (hd.delayTriggered) hd.delayTime += stepSec;
   }
 
   // Pad (R-E12).
   if (padHeld) {
-    const double rise = law::padRiseSec(perf.modRise);
-    gPad = rise <= 0.0 ? 1.0 : std::min(1.0, padTime / rise);
+    gPad = 1.0 - fm::exp(-padTime / law::padTauSec(perf.modRise));
     padTime += stepSec;
   } else {
     gPad = 0.0;
@@ -411,8 +417,10 @@ void Engine::updateVoiceControl(int vi, double stepSec) {
       break;
   }
 
-  v.mixPrev = v.mixCur;
-  v.mixCur = law::mixVco2(s[B_MIX]);
+  v.mix1Prev = v.mix1Cur;
+  v.mix2Prev = v.mix2Cur;
+  v.mix1Cur = law::mixVco1(s[B_MIX]);
+  v.mix2Cur = law::mixVco2(s[B_MIX]);
 
   const double fsOs = hostRate_ * os_;
   const double fh = std::min(law::hpfHz(s[B_HPF]), k::kCornerClampRatio * fsOs);
@@ -438,7 +446,7 @@ void Engine::updateVoiceControl(int vi, double stepSec) {
   v.kCur = kk;
   v.k = kk;
 
-  const double trem = 1.0 - k::kTremDepth[p.sw(W_VCA_LFO)] * gd * (1.0 - lfo) * 0.5;
+  const double trem = law::tremGain(k::kTremDepth[p.sw(W_VCA_LFO)], gd, lfo);
   v.vcaPrev = v.vcaCur;
   v.vcaCur = k::kVcaConstant * law::vcaLevelGain(s[B_VCA_LEVEL]) * trem * v.gdev * v.vel;
 
@@ -570,9 +578,11 @@ void Engine::vcoStep(Voice& v, const Patch& p, double ca, double e1s, double dut
   const int wave2 = p.sw(W_VCO2_WAVE);
   const bool sync = p.sw(W_SYNC) == 1;
 
-  // Pitch (R-E4); cross-mod uses w2 of the previous oversampled sample (D).
+  // Pitch (R-E4); cross-mod uses VCO-2's level from 0 V (saw and pulse 0..+10 V) of the previous
+  // oversampled sample (D).
   const double xmod = lerp(v.xmodPrev, v.xmodCur, ca);
-  const double x1 = lerp(a.xPrev, a.xCur, ca) + lerp(a.envPrev, a.envCur, ca) * e1s + xmod * b.naive;
+  const double x1 =
+      lerp(a.xPrev, a.xCur, ca) + lerp(a.envPrev, a.envCur, ca) * e1s + xmod * law::xmodLevel(wave2, b.naive);
   const double x2 = lerp(b.xPrev, b.xCur, ca) + lerp(b.envPrev, b.envCur, ca) * e1s;
   auto freqOf = [&](const Vco& c, double x) {
     const double fi = 440.0 * fm::exp2(c.S * x + (c.O + c.P) / 1200.0);
@@ -700,8 +710,7 @@ double Engine::renderVoiceSample(Voice& v, int half, const Patch& p, double ca, 
   vcoStep(v, p, ca, e1s, duty, half, w1, w2);
 
   // Mixer (R-E6).
-  const double m = lerp(v.mixPrev, v.mixCur, ca);
-  double x = (1.0 - m) * v.vco[0].lv * w1 + m * v.vco[1].lv * w2;
+  double x = lerp(v.mix1Prev, v.mix1Cur, ca) * v.vco[0].lv * w1 + lerp(v.mix2Prev, v.mix2Cur, ca) * v.vco[1].lv * w2;
 #ifdef VJP8_TEST_BUILD
   VoiceTaps& tp = v.taps;
   auto tap = [&](int point, double& sig) {
@@ -785,7 +794,7 @@ double Engine::renderVoiceSample(Voice& v, int half, const Patch& p, double ca, 
 #endif
   const double y = p.sw(W_VCF_SLOPE) == 1 ? y4 : y2;
   // VCA (R-E9).
-  double out = y * lerp(v.vcaPrev, v.vcaCur, ca) * e2;
+  double out = y * lerp(v.vcaPrev, v.vcaCur, ca) * law::vcaEnvGain(e2);
 #ifdef VJP8_TEST_BUILD
   tap(TAP_VOICE_OUT, out);
 #endif
@@ -808,7 +817,7 @@ const char* Engine::findSubnormal() const {
       if (sub(v.vcfS[i]) || sub(v.vcfT[i])) return "vcf stage";
     for (double y : v.y)
       if (sub(y)) return "vcf output";
-    if (sub(v.xmodCur) || sub(v.dutyCur) || sub(v.pwmEnvCur) || sub(v.mixCur) || sub(v.hpfGCur) ||
+    if (sub(v.xmodCur) || sub(v.dutyCur) || sub(v.pwmEnvCur) || sub(v.mix1Cur) || sub(v.mix2Cur) || sub(v.hpfGCur) ||
         sub(v.fcExpCur) || sub(v.fcEnvCur) || sub(v.kCur) || sub(v.vcaCur) || sub(v.vcfGHost) || sub(v.e1s))
       return "voice control value";
   }

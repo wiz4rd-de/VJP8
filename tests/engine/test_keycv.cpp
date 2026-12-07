@@ -288,7 +288,7 @@ TEST_CASE("AC-E4.3 pitch modulation, bend and master tune", "[engine][E4]") {
     Rig r(96000.0);
     r.setB(B_VCO_LFO, 255);
     r.setW(W_LFO_WAVE, 2);
-    r.setB(B_LFO_RATE, 0);
+    r.setB(B_LFO_RATE, 15);
     r.setW(W_MOD_DEST, dest);
     r.play(0, 60);
     r.seconds(1.0);
@@ -337,6 +337,57 @@ TEST_CASE("AC-E4.3 pitch modulation, bend and master tune", "[engine][E4]") {
   }
 }
 
+TEST_CASE("AC-E4.5 VCO LFO MOD law", "[engine][E4]") {
+  const int bytes[5] = {0, 38, 51, 56, 128};
+  const double wants[5] = {0.0, 8.81, 20.56, 25.92, 150.16};
+  for (int i = 0; i < 5; ++i) {
+    Rig r(48000.0);
+    r.setB(B_VCO_LFO, bytes[i]);
+    r.setW(W_LFO_WAVE, 2);
+    r.setB(B_LFO_RATE, 15);  // a slow square: about 10 s per half
+    r.play(0, 60);
+    r.seconds(1.0);
+    // VCO-2 over the same second as VCO-1.
+    Vco& b = r.eng->voices[0].vco[1];
+    auto vco2 = [&](double c0, uint64_t s0) {
+      return cents((b.cycles - c0) / (static_cast<double>(r.eng->sampleCounter() - s0) / r.fs), refPitch(24));
+    };
+    double b0 = b.cycles;
+    uint64_t s0 = r.eng->sampleCounter();
+    const double up = cents(meanFreq(r, 0, 0, 1.0), refPitch(24));
+    const double up2 = vco2(b0, s0);
+    r.seconds(9.0);
+    b0 = b.cycles;
+    s0 = r.eng->sampleCounter();
+    const double down = cents(meanFreq(r, 0, 0, 1.0), refPitch(24));
+    const double down2 = vco2(b0, s0);
+    const double want = wants[i];
+    INFO("byte " << bytes[i] << " up " << up << " down " << down << " up2 " << up2 << " down2 " << down2);
+    CHECK(std::fabs(up - want) <= 1.0);
+    CHECK(std::fabs(down + want) <= 1.0);
+    CHECK(std::fabs(up2 - want) <= 1.0);
+    CHECK(std::fabs(down2 + want) <= 1.0);
+  }
+}
+
+TEST_CASE("AC-E4.6 VCO ENV MOD law", "[engine][E4]") {
+  const int bytes[3] = {0, 18, 128};
+  const double wants[3] = {0.0, 56.57, 1670.10};
+  for (int i = 0; i < 3; ++i) {
+    Rig r(48000.0);
+    r.setB(B_VCO_ENV, bytes[i]);
+    r.eng->voices[0].env[0].force = true;
+    r.eng->voices[0].env[0].forced = 1.0;
+    r.play(0, 60);
+    r.seconds(1.0);
+    const double c = cents(meanFreq(r, 0, 0, 1.0), refPitch(24));
+    const double c2 = cents(meanFreq(r, 0, 1, 1.0), refPitch(24));
+    INFO("byte " << bytes[i] << " vco1 " << c << " vco2 " << c2);
+    CHECK(std::fabs(c - wants[i]) <= 3.0);
+    CHECK(std::fabs(c2 - wants[i]) <= 3.0);
+  }
+}
+
 TEST_CASE("AC-E4.4 LOW FREQ VCO-2 as a cross-mod source", "[engine][E4]") {
   for (int note : {36, 96}) {
     Rig r(48000.0);
@@ -358,8 +409,38 @@ TEST_CASE("AC-E4.4 LOW FREQ VCO-2 as a cross-mod source", "[engine][E4]") {
       lo = std::min(lo, f);
       hi = std::max(hi, f);
     }
-    INFO("note " << note << " octaves " << std::log2(hi / lo));
-    CHECK(std::fabs(1200.0 * (std::log2(hi / lo) - 3.012)) <= 5.0);
+    INFO("note " << note << " octaves " << std::log2(hi / lo) << " low " << lo);
+    CHECK(std::fabs(1200.0 * (std::log2(hi / lo) - 3.0155)) <= 5.0);
+    // The pulse is at 0 V in its low half: the lower pitch is VCO-1's own (R-E4).
+    CHECK(std::fabs(1200.0 * std::log2(lo / refPitch(note - 36))) <= 5.0);
+    // The upper pitch on its own: 3.0155 octaves above VCO-1's own pitch.
+    CHECK(std::fabs(1200.0 * (std::log2(hi / refPitch(note - 36)) - 3.0155)) <= 5.0);
+  }
+}
+
+TEST_CASE("AC-E4.7 cross-mod level per VCO-2 waveform", "[engine][E4]") {
+  // VCO-2 in LOW FREQ, cross mod 128, note 60: VCO-1's lowest and highest pitch against its own.
+  const int waves[3] = {0, 1, 2};  // sine, saw, pulse (PWM 0)
+  const double lo[3] = {-1809.3, 0.0, 0.0}, hi[3] = {1809.3, 3618.6, 3618.6};
+  for (int i = 0; i < 3; ++i) {
+    Rig r(48000.0);
+    r.setW(W_VCO2_MODE, 1);
+    r.setW(W_VCO2_WAVE, waves[i]);
+    r.setB(B_PWM, 0);
+    r.setW(W_SYNC, 0);
+    r.setB(B_XMOD, 128);
+    r.play(0, 60);
+    r.seconds(1.0);
+    double cmin = 1e9, cmax = -1e9;
+    for (int n = 0; n < 48000; ++n) {  // 1 s, two cycles of VCO-2 at 2.04 Hz
+      r.render(1);
+      const double c = cents(r.eng->voices[0].vco[0].freq, refPitch(24));
+      cmin = std::min(cmin, c);
+      cmax = std::max(cmax, c);
+    }
+    INFO("wave " << waves[i] << " min " << cmin << " max " << cmax);
+    CHECK(std::fabs(cmin - lo[i]) <= 3.0);
+    CHECK(std::fabs(cmax - hi[i]) <= 3.0);
   }
 }
 
@@ -385,9 +466,9 @@ TEST_CASE("AC-E5.2 pulse width", "[engine][E5]") {
       r.setB(B_MIX, vco == 0 ? 0 : 255);
       r.setW(vco == 0 ? W_VCO1_WAVE : W_VCO2_WAVE, 2);
     };
-    const int bytes[3] = {0, 128, 255};
-    const double duty[3] = {0.5, 0.747, 0.9921};
-    for (int i = 0; i < 3; ++i) {
+    const int bytes[4] = {0, 30, 128, 255};
+    const double duty[4] = {0.5, 0.5068, 0.7136, 0.9921};
+    for (int i = 0; i < 4; ++i) {
       Rig r(96000.0);
       setup(r);
       r.setW(W_PWM_MODE, 1);
@@ -412,7 +493,7 @@ TEST_CASE("AC-E5.2 pulse width", "[engine][E5]") {
       r.setW(W_PWM_MODE, 0);
       r.setB(B_PWM, 255);
       r.setW(W_LFO_WAVE, 2);
-      r.setB(B_LFO_RATE, 0);
+      r.setB(B_LFO_RATE, 15);
       r.play(0, 60);
       r.seconds(1.0);
       std::vector<double> a, b;

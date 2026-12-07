@@ -29,6 +29,12 @@ if(MSVC)
 else()
   target_compile_options(vjp8_flags INTERFACE -ffp-contract=off -fno-fast-math)
 endif()
+# GCC 13 (Ubuntu 24.04, CI's Linux compiler) miscompiles a switch inside a loop at -O3 through its
+# loop unswitching: AC-P4.1 fails there and passes with GCC 16, Clang and -fno-unswitch-loops (D-069).
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 13
+   AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 14)
+  target_compile_options(vjp8_flags INTERFACE -fno-unswitch-loops)
+endif()
 
 add_subdirectory(core)
 

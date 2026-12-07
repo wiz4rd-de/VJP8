@@ -3,7 +3,8 @@
 // code of the engine tests (tests/support/dsp.cpp), so both sides are measured the same way.
 //
 //   vjp8_capture render <step file> <out.wav>       model render, 96 kHz, 32-bit float, mono (left)
-//   vjp8_capture measure <kind> <in.wav> [start dur] kind: pitch, level, spectrum, envelope, modrate
+//   vjp8_capture measure <kind> <in.wav> [start dur [ref_hz | a b]]
+//        kind: pitch, level, spectrum, envelope, modrate, moddepth, moddelay, modlevel, delaylevel
 //
 // Step files are written by tools/capture/protocol.py (one directive per line):
 //   seconds <s>                      length of the render
@@ -11,7 +12,10 @@
 //   perf <PerfId name> <value>       performance setting, e.g. "perf Assign 0"
 //   note <on s> <off s> <note> <velocity>
 // Measurement windows (start, dur) are seconds after the onset: the first sample whose level reaches
-// -40 dB relative to the recording's peak. Results are printed as name=value lines.
+// -40 dB relative to the recording's peak; ref_hz is the note's nominal pitch (pitch: the reference of
+// the deviation in cents; modlevel: used when the quiet half of the tremolo is silent); a and b are
+// seconds after the onset (delaylevel).
+// Results are printed as name=value lines.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -211,6 +215,53 @@ std::vector<double> envelopeOf(const std::vector<double>& x, size_t win, size_t 
   return e;
 }
 
+// Short-time track of a held note: 20 ms windows every 5 ms. Pitch from the rising crossings of the
+// window's mean (the tests' method; 0 where a window has fewer than two), level as RMS in dBFS
+// (floored at -120). Times are window centres in seconds after the onset.
+struct Track {
+  std::vector<double> t, hz, db;
+};
+
+Track trackOf(const Wav& w, size_t off, size_t n) {
+  Track tr;
+  const size_t win = static_cast<size_t>(w.fs * 0.02), hop = static_cast<size_t>(w.fs * 0.005);
+  const double t0 = static_cast<double>(off - onsetOf(w.x)) / w.fs;
+  for (size_t i = 0; i + win <= n; i += hop) {
+    double mean = 0.0;
+    for (size_t j = 0; j < win; ++j) mean += w.x[off + i + j];
+    mean /= static_cast<double>(win);
+    tr.t.push_back(t0 + (static_cast<double>(i) + 0.5 * static_cast<double>(win)) / w.fs);
+    tr.hz.push_back(tst::crossingFrequency(w.x, off + i, win, w.fs, true, mean));
+    tr.db.push_back(20.0 * std::log10(std::max(1e-6, tst::rms(w.x, off + i, win))));
+  }
+  return tr;
+}
+
+double median(std::vector<double> v) {
+  if (v.empty()) return 0.0;
+  std::sort(v.begin(), v.end());
+  const size_t m = v.size() / 2;
+  return v.size() % 2 ? v[m] : 0.5 * (v[m - 1] + v[m]);
+}
+
+// The two plateaus of a quantity switched between two values (by a square LFO): the medians of the
+// lower and the upper half of its sorted values. Windows on a transition fall between the plateaus
+// and do not move the medians.
+void plateaus(std::vector<double> v, double& lo, double& hi) {
+  if (v.size() < 2) fail("too few track values in the window");
+  std::sort(v.begin(), v.end());
+  const auto mid = v.begin() + static_cast<long>(v.size() / 2);
+  lo = median(std::vector<double>(v.begin(), mid));
+  hi = median(std::vector<double>(mid, v.end()));
+}
+
+std::vector<double> voiced(const std::vector<double>& hz) {
+  std::vector<double> v;
+  for (double f : hz)
+    if (f > 0.0) v.push_back(f);
+  return v;
+}
+
 void window(const Wav& w, int argc, char** argv, size_t& off, size_t& n) {
   const size_t on = onsetOf(w.x);
   const double start = argc > 4 ? std::atof(argv[4]) : 0.0;
@@ -231,7 +282,9 @@ int measure(const std::string& kind, int argc, char** argv) {
     double mean = 0.0;
     for (size_t i = 0; i < n; ++i) mean += w.x[off + i];
     mean /= static_cast<double>(n);
-    std::printf("hz=%.6f\n", tst::crossingFrequency(w.x, off, n, w.fs, true, mean));
+    const double hz = tst::crossingFrequency(w.x, off, n, w.fs, true, mean);
+    std::printf("hz=%.6f\n", hz);
+    if (argc > 6 && hz > 0.0) std::printf("cents=%.3f\n", 1200.0 * std::log2(hz / std::atof(argv[6])));  // against ref_hz
   } else if (kind == "level") {
     std::printf("dbfs=%.3f\n", 20.0 * std::log10(std::max(1e-12, tst::rms(w.x, off, n))));
   } else if (kind == "spectrum") {
@@ -293,6 +346,85 @@ int measure(const std::string& kind, int argc, char** argv) {
     for (double v : e) mean += v;
     mean /= static_cast<double>(e.size());
     std::printf("hz=%.5f\n", tst::crossingFrequency(e, 0, e.size(), w.fs / hop, true, mean));
+  } else if (kind == "moddepth") {
+    // Square-LFO vibrato of a held note: the two plateau pitches of the short-time pitch track and
+    // the swing between them in cents (twice the peak depth).
+    double lo = 0.0, hi = 0.0;
+    plateaus(voiced(trackOf(w, off, n).hz), lo, hi);
+    std::printf("lo_hz=%.4f\nhi_hz=%.4f\nswing_cents=%.3f\n", lo, hi, 1200.0 * std::log2(hi / lo));
+  } else if (kind == "moddelay") {
+    // LFO delay of a square-LFO vibrato on a note after silence. The full depth comes from the two
+    // pitch plateaus of the last 1.5 s of the window; the deviation of each window from their
+    // centre, as a fraction of the full depth, ramps from 0 to 1. t10/t50/t90: first windows at 10 %,
+    // 50 % and 90 % of the full depth (t50 against the mean of t10 and t90 shows the fade's shape);
+    // vib_onset/vib_full: the straight line through t10 and t90 at 0 and 100 % (for a linear fade,
+    // the start of the vibrato and the time to full depth). Times are seconds after the onset
+    // (note-on), at the 5 ms resolution of the track. The track starts 5 ms after the onset: a
+    // window over the attack edge counts it as a crossing and reads a false pitch.
+    const size_t first = onsetOf(w.x) + static_cast<size_t>(0.005 * w.fs);
+    const size_t skip = std::min(n, first > off ? first - off : 0);
+    const Track tr = trackOf(w, off + skip, n - skip);
+    if (tr.t.empty()) fail("the window is shorter than one track window");
+    std::vector<double> tail;
+    for (size_t i = 0; i < tr.t.size(); ++i)
+      if (tr.t[i] >= tr.t.back() - 1.5 && tr.hz[i] > 0.0) tail.push_back(tr.hz[i]);
+    double lo = 0.0, hi = 0.0;
+    plateaus(tail, lo, hi);
+    const double centre = std::sqrt(lo * hi), half = 600.0 * std::log2(hi / lo);
+    if (half < 1.0) fail("no vibrato at the end of the window");
+    double t10 = -1.0, t50 = -1.0, t90 = -1.0;
+    for (size_t i = 0; i < tr.t.size() && t90 < 0.0; ++i) {
+      if (tr.hz[i] <= 0.0) continue;
+      const double dev = std::fabs(1200.0 * std::log2(tr.hz[i] / centre)) / half;
+      if (t10 < 0.0 && dev >= 0.1) t10 = tr.t[i];
+      if (t50 < 0.0 && dev >= 0.5) t50 = tr.t[i];
+      if (dev >= 0.9) t90 = tr.t[i];
+    }
+    if (t10 < 0.0 || t90 < 0.0) fail("the vibrato does not reach full depth");
+    const double ext = (t90 - t10) / 8.0;
+    std::printf("vib_onset_s=%.4f\nvib_full_s=%.4f\nt10_s=%.4f\nt50_s=%.4f\nt90_s=%.4f\nhalf_depth_cents=%.3f\n",
+                std::max(0.0, t10 - ext), t90 + ext, t10, t50, t90, half);
+  } else if (kind == "modlevel") {
+    // Square-LFO tremolo of a held note: the two level plateaus of the short-time level track and
+    // their distance. A small vibrato on the same LFO marks its sign: loud_cents is the median pitch
+    // of the loud windows against the centre pitch, positive when the level stays up on the pitch-up
+    // (positive) half of the LFO, so it dips on the negative half. The centre is the geometric mean
+    // of the loud and the quiet half's pitch while the quiet half is within 40 dB of the loud one;
+    // below that (VCA LFO MOD 3 silences it) it is ref_hz, the note's nominal pitch.
+    const Track tr = trackOf(w, off, n);
+    double lo = 0.0, hi = 0.0;
+    plateaus(tr.db, lo, hi);
+    std::printf("hi_dbfs=%.3f\nlo_dbfs=%.3f\ndepth_db=%.3f\n", hi, lo, hi - lo);
+    std::vector<double> loud, quiet;
+    for (size_t i = 0; i < tr.t.size(); ++i) {
+      if (tr.hz[i] <= 0.0) continue;
+      if (std::fabs(tr.db[i] - hi) < 0.25 * (hi - lo)) loud.push_back(tr.hz[i]);
+      else if (std::fabs(tr.db[i] - lo) < 0.25 * (hi - lo)) quiet.push_back(tr.hz[i]);
+    }
+    double centre = 0.0;
+    if (hi - lo < 40.0 && !quiet.empty()) centre = std::sqrt(median(loud) * median(quiet));
+    else if (argc > 6) centre = std::atof(argv[6]);
+    if (!loud.empty() && centre > 0.0) std::printf("loud_cents=%.3f\n", 1200.0 * std::log2(median(loud) / centre));
+  } else if (kind == "delaylevel") {
+    // Tremolo switched on before the LFO delay lets the LFO in, on a note after silence. offset_dbfs: the
+    // median level of the short-time track from 0.02 s to a s after the onset, while the delay still
+    // holds the LFO off (the tremolo's offset alone). hi_dbfs and lo_dbfs: the two level plateaus of the
+    // track from b s after the onset to the window's end (the whole tremolo); offset_db_re_hi and
+    // depth_db: the offset and the low plateau against the high one.
+    if (argc <= 7) fail("delaylevel needs start dur a b");
+    const double a = std::atof(argv[6]), b = std::atof(argv[7]);
+    const Track tr = trackOf(w, off, n);
+    std::vector<double> early, late;
+    for (size_t i = 0; i < tr.t.size(); ++i) {
+      if (tr.t[i] >= 0.02 && tr.t[i] <= a) early.push_back(tr.db[i]);
+      if (tr.t[i] >= b) late.push_back(tr.db[i]);
+    }
+    if (early.empty()) fail("no track values before a");
+    const double offset = median(early);
+    double lo = 0.0, hi = 0.0;
+    plateaus(late, lo, hi);
+    std::printf("offset_dbfs=%.3f\nhi_dbfs=%.3f\nlo_dbfs=%.3f\noffset_db_re_hi=%.3f\ndepth_db=%.3f\n", offset, hi, lo,
+                offset - hi, hi - lo);
   } else {
     fail("unknown measurement " + kind);
   }
@@ -306,6 +438,7 @@ int main(int argc, char** argv) {
   if (argc >= 4 && std::strcmp(argv[1], "measure") == 0) return measure(argv[2], argc, argv);
   std::fprintf(stderr,
                "usage: vjp8_capture render <step file> <out.wav>\n"
-               "       vjp8_capture measure <pitch|level|spectrum|envelope|modrate> <in.wav> [start_s dur_s]\n");
+               "       vjp8_capture measure <pitch|level|spectrum|envelope|modrate|moddepth|moddelay|modlevel|delaylevel>"
+               " <in.wav> [start_s dur_s [ref_hz | a_s b_s]]\n");
   return 2;
 }
