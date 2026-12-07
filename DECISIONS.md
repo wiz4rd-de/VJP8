@@ -443,3 +443,7 @@ Owner-approved follow-ups of the step reviews of #68 (#112). 1: `law::otaX`, and
 ## D-086 VJP8's own code under the MIT licence (R-L1, R-L4)
 
 The owner chose the MIT licence for VJP8's own code: `LICENSE` at the repository root, copied into every desktop and web release package beside `docs/LICENSES.md`. JUCE itself is not MIT (JUCE 9 is offered under its EULA, here the free Starter tier, or the AGPLv3); MIT fits the Starter EULA because it puts no open-source terms on JUCE, and it stays compatible with R-L1's AGPLv3 fallback. Third-party components keep their own licences, as listed in `docs/LICENSES.md`; README, SPEC R-L1 and `docs/LICENSES.md` say so. First released with 0.1.1.
+
+## D-087 Squash merges; releases through a release branch (§15.1)
+
+The owner keeps squash merges for every pull request. A squash merge into `main` leaves `develop` without `main`'s commit, so a pull request straight from `develop` into `main` conflicts (0.1.1, PR #114: `main`'s 0.1.0 commit has the same files as `develop`'s cdf1558, yet the histories share only the initial commits). A release therefore comes from `release/<VERSION>`, cut from `main`, with one commit whose files are exactly `develop`'s; CI runs on its pull request, the squash merge publishes the release as before (`tools/ci/find_pr_run.sh` finds the pull request of the squash commit). `main` is never merged back into `develop`. README, SPEC §15.1 and CLAUDE.md say so.

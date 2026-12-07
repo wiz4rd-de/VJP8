@@ -36,4 +36,6 @@ CI runs the full matrix (macOS, Windows, Ubuntu, WASM) only on pull requests int
 - Step issues are self-contained, one concern each, and executed by one subagent per issue. Tracking issues say how to run them.
 - A step's gate section is "run the gate" (above), not a list of commands for one OS.
 - Pull requests go into `develop`. Nothing goes into `main` and nothing is tagged until the owner says go.
+- Every pull request is squash-merged (`gh pr merge <PR> --squash`), also where an older issue says `--merge`.
+- A release goes into `main` from `release/<VERSION>`: cut from `origin/main`, one commit with exactly `develop`'s files (`git read-tree -u --reset origin/develop`). Never merge `main` into `develop`.
 - Append each decision to `DECISIONS.md` as the next free `## D-0NN`.
