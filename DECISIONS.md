@@ -484,3 +484,7 @@ MSVC under `/fp:precise` folded `x < 0.0 ? -x : x` in `fm::tanh` into `fabs`, so
 ## D-096 The VCF stages of two voices at once (0.1.2, R-E8, §9.4; no output change)
 
 The four VCF stages of a voice pair (stage outputs, `tanhOverX` linearisation factors, stage and feedback-coupling states) run on the two lanes of `core/jp/simd2.h`, with a two-lane `simd::tanhOverX` that repeats `fm::tanhOverX` operation by operation (checked bit for bit by `tests/engine/test_simd2.cpp`, natively and under WASM). Within a voice the stages stay a chain in the same order. Goldens unchanged. Native benchmark on the Linux machine: 431.0 → 414.5 µs per 128-sample block (16.16 % → 15.55 % of real time; median of 5).
+
+## D-097 Both VCO frequencies of a voice at once (0.1.2, R-E4, §9.4; no output change)
+
+`Engine::vcoStep` computes VCO-1's and VCO-2's frequency as the two lanes of one `core/jp/simd2.h` call, with a two-lane `simd::exp2` that repeats `fm::exp2` operation by operation (exact two-lane `floor` and `2^n`; checked bit for bit by `tests/engine/test_simd2.cpp`, natively and under WASM). The frequency expression and its clamp are unchanged. Goldens unchanged. Native benchmark on the Linux machine: 413.1 µs → 404.4 µs per 128-sample block, 15.49 % → 15.17 % of real time (median of 5).
