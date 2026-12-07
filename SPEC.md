@@ -837,7 +837,7 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 
 ### 7.9 Licensing and branding
 
-**R-L1 JUCE licence.** JUCE 9 **Starter** (free) applies only while the licensee's revenue or funding over the previous 12 months is at most $20,000. VJP8 is a personal project owned by Marco Funk. If the cap is exceeded, the options are JUCE Indie or relicensing VJP8 under the AGPLv3. The JUCE EULA forbids combining JUCE with anything that would force JUCE under an open-source licence, so nothing GPL or AGPL is ever linked or shipped.
+**R-L1 JUCE licence.** JUCE 9 **Starter** (free) applies only while the licensee's revenue or funding over the previous 12 months is at most $20,000. VJP8 is a personal project owned by Marco Funk. If the cap is exceeded, the options are JUCE Indie or relicensing VJP8 under the AGPLv3. The JUCE EULA forbids combining JUCE with anything that would force JUCE under an open-source licence, so nothing GPL or AGPL is ever linked or shipped. VJP8's own code is under the MIT licence (`LICENSE`, shipped in every package); MIT puts no terms on JUCE, so it fits the Starter EULA, and it stays compatible with the AGPLv3 fallback.
 
 **R-L2 Sources.**
 

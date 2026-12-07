@@ -1,6 +1,6 @@
 # Licences
 
-VJP8 is a personal project owned by Marco Funk. This file lists every third-party component (SPEC R-L4).
+VJP8 is a personal project owned by Marco Funk. Its own code is released under the MIT licence (`LICENSE` in the repository and in every release package). This file lists every third-party component (SPEC R-L4); each keeps its own licence, and the MIT licence does not extend to any of them.
 
 ## Shipped components
 

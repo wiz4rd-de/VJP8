@@ -185,7 +185,7 @@ The full rules are in SPEC §15.1.
 
 ## Licensing
 
-VJP8 has no licence file yet. The spec's rules for third-party code (SPEC §7.9):
+VJP8's own code is released under the MIT licence ([LICENSE](LICENSE)). Third-party components keep their own licences, listed in [docs/LICENSES.md](docs/LICENSES.md); in particular JUCE is not covered by the MIT licence, and anyone building VJP8 from source needs their own JUCE licence. The spec's rules for third-party code (SPEC §7.9):
 
 - JUCE 9 is used under its free Starter licence, as an unmodified git submodule.
 - Nothing under a copyleft licence is linked or shipped. pluginval (GPL-3) is downloaded by CI as a separate tool and never enters the repository.
