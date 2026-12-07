@@ -1,6 +1,6 @@
 // Own math functions for the signal path, computune and the control-rate laws
 // (SPEC §9.4 Determinism). Only IEEE-exact operations are used (+, -, *, /,
-// floor, frexp and building 2^n from its bits), evaluated in a fixed order with -ffp-contract=off,
+// floor, frexp, fabs, copysign and building 2^n from its bits), evaluated in a fixed order with -ffp-contract=off,
 // so every platform and the WASM build produce bit-identical results.
 #pragma once
 
@@ -125,8 +125,8 @@ inline double tan(double x) {
 // tanh as a rational function (SPEC §9.1, §14 Filter solver): the [9/8] Pade approximant
 // (Lambert's continued fraction) x P(x^2) / Q(x^2), limited to 1 where it first reaches 1
 // (|x| = 6.2970...), so it stays odd, continuous and monotonic. Absolute error below 6.8e-6
-// (the limit allowed is 1e-4); only +, -, *, / in a fixed order, so native and WASM agree bit for
-// bit. tanhRatio returns P(x^2) / Q(x^2) for |x| below the limit.
+// (the limit allowed is 1e-4); only +, -, *, / (and fabs, copysign for the sign) in a fixed order,
+// so native and WASM agree bit for bit. tanhRatio returns P(x^2) / Q(x^2) for |x| below the limit.
 constexpr double kTanhLimit = 6.3;  // above the crossing at 6.29702, where x P / Q > 1 already
 inline double tanhRatio(double x2) {
   const double p = (((x2 + 990.0) * x2 + 135135.0) * x2 + 4729725.0) * x2 + 34459425.0;
