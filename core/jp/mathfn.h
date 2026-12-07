@@ -135,13 +135,14 @@ inline double tanhRatio(double x2) {
 }
 
 inline double tanh(double x) {
-  const double a = x < 0.0 ? -x : x;
+  // fabs and copysign only clear or copy the sign bit, so no compiler rewrites them (D-095).
+  const double a = std::fabs(x);
   double t = 1.0;
   if (a < kTanhLimit) {
     t = a * tanhRatio(a * a);
     if (t > 1.0) t = 1.0;
   }
-  return x < 0.0 ? -t : t;
+  return std::copysign(t, x);
 }
 
 // tanh(x)/x of the same approximation, the linearisation factor used by the filter solver; 1 at x = 0.

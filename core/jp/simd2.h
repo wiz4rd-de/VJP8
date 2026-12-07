@@ -2,7 +2,8 @@
 //
 // D2 holds two lanes. Every operation below is, per lane, exactly one IEEE-754 double operation of
 // the scalar code: + - * / (correctly rounded), < <= > >= (the C++ comparison), select (the value of
-// m ? a : b, by bits), neg (unary minus: the sign bit flipped), floor (std::floor) and pow2i
+// m ? a : b, by bits), neg (unary minus: the sign bit flipped), abs
+// (std::fabs: the sign bit cleared), copysign (std::copysign: the sign bit copied), floor (std::floor) and pow2i
 // (fm::pow2i). There is no FMA, no reciprocal or square-root estimate, no min/max instruction and no
 // reassociation; with -ffp-contract=off (vjp8_flags) the compiler cannot fuse a vector multiply and
 // add either. So a function written below with these operations, in the same order as its scalar
@@ -50,6 +51,8 @@ inline D2s operator-(D2s a, D2s b) { return {{a.l[0] - b.l[0], a.l[1] - b.l[1]}}
 inline D2s operator*(D2s a, D2s b) { return {{a.l[0] * b.l[0], a.l[1] * b.l[1]}}; }
 inline D2s operator/(D2s a, D2s b) { return {{a.l[0] / b.l[0], a.l[1] / b.l[1]}}; }
 inline D2s neg(D2s a) { return {{-a.l[0], -a.l[1]}}; }
+inline D2s abs(D2s a) { return {{std::fabs(a.l[0]), std::fabs(a.l[1])}}; }
+inline D2s copysign(D2s m, D2s s) { return {{std::copysign(m.l[0], s.l[0]), std::copysign(m.l[1], s.l[1])}}; }
 inline M2s lt(D2s a, D2s b) { return {{a.l[0] < b.l[0], a.l[1] < b.l[1]}}; }
 inline M2s le(D2s a, D2s b) { return {{a.l[0] <= b.l[0], a.l[1] <= b.l[1]}}; }
 inline M2s gt(D2s a, D2s b) { return {{a.l[0] > b.l[0], a.l[1] > b.l[1]}}; }
@@ -79,6 +82,11 @@ inline D2 operator-(D2 a, D2 b) { return {_mm_sub_pd(a.r, b.r)}; }
 inline D2 operator*(D2 a, D2 b) { return {_mm_mul_pd(a.r, b.r)}; }
 inline D2 operator/(D2 a, D2 b) { return {_mm_div_pd(a.r, b.r)}; }
 inline D2 neg(D2 a) { return {_mm_xor_pd(a.r, _mm_set1_pd(-0.0))}; }
+inline D2 abs(D2 a) { return {_mm_andnot_pd(_mm_set1_pd(-0.0), a.r)}; }
+inline D2 copysign(D2 m, D2 s) {  // m's magnitude bits, s's sign bit
+  const __m128d signBit = _mm_set1_pd(-0.0);
+  return {_mm_or_pd(_mm_andnot_pd(signBit, m.r), _mm_and_pd(signBit, s.r))};
+}
 inline M2 lt(D2 a, D2 b) { return {_mm_cmplt_pd(a.r, b.r)}; }
 inline M2 le(D2 a, D2 b) { return {_mm_cmple_pd(a.r, b.r)}; }
 inline M2 gt(D2 a, D2 b) { return {_mm_cmpgt_pd(a.r, b.r)}; }
@@ -124,6 +132,10 @@ inline D2 operator-(D2 a, D2 b) { return {vsubq_f64(a.r, b.r)}; }
 inline D2 operator*(D2 a, D2 b) { return {vmulq_f64(a.r, b.r)}; }
 inline D2 operator/(D2 a, D2 b) { return {vdivq_f64(a.r, b.r)}; }
 inline D2 neg(D2 a) { return {vnegq_f64(a.r)}; }
+inline D2 abs(D2 a) { return {vabsq_f64(a.r)}; }  // FABS: the sign bit cleared
+inline D2 copysign(D2 m, D2 s) {  // s's sign bit, m's other bits
+  return {vbslq_f64(vdupq_n_u64(0x8000000000000000ull), s.r, m.r)};
+}
 inline M2 lt(D2 a, D2 b) { return {vcltq_f64(a.r, b.r)}; }
 inline M2 le(D2 a, D2 b) { return {vcleq_f64(a.r, b.r)}; }
 inline M2 gt(D2 a, D2 b) { return {vcgtq_f64(a.r, b.r)}; }
@@ -151,6 +163,10 @@ inline D2 operator-(D2 a, D2 b) { return {wasm_f64x2_sub(a.r, b.r)}; }
 inline D2 operator*(D2 a, D2 b) { return {wasm_f64x2_mul(a.r, b.r)}; }
 inline D2 operator/(D2 a, D2 b) { return {wasm_f64x2_div(a.r, b.r)}; }
 inline D2 neg(D2 a) { return {wasm_f64x2_neg(a.r)}; }
+inline D2 abs(D2 a) { return {wasm_f64x2_abs(a.r)}; }  // the sign bit cleared
+inline D2 copysign(D2 m, D2 s) {  // s's sign bit, m's other bits
+  return {wasm_v128_bitselect(s.r, m.r, wasm_f64x2_splat(-0.0))};
+}
 inline M2 lt(D2 a, D2 b) { return {wasm_f64x2_lt(a.r, b.r)}; }
 inline M2 le(D2 a, D2 b) { return {wasm_f64x2_le(a.r, b.r)}; }
 inline M2 gt(D2 a, D2 b) { return {wasm_f64x2_gt(a.r, b.r)}; }
@@ -183,12 +199,11 @@ V tanhRatio(V x2) {
 template <class V>
 V tanh(V x) {
   const V one = V::splat(1.0);
-  const auto negx = lt(x, V::splat(0.0));
-  const V a = select(negx, neg(x), x);  // x < 0 ? -x : x, so -0.0 stays -0.0 as in fm::tanh
+  const V a = abs(x);
   V t = a * tanhRatio(a * a);
   t = select(gt(t, one), one, t);
   t = select(lt(a, V::splat(fm::kTanhLimit)), t, one);
-  return select(negx, neg(t), t);
+  return copysign(t, x);
 }
 
 }  // namespace vjp8::simd

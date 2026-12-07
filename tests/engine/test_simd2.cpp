@@ -107,6 +107,9 @@ TEMPLATE_TEST_CASE("simd2: the primitives are the scalar operations", "[simd]", 
                        [](V a, V b) { return simd::select(simd::lt(a, b) & simd::gt(a, V::splat(0.0)), a, b); },
                        [](double a, double b) { return a < b && a > 0.0 ? a : b; }) == 0);
   CHECK(mismatches<V>(xs, [](V x) { return simd::neg(x); }, [](double x) { return -x; }) == 0);
+  CHECK(mismatches<V>(xs, [](V x) { return simd::abs(x); }, [](double x) { return std::fabs(x); }) == 0);
+  CHECK(mismatches2<V>(xs, [](V a, V b) { return simd::copysign(a, b); },
+                       [](double a, double b) { return std::copysign(a, b); }) == 0);
   CHECK(mismatches<V>(xs, [](V x) { return simd::floor(x); }, [](double x) { return std::floor(x); }) == 0);
   std::vector<double> ints;
   for (int k = -1022; k <= 1023; ++k) ints.push_back(k);
