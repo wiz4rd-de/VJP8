@@ -589,7 +589,7 @@ The native benchmark (AC-N1.1, SPEC §9.1) rose from 10.56 % of real time in 0.1
 
 | Step | Issue | PR | Title |
 | --- | --- | --- | --- |
-| 01 | #120 | #125 | Profile the native benchmark: `tools/bench/profile.sh`, `docs/perf-profile.md` (no engine change) |
+| 01 | #120 | #125 | Profile the native benchmark: `tools/bench/profile.sh`, `docs/perf-profile.md` (no engine change, D-089) |
 | 02 | #121 | #126 | Control-stage constants computed once (bit-exact, D-090) |
 | 03 | #122 | #127 | Half-wide law values computed once per half (bit-exact, D-091) |
 | 04 | #123 | #128 | Re-profile and list the remaining candidates (docs, D-092) |
