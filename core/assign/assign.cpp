@@ -795,12 +795,8 @@ void Assigner::arpListChanged(bool becameNonEmpty) {
     eng_->triggerDelay(kLower);
   }
   arpCounter_ = 0;
-  arpPhase_ = 0.0;
-  if (model_->perf.arpClock == 0) {
-    // A step at the control boundary at which the list becomes non-empty, played after all of
-    // that boundary's events (controlStep()), so a chord arriving at once is one list.
-    arpStartPending_ = true;
-  } else {
+  // INT: the clock runs freely (FW 1172), so the first step waits for its next tick.
+  if (model_->perf.arpClock == 1) {
     arpExtArmed_ = true;
     arpExtCount_ = 0;
   }
@@ -809,8 +805,7 @@ void Assigner::arpListChanged(bool becameNonEmpty) {
 void Assigner::arpListEmptied() {
   if (arpStepOn_) arpStepOff();  // the step in progress gets its gate-off at once
   arpVoice_[0] = arpVoice_[1] = -1;
-  arpCounter_ = 0;
-  arpPhase_ = 0.0;
+  arpCounter_ = 0;  // the INT clock's phase keeps running (FW 1172)
   arpExtArmed_ = false;
   arpExtCount_ = 0;
 }
@@ -912,22 +907,26 @@ void Assigner::arpStepOff() {
   arpStepOn_ = false;
 }
 
+// The INT clock runs freely, whether the list is empty or not, and steps on each tick while the
+// list is non-empty (FW 1172: a hardware clock that never restarts on a key-down).
 void Assigner::controlStep(double stepSec) {
-  if (model_->perf.arpMode == ARP_OFF || model_->perf.arpClock != 0 || arpLen_ == 0) {
+  if (model_->perf.arpMode == ARP_OFF || model_->perf.arpClock != 0) {
     arpStartPending_ = false;
     return;
   }
-  if (arpStartPending_) {  // the phase starts at 0 with a step at this boundary
+  if (arpStartPending_) {  // a switch to INT: the phase starts at 0 with a step here (D-021)
     arpStartPending_ = false;
-    arpPhase_ = 0.0;
-    arpStep();
-    return;
+    if (arpLen_ > 0) {
+      arpPhase_ = 0.0;
+      arpStep();
+      return;
+    }
   }
   const double f = law::arpRateHz(model_->perf.arpRate);
   arpPhase_ += f * stepSec;
   if (arpPhase_ >= 1.0) {
     arpPhase_ -= 1.0;
-    arpStep();
+    if (arpLen_ > 0) arpStep();
   }
 }
 

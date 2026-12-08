@@ -899,6 +899,40 @@ TEST_CASE("AC-A4.2 arpeggio clocks", "[assign][A4]") {
     REQUIRE(gates.size() >= ons.size() - 1);
     for (const auto& g : gates) CHECK(std::fabs((g.second - g.first) - whole) <= 1.0 + 1e-9);
   }
+  // INT runs freely (FW 1172): at rate 128, release all keys right after a step, wait 0.37
+  // periods, press a key: the first step comes 0.63 periods later, on the same grid.
+  {
+    Rig r(48000.0);
+    arpOn(r, ARP_UP, 1);
+    r.cmdPerf(PerfId::ArpRate, 128);
+    r.key(60);
+    const double dt = k::kControlStep / r.fs;
+    const double period = 1.0 / std::pow(k::kArpRateRatio, 128 / 255.0) / dt;  // control steps
+    uint64_t seen = r.core->assigner.arpStepsPlayed();
+    long s = 0, tick = -1;
+    for (; tick < 0 && s < 10 * static_cast<long>(period); ++s) {
+      r.render(k::kControlStep);
+      if (r.core->assigner.arpStepsPlayed() != seen) tick = s;
+    }
+    REQUIRE(tick >= 0);
+    seen = r.core->assigner.arpStepsPlayed();
+    r.keyOff(60);  // released at the control step after the tick
+    const long wait = std::lround(0.37 * period);  // from the tick to the press
+    for (; s < tick + wait; ++s) r.render(k::kControlStep);
+    CHECK(r.core->assigner.arpStepsPlayed() == seen);  // nothing plays with an empty list
+    CHECK(r.gated().empty());
+    const long press = s;
+    r.key(60);
+    long first = -1;
+    for (; first < 0 && s < press + 2 * static_cast<long>(period); ++s) {
+      r.render(k::kControlStep);
+      if (r.core->assigner.arpStepsPlayed() != seen) first = s;
+    }
+    REQUIRE(first >= 0);
+    INFO("period " << period << " tick " << tick << " press " << press << " first " << first);
+    CHECK(std::fabs((first - press) - 0.63 * period) <= 1.0);  // 0.63 periods after the press
+    CHECK(std::fabs((first - tick) - period) <= 1.0);  // one period after the last tick
+  }
   // EXT with divisions 12, 8, 6.
   for (int div : {12, 8, 6}) {
     Rig r(48000.0);
