@@ -72,6 +72,8 @@ class Assigner {
     KeyRef key;
     uint8_t vel = 0;
     uint8_t poolMask = 0;  // pools that took the key
+    uint8_t waitMask = 0;  // pools in which the key waits for a voice (R-A2 step 3)
+    uint64_t downSeq = 0;  // key-down order, for ties among waiting keys
     bool arp = false;      // the key is in the arpeggio note list
     bool stale = false;
   };
@@ -116,6 +118,7 @@ class Assigner {
   void unisonRecompute(Pool& p, bool retriggerAll);
   int soloLowest(const Pool& p) const;
   void holdEnd(Pool& p);
+  void takeWaiting(int pool);
   void clearPool(Pool& p);
   void makeStale(uint8_t poolMask, bool arpKeys);
 
@@ -141,6 +144,7 @@ class Assigner {
   KeyEntry keys_[kMaxKeys];
   int numKeys_ = 0;
   uint64_t seq_ = 0;
+  uint64_t keySeq_ = 0;
   uint8_t pedalMask_ = 0;
 
   ListEntry arpList_[k::kArpMaxNotes];
