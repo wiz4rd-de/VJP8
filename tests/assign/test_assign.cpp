@@ -827,7 +827,8 @@ TEST_CASE("AC-A4.1 arpeggio orders", "[assign][A4]") {
 }
 
 TEST_CASE("AC-A4.2 arpeggio clocks", "[assign][A4]") {
-  // INT: rates and the 50 % gate.
+  // INT: rates; each step gates the next voice (8, 7, ... 1, 8 in WHOLE) and the previous
+  // voice's gate goes off at the same control step, so a gate lasts one whole step.
   const int rates[3] = {0, 128, 255};
   const double sps[3] = {1.0, 4.50, 20.0};
   for (int i = 0; i < 3; ++i) {
@@ -835,30 +836,45 @@ TEST_CASE("AC-A4.2 arpeggio clocks", "[assign][A4]") {
     arpOn(r, ARP_UP, 1);
     r.cmdPerf(PerfId::ArpRate, rates[i]);
     r.key(60);
-    // control-step indices of each step's gate-on and gate-off
-    std::vector<long> ons, offs;
+    // control-step indices of each step, the voices gated right after it, and per voice the
+    // control steps of its gate-on and gate-off
+    std::vector<long> ons;
+    std::vector<std::vector<int>> gatedAt;
+    std::vector<std::pair<long, long>> gates;  // (on, off) of each completed gate
+    long onAt[8];
+    for (long& v : onAt) v = -1;
     uint64_t seen = r.core->assigner.arpStepsPlayed();
-    bool was = false;
     const long nSteps = static_cast<long>((10.5 / sps[i]) * r.fs / k::kControlStep);
     for (long s = 0; s < nSteps; ++s) {
       r.render(k::kControlStep);
       if (r.core->assigner.arpStepsPlayed() != seen) {
         seen = r.core->assigner.arpStepsPlayed();
         ons.push_back(s);
+        gatedAt.push_back(r.gated());
       }
-      const bool on = !r.gated().empty();
-      if (!on && was) offs.push_back(s);
-      was = on;
+      for (int v = 0; v < 8; ++v) {
+        const bool on = r.eng->voices[v].gate;
+        if (on && onAt[v] < 0) onAt[v] = s;
+        if (!on && onAt[v] >= 0) {
+          gates.emplace_back(onAt[v], s);
+          onAt[v] = -1;
+        }
+      }
     }
     REQUIRE(ons.size() >= 10);
     const double dt = k::kControlStep / r.fs;
     const double got = (ons.size() - 1) / ((ons.back() - ons.front()) * dt);
     INFO("rate " << rates[i] << " steps/s " << got);
     CHECK(got == Catch::Approx(sps[i]).epsilon(0.02));
-    // gate-off at 50 % of the step, within one control step
-    const double half = 0.5 / std::pow(k::kArpRateRatio, rates[i] / 255.0) / dt;
-    REQUIRE(offs.size() >= ons.size() - 1);
-    for (size_t j = 0; j + 1 < ons.size(); ++j) CHECK(std::fabs((offs[j] - ons[j]) - half) <= 1.0 + 1e-9);
+    // the voices in turn from the highest down, wrapping; only the step's voice is gated
+    for (size_t j = 0; j < gatedAt.size(); ++j) {
+      INFO("step " << j);
+      CHECK(gatedAt[j] == std::vector<int>{7 - static_cast<int>(j % 8)});
+    }
+    // every gate lasts one whole step, within one control step
+    const double whole = 1.0 / std::pow(k::kArpRateRatio, rates[i] / 255.0) / dt;
+    REQUIRE(gates.size() >= ons.size() - 1);
+    for (const auto& g : gates) CHECK(std::fabs((g.second - g.first) - whole) <= 1.0 + 1e-9);
   }
   // EXT with divisions 12, 8, 6.
   for (int div : {12, 8, 6}) {
@@ -870,23 +886,19 @@ TEST_CASE("AC-A4.2 arpeggio clocks", "[assign][A4]") {
     r.key(64);
     settle(r);
     CHECK(r.core->assigner.arpStepsPlayed() == 0);  // nothing without clock
-    std::vector<int> stepAt, offAt;
+    std::vector<int> stepAt;
     uint64_t seen = 0;
-    bool wasOn = false;
     for (int clk = 0; clk < 3 * div + 1; ++clk) {
       r.midi({0xF8});
       if (r.core->assigner.arpStepsPlayed() != seen) {
         seen = r.core->assigner.arpStepsPlayed();
         stepAt.push_back(clk);
       }
-      const bool on = !r.gated().empty();
-      if (wasOn && !on) offAt.push_back(clk);
-      wasOn = on;
+      // the step's voice stays gated until the next step's F8 gates the next voice
+      INFO("div " << div << " F8 " << clk);
+      CHECK(r.gated() == std::vector<int>{7 - static_cast<int>((seen - 1) % 8)});
     }
     CHECK(stepAt == std::vector<int>{0, div, 2 * div, 3 * div});
-    REQUIRE(offAt.size() >= 3);
-    CHECK(offAt[0] == div / 2);
-    CHECK(offAt[1] == div + div / 2);
     // After FA, the next F8 steps.
     r.midi({0xFA});
     r.midi({0xF8});
@@ -916,17 +928,27 @@ TEST_CASE("AC-A4.3 arpeggio pools and hold", "[assign][A4]") {
       for (int v = 0; v < 3; ++v) CHECK(!r.eng->voices[v].gate);
     }
   }
+  // DUAL: each step gates voice v and voice v + 4, v = 4, 3, 2, 1, 4 ...
   {
     Rig r(48000.0);
     r.cmdPerf(PerfId::KeyMode, KM_DUAL);
     arpOn(r, ARP_UP, 1);
     r.key(60);
-    r.render(1);
-    auto g = r.gated();
-    REQUIRE(g.size() == 2);
-    CHECK(g[0] < 4);
-    CHECK(g[1] >= 4);
-    CHECK(r.eng->voices[g[0]].kn == r.eng->voices[g[1]].kn);
+    r.key(64);
+    uint64_t seen = r.core->assigner.arpStepsPlayed();
+    int n = 0;
+    for (long guard = 0; n < 9 && guard < 100000; ++guard) {
+      r.render(k::kControlStep);
+      if (r.core->assigner.arpStepsPlayed() == seen) continue;
+      seen = r.core->assigner.arpStepsPlayed();
+      const int v = 3 - n % 4;
+      INFO("step " << n);
+      REQUIRE(r.gated() == std::vector<int>{v, v + 4});
+      CHECK(r.eng->voices[v].kn == r.core->assigner.lastArpKn());
+      CHECK(r.eng->voices[v + 4].kn == r.core->assigner.lastArpKn());
+      ++n;
+    }
+    CHECK(n == 9);
   }
   {
     Rig r(48000.0);

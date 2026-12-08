@@ -532,3 +532,7 @@ FW 1239 sizes UNISON to the smallest power of two covering the keys down (capped
 FW 1606 and 15E4 play the arpeggio pool's voice slots, highest first. The list now has N slots (8 in WHOLE, 4 in SPLIT and DUAL), filled by the assign mode's slot rule; a refill takes the released key's position; under Hold a new key replaces one held note (FW 12E7), not the whole list. Further keys wait (step 02).
 
 Slot rule per assign mode: POLY 2 the highest slot whose key is up, with the chord settle of D-104 over the slots; POLY 1 the release queue of D-103 over the slots (a slot that last held the same note, then the slot whose key went up longest ago). UNISON and SOLO keep the former list: key-down order, a key-up closes the gap, and under Hold the first key-down after all keys are up replaces the list, as R-A3 does for their voices. `kArpMaxNotes` is removed; N is the pool's voice count.
+
+## D-108 Arpeggio steps on the next voice in turn, full-step gate (R-A4, AC-A4.2, AC-A4.3)
+
+FW 150C writes each step to the next voice of the pool, highest first; FW 163E gates the previous step off at the next step. kArpGate (0.5, D) is removed. In DUAL a step plays voices v and v + 4. Earlier steps staying gated under Hold (FW 163E, medium confidence) is not modelled.

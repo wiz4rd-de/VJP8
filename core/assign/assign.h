@@ -135,16 +135,16 @@ class Assigner {
 
   // waiting: a waiting key taking a freed voice (takeWaiting()). Its voice-taking follows a key-up,
   // so in POLY 2 it joins a burst whose window is open but never opens one.
-  bool keyDown(int pool, KeyRef key, int kn, int vel, bool arpStep, bool waiting = false);
-  void keyUp(int pool, KeyRef key, bool arpStep);
-  enum class Settle { None, JoinOnly, JoinOrOpen };
-  bool polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep, Settle settle);
+  bool keyDown(int pool, KeyRef key, int kn, int vel, bool waiting = false);
+  void keyUp(int pool, KeyRef key);
+  enum class Settle { JoinOnly, JoinOrOpen };
+  bool polyDown(Pool& p, KeyRef key, int kn, int vel, Settle settle);
   void poly2Settle(Pool& p, int pick, Settle settle);
-  void polyUp(Pool& p, KeyRef key, bool arpStep);
-  bool unisonDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep);
-  void unisonUp(Pool& p, KeyRef key, bool arpStep);
-  bool soloDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep);
-  void soloUp(Pool& p, KeyRef key, bool arpStep);
+  void polyUp(Pool& p, KeyRef key);
+  bool unisonDown(Pool& p, KeyRef key, int kn, int vel);
+  void unisonUp(Pool& p, KeyRef key);
+  bool soloDown(Pool& p, KeyRef key, int kn, int vel);
+  void soloUp(Pool& p, KeyRef key);
   void unisonRecompute(Pool& p, bool retriggerAll);
   int unisonOwner(const Pool& p, int group) const;  // list index of the group's key, -1 when free
   int soloLowest(const Pool& p) const;
@@ -195,8 +195,12 @@ class Assigner {
   uint8_t arpBurstSlots_ = 0;
   uint32_t arpCounter_ = 0;
   double arpPhase_ = 0.0;
+  // The step voices (R-A4, FW 150C, 163E): per pool, the pool index of the voice the last step
+  // played, -1 = none since the arpeggio started or the list emptied (the next step takes the
+  // pool's highest voice); and the voice whose gate the step in progress holds, -1 = none.
+  int arpVoice_[2] = {-1, -1};
+  int arpStepVoice_[2] = {-1, -1};
   bool arpStepOn_ = false;
-  int arpStepKn_ = 0;
   bool arpExtArmed_ = false;
   int arpExtCount_ = 0;
   int lastArpKn_ = -1;
