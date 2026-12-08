@@ -1,7 +1,9 @@
 // R-A1..R-A4 voice assignment, hold and arpeggio.
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
 #include <cmath>
+#include <initializer_list>
 
 #include "jp/mathfn.h"
 #include "support/rig.h"
@@ -741,6 +743,27 @@ TEST_CASE("AC-A4.1 arpeggio orders", "[assign][A4]") {
       want.push_back(notes[idx] + 12 * oct);
     }
     CHECK(got == want);
+  }
+  // List 84, 91, range 3: no transposed note above the top key, MIDI 96 (FW 1628). UP starts over
+  // at 103, DOWN skips 115, 108 and 103, RANDOM draws again.
+  {
+    auto top = [](int mode, int range, int n, std::initializer_list<int> keys) {
+      Rig r(48000.0);
+      arpOn(r, mode, range);
+      for (int key : keys) r.key(key);
+      return steps(r, n);
+    };
+    CHECK(top(ARP_UP, 3, 9, {84, 91}) == std::vector<int>{84, 91, 96, 84, 91, 96, 84, 91, 96});
+    CHECK(top(ARP_DOWN, 3, 9, {84, 91}) == std::vector<int>{96, 91, 84, 96, 91, 84, 96, 91, 84});
+    const auto rnd = top(ARP_RANDOM, 3, 60, {84, 91});
+    REQUIRE(rnd.size() == 60);
+    for (int note : rnd) CHECK((note == 84 || note == 91 || note == 96));
+    for (int note : {84, 91, 96}) CHECK(std::count(rnd.begin(), rnd.end(), note) > 0);
+    // U&D turns at the top key: 96 is the top of the run.
+    CHECK(top(ARP_UD, 3, 8, {84, 91}) == std::vector<int>{84, 91, 96, 91, 84, 91, 96, 91});
+    // Range 1: a list note above MIDI 96 (octave 0) plays unchanged.
+    CHECK(top(ARP_UP, 1, 4, {100, 103}) == std::vector<int>{100, 103, 100, 103});
+    CHECK(top(ARP_DOWN, 1, 4, {100, 103}) == std::vector<int>{103, 100, 103, 100});
   }
   // A 9-key list: 8 slots in WHOLE; the 9th key waits and joins when a key is released, in the
   // released key's slot.

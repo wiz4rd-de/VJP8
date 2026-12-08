@@ -536,3 +536,7 @@ Slot rule per assign mode: POLY 2 the highest slot whose key is up, with the cho
 ## D-108 Arpeggio steps on the next voice in turn, full-step gate (R-A4, AC-A4.2, AC-A4.3)
 
 FW 150C writes each step to the next voice of the pool, highest first; FW 163E gates the previous step off at the next step. kArpGate (0.5, D) is removed. In DUAL a step plays voices v and v + 4. Earlier steps staying gated under Hold (FW 163E, medium confidence) is not modelled.
+
+## D-109 Arpeggio transposition stays on the keyboard (R-A4, AC-A4.1)
+
+FW 1628 rejects a transposed entry above key 60 (MIDI 96): UP restarts, U&D turns, DOWN and RANDOM skip. The Kn 108 clamp is removed. Notes at octave 0 are never rejected.
