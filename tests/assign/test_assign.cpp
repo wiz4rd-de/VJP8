@@ -177,6 +177,62 @@ TEST_CASE("AC-A2.1 waiting keys: lowest first, released while waiting, duplicate
     CHECK(voiceOfNote(r, 75) == 4);
     CHECK(voiceOfNote(r, 80) == -1);
   }
+  {
+    // POLY 2 waits the same way.
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::Assign, AM_POLY2);
+    for (int n = 60; n < 69; ++n) r.key(n);
+    settle(r);
+    CHECK(voiceOfNote(r, 68) == -1);
+    r.keyOff(66);
+    r.render(1);
+    CHECK(voiceOfNote(r, 68) == 6);
+  }
+  {
+    // DUAL: the 5th key waits in both pools and takes the released key's voice in each.
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::KeyMode, KM_DUAL);
+    for (int n = 60; n < 65; ++n) r.key(n);
+    settle(r);
+    CHECK(voiceOfNote(r, 64) == -1);
+    r.keyOff(61);
+    r.render(1);
+    CHECK(voiceOfNote(r, 64, 0, 4) == 1);
+    CHECK(voiceOfNote(r, 64, 4, 8) == 5);
+  }
+  {
+    // F-8: a waiting key becomes stale and never sounds afterwards.
+    Rig r(48000.0);
+    for (int n = 60; n < 69; ++n) r.key(n);
+    settle(r);
+    r.cmdPerf(PerfId::Assign, AM_POLY2);
+    settle(r);
+    CHECK(r.gated().empty());
+    CHECK(r.core->assigner.isStale({kSrcKeyboard, 68}));
+    r.key(50);
+    settle(r);
+    r.keyOff(50);
+    settle(r);
+    CHECK(voiceOfNote(r, 68) == -1);
+    CHECK(r.gated().empty());
+  }
+  {
+    // UNISON with Hold: the list stays full while held; at the hold end the waiting key joins.
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::Assign, AM_UNISON);
+    r.cmdPerf(PerfId::HoldLower, 1);
+    for (int n = 60; n < 69; ++n) r.key(n);
+    settle(r);
+    r.keyOff(60);
+    settle(r);
+    CHECK(voiceOfNote(r, 68) == -1);
+    CHECK(voiceOfNote(r, 60) == 0);
+    r.cmdPerf(PerfId::HoldLower, 0);
+    settle(r);
+    CHECK(voiceOfNote(r, 60) == -1);
+    CHECK(voiceOfNote(r, 68) >= 0);
+    CHECK(r.gated().size() == 8);
+  }
 }
 
 TEST_CASE("AC-A2.2 POLY 2 damped release", "[assign][A2]") {
