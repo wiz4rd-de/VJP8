@@ -133,7 +133,7 @@ void Assigner::noteOn(KeyRef key, int velocity) {
         if (arpKeyDown(key, key.note, velocity)) e.arp = true;
         else e.arpWait = true;  // every slot's key is down: the key waits (R-A2 step 3)
       }
-    } else if (keyDown(pool, key, key.note - 36, velocity, false)) {
+    } else if (keyDown(pool, key, key.note - 36, velocity)) {
       e.poolMask |= static_cast<uint8_t>(1u << pool);
     } else if (model_->perf.assign != AM_SOLO) {
       e.waitMask |= static_cast<uint8_t>(1u << pool);  // no voice (POLY) or a full list (UNISON): waits
@@ -160,7 +160,7 @@ void Assigner::noteOff(KeyRef key) {
   // A waiting key's key-up only removes it (R-A2 step 3).
   for (int pool = 0; pool < numPools_; ++pool)
     if (copy.poolMask & (1u << pool)) {
-      keyUp(pool, key, false);
+      keyUp(pool, key);
       takeWaiting(pool);
     }
 }
@@ -178,35 +178,33 @@ void Assigner::takeWaiting(int pool) {
         best = &e;
     }
     if (!best) return;
-    if (!keyDown(pool, best->key, best->key.note - 36, best->vel, false, true)) return;  // still no voice
+    if (!keyDown(pool, best->key, best->key.note - 36, best->vel, true)) return;  // still no voice
     best->waitMask = static_cast<uint8_t>(best->waitMask & ~bit);
     best->poolMask |= bit;
   }
 }
 
-bool Assigner::keyDown(int pool, KeyRef key, int kn, int vel, bool arpStep, bool waiting) {
+bool Assigner::keyDown(int pool, KeyRef key, int kn, int vel, bool waiting) {
   Pool& p = pools_[pool];
   switch (model_->perf.assign) {
-    case AM_SOLO: return soloDown(p, key, kn, vel, arpStep);
-    case AM_UNISON: return unisonDown(p, key, kn, vel, arpStep);
-    default:
-      return polyDown(p, key, kn, vel, arpStep,
-                      arpStep ? Settle::None : waiting ? Settle::JoinOnly : Settle::JoinOrOpen);
+    case AM_SOLO: return soloDown(p, key, kn, vel);
+    case AM_UNISON: return unisonDown(p, key, kn, vel);
+    default: return polyDown(p, key, kn, vel, waiting ? Settle::JoinOnly : Settle::JoinOrOpen);
   }
 }
 
-void Assigner::keyUp(int pool, KeyRef key, bool arpStep) {
+void Assigner::keyUp(int pool, KeyRef key) {
   Pool& p = pools_[pool];
   switch (model_->perf.assign) {
-    case AM_SOLO: soloUp(p, key, arpStep); break;
-    case AM_UNISON: unisonUp(p, key, arpStep); break;
-    default: polyUp(p, key, arpStep); break;
+    case AM_SOLO: soloUp(p, key); break;
+    case AM_UNISON: unisonUp(p, key); break;
+    default: polyUp(p, key); break;
   }
 }
 
 // ------------------------------------------------------------------ POLY 1 / POLY 2
 
-bool Assigner::polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep, Settle settle) {
+bool Assigner::polyDown(Pool& p, KeyRef key, int kn, int vel, Settle settle) {
   const bool poly2 = model_->perf.assign == AM_POLY2;
   int pick = -1;
   if (poly2) {
@@ -233,7 +231,7 @@ bool Assigner::polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep, Sett
   }
   // 3. every voice's key is down: the key waits (takeWaiting())
   if (pick < 0) return false;
-  if (!arpStep) triggerIfSilent(p);
+  triggerIfSilent(p);
   eng_->noteOn(pick, kn, velGain(vel));  // a releasing voice restarts from its level
   VoiceSlot& s = voices_[pick];
   s.key = key;
@@ -243,7 +241,7 @@ bool Assigner::polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep, Sett
   s.vel = static_cast<uint8_t>(vel);
   // A voice taken by anything but a key-down of the burst leaves the burst.
   p.burstVoices = static_cast<uint8_t>(p.burstVoices & ~(1u << pick));
-  if (poly2 && settle != Settle::None) poly2Settle(p, pick, settle);
+  if (poly2) poly2Settle(p, pick, settle);
   return true;
 }
 
@@ -288,12 +286,12 @@ void Assigner::poly2Settle(Pool& p, int pick, Settle settle) {
   }
 }
 
-void Assigner::polyUp(Pool& p, KeyRef key, bool arpStep) {
+void Assigner::polyUp(Pool& p, KeyRef key) {
   for (int i = 0; i < p.count; ++i) {
     VoiceSlot& s = voices_[p.first + i];
     if (s.keyDown && s.key == key) {
       slotUp(s);  // also under Hold: the key-up itself counts (R-A3)
-      if (arpStep || !p.held) eng_->gateOff(p.first + i);
+      if (!p.held) eng_->gateOff(p.first + i);
       return;
     }
   }
@@ -304,9 +302,9 @@ void Assigner::polyUp(Pool& p, KeyRef key, bool arpStep) {
 // UNISON (R-A2, FW 1239, 13B6): the pool's voices form g groups, g the smallest power of two that
 // covers the keys of the list, at most N; voice i belongs to group i mod g. Each key of the list
 // owns one group; a group without a key is silent.
-bool Assigner::unisonDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
+bool Assigner::unisonDown(Pool& p, KeyRef key, int kn, int vel) {
   bool replaced = false;
-  if (p.held && !arpStep && p.listLen > 0) {
+  if (p.held && p.listLen > 0) {
     bool anyDown = false;
     for (int i = 0; i < p.listLen; ++i) anyDown = anyDown || p.list[i].down;
     if (!anyDown) {
@@ -328,17 +326,17 @@ bool Assigner::unisonDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
   int group = p.groups - 1;
   while (group > 0 && unisonOwner(p, group) >= 0) --group;
   e.group = static_cast<int8_t>(group);
-  if (!arpStep) triggerIfSilent(p);
+  triggerIfSilent(p);
   unisonRecompute(p, replaced);
   return true;
 }
 
-void Assigner::unisonUp(Pool& p, KeyRef key, bool arpStep) {
+void Assigner::unisonUp(Pool& p, KeyRef key) {
   int idx = -1;
   for (int i = 0; i < p.listLen; ++i)
     if (p.list[i].key == key) idx = i;
   if (idx < 0) return;
-  if (p.held && !arpStep) {
+  if (p.held) {
     p.list[idx].down = false;  // the group keeps its key until Hold ends (holdEnd())
     for (int i = 0; i < p.count; ++i)
       if (voices_[p.first + i].key == key) slotUp(voices_[p.first + i]);
@@ -420,9 +418,9 @@ void Assigner::soloFallback(Pool& p) {
 
 // SOLO (R-A2, FW 128F): the voice plays the key it took until that key goes up; a key-down while
 // it plays only joins the list.
-bool Assigner::soloDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
+bool Assigner::soloDown(Pool& p, KeyRef key, int kn, int vel) {
   bool replaced = false;
-  if (p.held && !arpStep && p.listLen > 0) {
+  if (p.held && p.listLen > 0) {
     bool anyDown = false;
     for (int i = 0; i < p.listLen; ++i) anyDown = anyDown || p.list[i].down;
     if (!anyDown) {
@@ -439,7 +437,7 @@ bool Assigner::soloDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
   e.vel = static_cast<uint8_t>(vel);
   e.down = true;
   if (sounding) return true;
-  if (!arpStep) triggerIfSilent(p);
+  triggerIfSilent(p);
   eng_->noteOn(vi, kn, velGain(vel));  // gate-on from the current level
   VoiceSlot& s = voices_[vi];
   s.used = true;
@@ -451,12 +449,12 @@ bool Assigner::soloDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
   return true;
 }
 
-void Assigner::soloUp(Pool& p, KeyRef key, bool arpStep) {
+void Assigner::soloUp(Pool& p, KeyRef key) {
   int idx = -1;
   for (int i = 0; i < p.listLen; ++i)
     if (p.list[i].key == key) idx = i;
   if (idx < 0) return;
-  if (p.held && !arpStep) {
+  if (p.held) {
     p.list[idx].down = false;  // the voice keeps its key until Hold ends (holdEnd())
     return;
   }
@@ -511,7 +509,7 @@ void Assigner::holdChanged() {
   for (int i = 0; i < numPools_; ++i) {
     const bool h = computeHeld(i);
     Pool& p = pools_[i];
-    if (p.held && !h) {
+    if (p.held && !h && !isArpPool(i)) {  // an arpeggio pool's voices belong to the steps
       p.held = false;
       holdEnd(p);
       takeWaiting(i);
@@ -630,7 +628,7 @@ void Assigner::arpClear() {
   arpBurstSlots_ = 0;
   arpCounter_ = 0;
   arpPhase_ = 0.0;
-  arpStepOn_ = false;
+  arpVoice_[0] = arpVoice_[1] = -1;  // the arpeggio starts: the first step takes the highest voice
   arpExtArmed_ = false;
   arpExtCount_ = 0;
   arpStartPending_ = false;
@@ -809,7 +807,8 @@ void Assigner::arpListChanged(bool becameNonEmpty) {
 }
 
 void Assigner::arpListEmptied() {
-  if (arpStepOn_) arpStepOff();  // the step in progress gets its key-up at once
+  if (arpStepOn_) arpStepOff();  // the step in progress gets its gate-off at once
+  arpVoice_[0] = arpVoice_[1] = -1;
   arpCounter_ = 0;
   arpPhase_ = 0.0;
   arpExtArmed_ = false;
@@ -830,7 +829,7 @@ void Assigner::arpRangeChanged() {
 
 void Assigner::arpStep() {
   if (arpLen_ == 0) return;
-  if (arpStepOn_) arpStepOff();  // a new step always ends the previous one (e.g. FA mid-step)
+  if (arpStepOn_) arpStepOff();  // the previous step's gate goes off as this one starts (FW 163E)
   const int L = arpLen_, R = model_->perf.arpRange;
   const int n = L * R;
   int idx, oct;
@@ -853,23 +852,35 @@ void Assigner::arpStep() {
   const ArpSlot& e = arpSlots_[arpSlotAt(idx)];
   const int kn = std::min(108, e.kn - 36 + 12 * oct);
   const KeyRef stepKey{kSrcArp, static_cast<uint8_t>(kn + 12)};
+  // The step plays the next voice of each arpeggio pool in turn, from the highest down and
+  // wrapping, whatever the assign mode (FW 150C): in DUAL voice v of the Upper pool and v + 4.
   const bool split = model_->perf.keyMode == KM_SPLIT;
   for (int i = 0; i < numPools_; ++i) {
     if (split && i == 0) continue;
-    keyDown(i, stepKey, kn, e.vel, true);
+    const Pool& p = pools_[i];
+    arpVoice_[i] = arpVoice_[i] <= 0 ? p.count - 1 : arpVoice_[i] - 1;
+    const int vi = p.first + arpVoice_[i];
+    eng_->noteOn(vi, kn, velGain(e.vel));  // gate-on from the current level
+    VoiceSlot& s = voices_[vi];
+    s.key = stepKey;
+    s.keyDown = true;
+    s.used = true;
+    s.kn = kn;
+    s.vel = e.vel;
+    arpStepVoice_[i] = vi;
   }
   arpStepOn_ = true;
-  arpStepKn_ = kn;
   lastArpKn_ = kn;
   ++arpStepsPlayed_;
 }
 
+// The step's gate goes off, also under Hold: Hold acts on the note list only (R-A4).
 void Assigner::arpStepOff() {
-  const KeyRef stepKey{kSrcArp, static_cast<uint8_t>(arpStepKn_ + 12)};
-  const bool split = model_->perf.keyMode == KM_SPLIT;
-  for (int i = 0; i < numPools_; ++i) {
-    if (split && i == 0) continue;
-    keyUp(i, stepKey, true);
+  for (int& vi : arpStepVoice_) {
+    if (vi < 0) continue;
+    eng_->gateOff(vi);
+    slotUp(voices_[vi]);
+    vi = -1;
   }
   arpStepOn_ = false;
 }
@@ -887,10 +898,8 @@ void Assigner::controlStep(double stepSec) {
   }
   const double f = law::arpRateHz(model_->perf.arpRate);
   arpPhase_ += f * stepSec;
-  if (arpPhase_ >= k::kArpGate && arpStepOn_) arpStepOff();
   if (arpPhase_ >= 1.0) {
     arpPhase_ -= 1.0;
-    if (arpStepOn_) arpStepOff();
     arpStep();
   }
 }
@@ -905,9 +914,7 @@ void Assigner::midiClock() {
   }
   const int n = model_->settings.extClockDiv;
   ++arpExtCount_;
-  if (arpExtCount_ == n / 2 && arpStepOn_) arpStepOff();
   if (arpExtCount_ >= n) {
-    if (arpStepOn_) arpStepOff();
     arpExtCount_ = 0;
     arpStep();
   }
