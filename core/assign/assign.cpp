@@ -204,19 +204,14 @@ bool Assigner::polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
     const VoiceSlot& s = voices_[p.first + i];
     if (!s.keyDown && s.used && s.kn == kn) pick = p.first + i;
   }
-  // 2. the voice whose key is up with the earliest gate-on; never used counts as earliest
+  // 2. the head of the release queue: the voice whose key went up longest ago; never used
+  //    (upSeq 0) comes first, ties by lowest index (FW 11C1, 12C8)
   if (pick < 0) {
     for (int i = 0; i < p.count; ++i) {
       const int vi = p.first + i;
       const VoiceSlot& s = voices_[vi];
       if (s.keyDown) continue;
-      if (pick < 0) {
-        pick = vi;
-        continue;
-      }
-      const VoiceSlot& b = voices_[pick];
-      if (!s.used && b.used) pick = vi;
-      else if (s.used && b.used && s.gateOnSeq < b.gateOnSeq) pick = vi;
+      if (pick < 0 || s.upSeq < voices_[pick].upSeq) pick = vi;
     }
   }
   // 3. every voice's key is down: the key waits (takeWaiting())
@@ -228,7 +223,6 @@ bool Assigner::polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
   s.keyDown = true;
   s.used = true;
   s.kn = kn;
-  s.gateOnSeq = ++seq_;
   if (model_->perf.assign == AM_POLY2) {
     for (int i = 0; i < p.count; ++i) {
       const int vi = p.first + i;
@@ -242,7 +236,7 @@ void Assigner::polyUp(Pool& p, KeyRef key, bool arpStep) {
   for (int i = 0; i < p.count; ++i) {
     VoiceSlot& s = voices_[p.first + i];
     if (s.keyDown && s.key == key) {
-      s.keyDown = false;
+      slotUp(s);  // also under Hold: the key-up itself counts (R-A3)
       if (arpStep || !p.held) eng_->gateOff(p.first + i);
       return;
     }
@@ -280,7 +274,7 @@ void Assigner::unisonUp(Pool& p, KeyRef key, bool arpStep) {
   if (p.held && !arpStep) {
     p.list[idx].down = false;
     for (int i = 0; i < p.count; ++i)
-      if (voices_[p.first + i].key == key) voices_[p.first + i].keyDown = false;
+      if (voices_[p.first + i].key == key) slotUp(voices_[p.first + i]);
     return;
   }
   for (int i = idx; i + 1 < p.listLen; ++i) p.list[i] = p.list[i + 1];
@@ -292,7 +286,7 @@ void Assigner::unisonRecompute(Pool& p, bool retriggerAll) {
   if (p.listLen == 0) {
     for (int i = 0; i < p.count; ++i) {
       eng_->gateOff(p.first + i);
-      voices_[p.first + i].keyDown = false;
+      slotUp(voices_[p.first + i]);
     }
     return;
   }
@@ -302,12 +296,12 @@ void Assigner::unisonRecompute(Pool& p, bool retriggerAll) {
     VoiceSlot& s = voices_[vi];
     if (retriggerAll || s.kn != e.kn || !eng_->voices[vi].gate) {
       eng_->noteOn(vi, e.kn, velGain(e.vel));
-      s.gateOnSeq = ++seq_;
     }
     s.used = true;
     s.kn = e.kn;
     s.key = e.key;
-    s.keyDown = e.down;
+    if (e.down) s.keyDown = true;
+    else slotUp(s);
   }
 }
 
@@ -342,7 +336,6 @@ bool Assigner::soloDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
   if (replaced || p.listLen == 1 || !eng_->voices[vi].gate) {
     if (!arpStep) triggerIfSilent(p);
     eng_->noteOn(vi, low.kn, velGain(low.vel));
-    s.gateOnSeq = ++seq_;
   } else {
     eng_->setPitch(vi, low.kn);  // pitch changes do not retrigger (D)
   }
@@ -367,7 +360,7 @@ void Assigner::soloUp(Pool& p, KeyRef key, bool arpStep) {
   const int vi = p.first;
   if (p.listLen == 0) {
     eng_->gateOff(vi);
-    voices_[vi].keyDown = false;
+    slotUp(voices_[vi]);
   } else {
     const ListEntry& low = p.list[soloLowest(p)];
     eng_->setPitch(vi, low.kn);
@@ -391,7 +384,7 @@ void Assigner::holdEnd(Pool& p) {
         if (changed) unisonRecompute(p, false);
       } else if (p.listLen == 0) {
         eng_->gateOff(p.first);
-        voices_[p.first].keyDown = false;
+        slotUp(voices_[p.first]);
       } else if (changed) {
         const ListEntry& low = p.list[soloLowest(p)];
         eng_->setPitch(p.first, low.kn);
@@ -406,6 +399,12 @@ void Assigner::holdEnd(Pool& p) {
       }
       break;
   }
+}
+
+void Assigner::slotUp(VoiceSlot& s) {
+  if (!s.keyDown) return;
+  s.keyDown = false;
+  s.upSeq = ++seq_;
 }
 
 void Assigner::holdChanged() {
@@ -449,7 +448,7 @@ void Assigner::pedal(int source, bool down) {
 void Assigner::clearPool(Pool& p) {
   for (int i = 0; i < p.count; ++i) {
     eng_->gateOff(p.first + i);
-    voices_[p.first + i].keyDown = false;
+    slotUp(voices_[p.first + i]);
   }
   p.listLen = 0;
 }
