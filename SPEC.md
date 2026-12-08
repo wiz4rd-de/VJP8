@@ -1235,7 +1235,7 @@ These are yours to decide. Record every such choice in `DECISIONS.md`. Where a r
 
 The README documents configure, build and test for desktop with CMake ≥ 3.25 (options `VJP8_BUILD_PLUGIN`, `VJP8_BUILD_WEB`, `VJP8_BUILD_TESTS`), the WASM build (`web/build.sh`) and `npm run web`.
 
-**Branches.** `develop` is the integration branch. All work happens on short-lived branches cut from `develop`, and every pull request targets `develop`. A pull request into `develop` is opened only when the full local suite (§13, "Where criteria run") is green on its branch. `main` receives only release pull requests, opened once the full local suite is green on `develop` as a whole. Every pull request is squash-merged, so `develop` never contains `main`'s commits: a release comes from a branch `release/<VERSION>` cut from `main`, with one commit whose files are exactly `develop`'s, and `main` is never merged back into `develop`. Nothing is committed to `main` directly.
+**Branches.** `develop` is the integration branch. All work happens on short-lived branches cut from `develop`, and every pull request targets `develop`. A pull request into `develop` is opened only when the full local suite (§13, "Where criteria run") is green on its branch. `main` receives only release pull requests, opened once the full local suite is green on `develop` as a whole. Every pull request is squash-merged. A release is a pull request from `develop` into `main`; after it is merged, `develop` is cut again from the released commit, so the next release pull request does not conflict. Nothing is committed to `main` directly.
 
 **CI** (GitHub Actions) runs at two points only. No workflow triggers on pushes to working branches or `develop`, or on pull requests into `develop`.
 
