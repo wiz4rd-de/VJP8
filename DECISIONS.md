@@ -512,3 +512,7 @@ FW 128F rebuilds the assignment from the keys that are down on every scan, so a 
 ## D-103 POLY 1 takes the voice released longest ago (R-A2, R-A3, AC-A2.1, AC-A3.1)
 
 FW 11C1 and 12C8 keep released voices in a FIFO queue and take its head. R-A2 step 2 now uses the time a voice's key went up instead of its gate-on time; never-used voices still come first in index order. The same-key rule of step 1 stays (OM): in the firmware it depends on an unidentified input, port C5 bit 7.
+
+## D-104 POLY 2 from the firmware: fixed voice order, natural releases, chord settle (R-A2, R-E10, AC-A2.2)
+
+FW 12E7 takes the highest voice whose key is up; a reused voice restarts from its level and the others release naturally. The damped release (kEnvDampedRelease, D) is removed: the CPU only drives the gates. Keys within kPoly2SettleSec = 8 ms (D: 8 keyboard scans, FW 110D) are redistributed in pitch order, lowest key on the highest voice, without new gate-ons. Listed in §15.4.

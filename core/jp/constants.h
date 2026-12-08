@@ -100,7 +100,6 @@ constexpr double kEnvDecayRatio = 12000.0;      // 1 ms ... 12 s (D: scaled with
 constexpr double kEnvAttackTarget = 1.5;         // attack charges toward 1.5, ends at 1.0 (D, IR3R01 model of VJN6)
 constexpr double kEnvTimeConstants = 5.0;        // a slider time is five time constants (D)
 constexpr double kEnvKeyFollowSemis = 60.0;      // times x 1/(1 + (nk - 36)/60): halved at the top key (D)
-constexpr double kEnvDampedRelease = 0.001;      // s, POLY 2 damped release (D)
 constexpr double kFreeLevel = 0.001;             // a voice is free when ENV-2 < 0.001 with the gate off (spec)
 
 // ---------------------------------------------------------------- LFO (R-E11)
@@ -117,6 +116,9 @@ constexpr double kPadRiseSeriesOhm = 3300.0;     // (SCH: bender board R35)
 constexpr double kPadRisePotOhm = 500000.0;      // rise-time pot, audio taper (SCH: VR4)
 constexpr double kPadRiseFarad = 2.2e-6;         // (SCH: C5)
 constexpr double kPadTaperBase = 32.11;          // audio taper A(x) = (b^x - 1)/(b - 1): 15 % at the centre (D)
+
+// ---------------------------------------------------------------- assignment (R-A2)
+constexpr double kPoly2SettleSec = 0.008;        // s, POLY 2 chord settle: 8 keyboard scans (FW 110D; scan period D)
 
 // ---------------------------------------------------------------- arpeggio (R-A4)
 constexpr double kArpRateRatio = 20.0;           // f = 20^(rate/255) steps/s (SN: 1-20 Hz; law D)

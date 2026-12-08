@@ -281,10 +281,13 @@ TEST_CASE("AC-F8.1 key-mode and assign-mode changes", "[panel][F8]") {
   r.btn(BTN_ARP_UP);  // arpeggio on the Lower pool; assign POLY 2
   // Notes held, a Hold-sustained note, and the arpeggio running, before each change.
   auto play = [&]() {
-    r.key(72);  // Upper: sustained by HOLD UPPER after release
+    // Upper: 76 held, then 72 sustained by HOLD UPPER after release. In this order, because POLY 2
+    // takes the highest voice whose key is up, which includes a voice sustained by Hold (R-A2).
+    r.key(76);
+    r.render(64);
+    r.key(72);
     r.render(64);
     r.keyOff(72);
-    r.key(76);  // Upper: held
     r.render(64);
     bool sustained = false;  // the voice of key 72 stays gated after its key-up (HOLD UPPER, SPLIT)
     for (int v : r.gated())

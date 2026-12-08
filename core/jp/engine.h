@@ -84,7 +84,6 @@ struct Voice {
   double vk = 3.0;            // lagged nominal key voltage Vk
   bool started = false;       // a first note after prepare() has been played (portamento bypass)
   bool firstPending = false;  // the first note's pitch has not reached a control step yet
-  bool damped = false;        // POLY 2 damped release until the next gate-on
   double vel = 1.0;           // velocity gain (R-E9)
   // Deviations (R-E14).
   double ddev = 0.0, cdev = 0.0, kdev = 1.0, gdev = 1.0;
@@ -183,7 +182,6 @@ class Engine {
   void noteOn(int voice, int kn, double velGain);   // gate-on from the current level, with pitch Kn
   void setPitch(int voice, int kn);                 // pitch change without retrigger
   void gateOff(int voice);
-  void setDamped(int voice, bool damped);
   void allSoundOff();                               // both envelopes of every voice to 0 at once
   void triggerDelay(int half);                      // LFO delay trigger (R-E11)
 

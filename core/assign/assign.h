@@ -90,6 +90,10 @@ class Assigner {
     ListEntry list[kMaxList];
     int listLen = 0;
     bool held = false;
+    // POLY 2 chord settle (R-A2, FW 110D): the sample position of the current burst's first
+    // key-down and the voices taken in the burst (bit = voice index); 0 = no burst.
+    uint64_t burstStart = 0;
+    uint8_t burstVoices = 0;
   };
   struct VoiceSlot {
     KeyRef key;
@@ -109,9 +113,12 @@ class Assigner {
   void triggerIfSilent(const Pool& p);
   double velGain(int vel) const;
 
-  bool keyDown(int pool, KeyRef key, int kn, int vel, bool arpStep);
+  // waiting: a waiting key taking a freed voice (takeWaiting()), which is not a key-down of its
+  // own and so takes no part in a POLY 2 chord settle.
+  bool keyDown(int pool, KeyRef key, int kn, int vel, bool arpStep, bool waiting = false);
   void keyUp(int pool, KeyRef key, bool arpStep);
-  bool polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep);
+  bool polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep, bool settle);
+  void poly2Settle(Pool& p, int pick);
   void polyUp(Pool& p, KeyRef key, bool arpStep);
   bool unisonDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep);
   void unisonUp(Pool& p, KeyRef key, bool arpStep);
