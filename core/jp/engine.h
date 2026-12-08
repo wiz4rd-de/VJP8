@@ -181,6 +181,7 @@ class Engine {
   // Voice control from the assigner (applied at a control boundary).
   void noteOn(int voice, int kn, double velGain);   // gate-on from the current level, with pitch Kn
   void setPitch(int voice, int kn);                 // pitch change without retrigger
+  void setVelocity(int voice, double velGain);      // velocity gain change without retrigger
   void gateOff(int voice);
   void allSoundOff();                               // both envelopes of every voice to 0 at once
   void triggerDelay(int half);                      // LFO delay trigger (R-E11)

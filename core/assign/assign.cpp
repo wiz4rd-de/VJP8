@@ -21,6 +21,7 @@ void Assigner::reset() {
   buildPools();
   for (Pool& p : pools_) {
     p.listLen = 0;
+    p.burstOpen = false;
     p.burstVoices = 0;
   }
   arpGen_.seed(k::kSeedArp);
@@ -185,7 +186,9 @@ bool Assigner::keyDown(int pool, KeyRef key, int kn, int vel, bool arpStep, bool
   switch (model_->perf.assign) {
     case AM_SOLO: return soloDown(p, key, kn, vel, arpStep);
     case AM_UNISON: return unisonDown(p, key, kn, vel, arpStep);
-    default: return polyDown(p, key, kn, vel, arpStep, !arpStep && !waiting);
+    default:
+      return polyDown(p, key, kn, vel, arpStep,
+                      arpStep ? Settle::None : waiting ? Settle::JoinOnly : Settle::JoinOrOpen);
   }
 }
 
@@ -200,7 +203,7 @@ void Assigner::keyUp(int pool, KeyRef key, bool arpStep) {
 
 // ------------------------------------------------------------------ POLY 1 / POLY 2
 
-bool Assigner::polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep, bool settle) {
+bool Assigner::polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep, Settle settle) {
   const bool poly2 = model_->perf.assign == AM_POLY2;
   int pick = -1;
   if (poly2) {
@@ -234,20 +237,24 @@ bool Assigner::polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep, bool
   s.keyDown = true;
   s.used = true;
   s.kn = kn;
+  s.vel = static_cast<uint8_t>(vel);
   // A voice taken by anything but a key-down of the burst leaves the burst.
   p.burstVoices = static_cast<uint8_t>(p.burstVoices & ~(1u << pick));
-  if (poly2 && settle) poly2Settle(p, pick);
+  if (poly2 && settle != Settle::None) poly2Settle(p, pick, settle);
   return true;
 }
 
 // POLY 2 chord settle (R-A2, FW 110D, 1183): keys that go down within kPoly2SettleSec of a burst's
 // first key-down are redistributed over the burst's voices in pitch order, the lowest key on the
-// highest voice. A voice whose key changes takes the new pitch without a new gate-on.
-void Assigner::poly2Settle(Pool& p, int pick) {
+// highest voice. A voice whose key changes takes the new pitch, and the key's velocity (R-E9),
+// without a new gate-on. Whether a key joins depends only on the time since the burst began.
+void Assigner::poly2Settle(Pool& p, int pick, Settle settle) {
   const uint64_t now = eng_->sampleCounter();
-  const bool joins = p.burstVoices != 0 &&
+  const bool joins = p.burstOpen &&
                      static_cast<double>(now - p.burstStart) < k::kPoly2SettleSec * eng_->hostRate();
   if (!joins) {
+    if (settle != Settle::JoinOrOpen) return;  // a waiting key taking a voice opens no burst
+    p.burstOpen = true;
     p.burstStart = now;
     p.burstVoices = static_cast<uint8_t>(1u << pick);
     return;
@@ -271,8 +278,10 @@ void Assigner::poly2Settle(Pool& p, int pick) {
   for (int j = 0; j < n; ++j) {
     VoiceSlot& s = voices_[vis[j]];
     if (s.kn != slots[j].kn) eng_->setPitch(vis[j], slots[j].kn);  // portamento still applies
+    if (s.vel != slots[j].vel) eng_->setVelocity(vis[j], velGain(slots[j].vel));
     s.key = slots[j].key;
     s.kn = slots[j].kn;
+    s.vel = slots[j].vel;
   }
 }
 
@@ -495,6 +504,7 @@ void Assigner::clearPool(Pool& p) {
     slotUp(voices_[p.first + i]);
   }
   p.listLen = 0;
+  p.burstOpen = false;
   p.burstVoices = 0;
 }
 

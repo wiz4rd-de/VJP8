@@ -247,6 +247,8 @@ void Engine::noteOn(int vi, int kn, double velGain) {
 
 void Engine::setPitch(int vi, int kn) { voices[vi].kn = kn; }
 
+void Engine::setVelocity(int vi, double velGain) { voices[vi].vel = velGain; }
+
 void Engine::gateOff(int vi) {
   Voice& v = voices[vi];
   if (!v.gate) return;

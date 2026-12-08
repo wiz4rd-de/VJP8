@@ -207,7 +207,18 @@ TEST_CASE("AC-A2.1 waiting keys: lowest first, released while waiting, duplicate
     CHECK(voiceOfNote(r, 66) == 1);
     r.keyOff(66);
     r.render(1);
-    CHECK(voiceOfNote(r, 68) == 1);
+    // 68 takes voice 2 inside the chord's settle window, so it joins the burst: pitch order again
+    CHECK(voiceOfNote(r, 68) == 0);
+    CHECK(voiceOfNote(r, 67) == 1);
+    // After the window, a waiting key keeps the voice it takes.
+    Rig q(48000.0);
+    q.cmdPerf(PerfId::Assign, AM_POLY2);
+    for (int n = 60; n < 69; ++n) q.key(n);
+    q.seconds(0.05);
+    q.keyOff(66);
+    q.render(1);
+    CHECK(voiceOfNote(q, 68) == 1);
+    CHECK(voiceOfNote(q, 67) == 0);
   }
   {
     // DUAL: the 5th key waits in both pools and takes the released key's voice in each.
@@ -265,11 +276,12 @@ TEST_CASE("AC-A2.2 POLY 2 fixed voice order, natural releases, chord settle", "[
   r.setB(B_ENV2_R, 191);
   r.seconds(0.2);
   const double ms = 0.001;
-  // A chord (60, 64, 67) pressed within 2 ms, out of pitch order: it settles to 60 on voice 8.
+  // A chord (60, 64, 67) pressed within 2 ms (one control step apart, 1.33 ms in all), out of
+  // pitch order: it settles to 60 on voice 8.
   r.key(64);
-  r.seconds(ms);
+  r.render(k::kControlStep);
   r.key(67);
-  r.seconds(ms);
+  r.render(k::kControlStep);
   r.key(60);
   r.render(1);
   CHECK(r.gated() == std::vector<int>{5, 6, 7});
@@ -341,6 +353,41 @@ TEST_CASE("AC-A2.2 POLY 2 fixed voice order, natural releases, chord settle", "[
   r.render(1);
   CHECK(voiceOfNote(r, 48) == 4);
   CHECK(voiceOfNote(r, 60) == 7);
+}
+
+TEST_CASE("AC-A2.2 POLY 2 chord settle: window from the first key-down, velocity moves with its key",
+          "[assign][A2]") {
+  {
+    // The window runs from the burst's first key-down, also when the burst's only voice is retaken.
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::Assign, AM_POLY2);
+    r.seconds(0.1);
+    r.key(64);  // opens the burst at t = 0 on voice 8
+    r.render(k::kControlStep);
+    r.keyOff(64);
+    r.render(k::kControlStep);
+    r.key(72);  // 1.33 ms: retakes voice 8 and joins the burst
+    r.render(k::kControlStep * 11);
+    r.key(60);  // 8.67 ms: after the window, a new burst: voice 7, nothing moves
+    r.render(1);
+    CHECK(voiceOfNote(r, 72) == 7);
+    CHECK(voiceOfNote(r, 60) == 6);
+  }
+  {
+    // With Velocity -> VCA on, a key moved by the settle takes its velocity to its new voice (R-E9).
+    Rig r(48000.0);
+    r.core->model.settings.velocityToVca = true;
+    r.cmdPerf(PerfId::Assign, AM_POLY2);
+    r.seconds(0.1);
+    r.key(67, 127);
+    r.render(k::kControlStep * 3);
+    r.key(60, 20);
+    r.render(1);
+    CHECK(voiceOfNote(r, 60) == 7);
+    CHECK(voiceOfNote(r, 67) == 6);
+    CHECK(r.eng->voices[7].vel == Catch::Approx(Engine::velocityGain(20, true)));
+    CHECK(r.eng->voices[6].vel == Catch::Approx(Engine::velocityGain(127, true)));
+  }
 }
 
 TEST_CASE("AC-A2.3 UNISON", "[assign][A2]") {
