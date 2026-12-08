@@ -96,7 +96,9 @@ class Assigner {
     bool keyDown = false;
     bool used = false;
     int kn = 0;
-    uint64_t gateOnSeq = 0;
+    // When the slot's key went up (R-A2 step 2, FW 11C1): the smallest is the head of the
+    // release queue. 0 = never used, so those voices come first in index order.
+    uint64_t upSeq = 0;
   };
 
   void buildPools();
@@ -118,6 +120,7 @@ class Assigner {
   void unisonRecompute(Pool& p, bool retriggerAll);
   int soloLowest(const Pool& p) const;
   void holdEnd(Pool& p);
+  void slotUp(VoiceSlot& s);  // the slot's key goes up: it joins the end of the release queue
   void takeWaiting(int pool);
   void clearPool(Pool& p);
   void makeStale(uint8_t poolMask, bool arpKeys);
@@ -143,7 +146,7 @@ class Assigner {
   VoiceSlot voices_[kNumVoices];
   KeyEntry keys_[kMaxKeys];
   int numKeys_ = 0;
-  uint64_t seq_ = 0;
+  uint64_t seq_ = 0;  // release order (VoiceSlot::upSeq)
   uint64_t keySeq_ = 0;
   uint8_t pedalMask_ = 0;
 

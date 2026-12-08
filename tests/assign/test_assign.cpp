@@ -124,6 +124,26 @@ TEST_CASE("AC-A2.1 POLY 1", "[assign][A2]") {
   s.key(55);
   settle(s);
   CHECK(voiceOfNote(s, 55) == 5);
+  // Fresh pool: A B C on voices 1 2 3 (the other five voices' keys stay down), released C, B, A:
+  // three new keys take C's, then B's, then A's voice, the order the keys went up (FW 11C1, 12C8).
+  Rig q(48000.0);
+  for (int n : {60, 62, 64}) q.key(n);
+  for (int n = 70; n < 75; ++n) q.key(n);
+  settle(q);
+  CHECK(voiceOfNote(q, 60) == 0);
+  CHECK(voiceOfNote(q, 62) == 1);
+  CHECK(voiceOfNote(q, 64) == 2);
+  for (int n : {64, 62, 60}) q.keyOff(n);
+  settle(q);
+  q.key(80);
+  settle(q);
+  CHECK(voiceOfNote(q, 80) == 2);
+  q.key(81);
+  settle(q);
+  CHECK(voiceOfNote(q, 81) == 1);
+  q.key(82);
+  settle(q);
+  CHECK(voiceOfNote(q, 82) == 0);
 }
 
 TEST_CASE("AC-A2.1 waiting keys: lowest first, released while waiting, duplicates", "[assign][A2]") {
@@ -410,10 +430,11 @@ TEST_CASE("AC-A3.1 Hold and the hold pedal", "[assign][A3]") {
   r.cmdPerf(PerfId::HoldLower, 1);
   for (int n : {60, 64, 67}) r.key(n);
   settle(r);
-  for (int n : {60, 64, 67}) r.keyOff(n);
+  for (int n : {67, 64, 60}) r.keyOff(n);  // released in reverse order
   settle(r);
   CHECK(r.gated() == std::vector<int>{0, 1, 2});  // the chord sustains
-  const int expect[9] = {3, 4, 5, 6, 7, 0, 1, 2, 3};
+  // never-used voices first, then the sustained voices in the order their keys went up
+  const int expect[9] = {3, 4, 5, 6, 7, 2, 1, 0, 3};
   for (int i = 0; i < 9; ++i) {
     const int n = 72 + i;
     r.key(n);

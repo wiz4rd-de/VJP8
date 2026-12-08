@@ -508,3 +508,7 @@ The v3.2 firmware was disassembled and reviewed against §7.2 (docs/fw-review-20
 ## D-102 Keys that find no voice wait (R-A2, §8, AC-A2.1, AC-A2.3)
 
 FW 128F rebuilds the assignment from the keys that are down on every scan, so a key that found no free voice takes the next voice that frees while it is still held. POLY 1, POLY 2 and UNISON now keep such keys waiting instead of ignoring them with their note-off; the lowest waiting key goes first. Waiting keys count as down for duplicates and become stale under F-8.
+
+## D-103 POLY 1 takes the voice released longest ago (R-A2, R-A3, AC-A2.1, AC-A3.1)
+
+FW 11C1 and 12C8 keep released voices in a FIFO queue and take its head. R-A2 step 2 now uses the time a voice's key went up instead of its gate-on time; never-used voices still come first in index order. The same-key rule of step 1 stays (OM): in the firmware it depends on an unidentified input, port C5 bit 7.
