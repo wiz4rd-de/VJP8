@@ -21,6 +21,7 @@ void Assigner::reset() {
   buildPools();
   for (Pool& p : pools_) {
     p.listLen = 0;
+    p.groups = 1;
     p.burstOpen = false;
     p.burstVoices = 0;
   }
@@ -298,13 +299,17 @@ void Assigner::polyUp(Pool& p, KeyRef key, bool arpStep) {
 
 // ------------------------------------------------------------------ UNISON
 
+// UNISON (R-A2, FW 1239, 13B6): the pool's voices form g groups, g the smallest power of two that
+// covers the keys of the list, at most N; voice i belongs to group i mod g. Each key of the list
+// owns one group; a group without a key is silent.
 bool Assigner::unisonDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
   bool replaced = false;
   if (p.held && !arpStep && p.listLen > 0) {
     bool anyDown = false;
     for (int i = 0; i < p.listLen; ++i) anyDown = anyDown || p.list[i].down;
     if (!anyDown) {
-      p.listLen = 0;
+      p.listLen = 0;  // the first key-down after all keys are up replaces the list (R-A3)
+      p.groups = 1;
       replaced = true;
     }
   }
@@ -314,6 +319,13 @@ bool Assigner::unisonDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
   e.kn = static_cast<int8_t>(kn);
   e.vel = static_cast<uint8_t>(vel);
   e.down = true;
+  e.group = -1;
+  // g doubles while the list outgrows it; the other keys keep their group numbers.
+  while (p.groups < p.listLen && p.groups < p.count) p.groups *= 2;
+  // The new key takes the highest-numbered free group (one is free: the list is at most g long).
+  int group = p.groups - 1;
+  while (group > 0 && unisonOwner(p, group) >= 0) --group;
+  e.group = static_cast<int8_t>(group);
   if (!arpStep) triggerIfSilent(p);
   unisonRecompute(p, replaced);
   return true;
@@ -325,18 +337,29 @@ void Assigner::unisonUp(Pool& p, KeyRef key, bool arpStep) {
     if (p.list[i].key == key) idx = i;
   if (idx < 0) return;
   if (p.held && !arpStep) {
-    p.list[idx].down = false;
+    p.list[idx].down = false;  // the group keeps its key until Hold ends (holdEnd())
     for (int i = 0; i < p.count; ++i)
       if (voices_[p.first + i].key == key) slotUp(voices_[p.first + i]);
     return;
   }
+  // The key's group becomes free: its voices get gate-off (unisonRecompute()).
   for (int i = idx; i + 1 < p.listLen; ++i) p.list[i] = p.list[i + 1];
   --p.listLen;
   unisonRecompute(p, false);
 }
 
+int Assigner::unisonOwner(const Pool& p, int group) const {
+  for (int i = 0; i < p.listLen; ++i)
+    if (p.list[i].group == group) return i;
+  return -1;
+}
+
+// Every voice plays the key of its group (FW 13B6). A voice whose key changed or whose gate is off
+// takes its pitch and gets gate-on from its current level; the voices of a free group get
+// gate-off. An empty list turns all gates off and g returns to 1.
 void Assigner::unisonRecompute(Pool& p, bool retriggerAll) {
   if (p.listLen == 0) {
+    p.groups = 1;
     for (int i = 0; i < p.count; ++i) {
       eng_->gateOff(p.first + i);
       slotUp(voices_[p.first + i]);
@@ -344,10 +367,16 @@ void Assigner::unisonRecompute(Pool& p, bool retriggerAll) {
     return;
   }
   for (int i = 0; i < p.count; ++i) {
-    const ListEntry& e = p.list[i % p.listLen];
     const int vi = p.first + i;
     VoiceSlot& s = voices_[vi];
-    if (retriggerAll || s.kn != e.kn || !eng_->voices[vi].gate) {
+    const int owner = unisonOwner(p, i % p.groups);
+    if (owner < 0) {  // a group without a key is silent
+      if (eng_->voices[vi].gate) eng_->gateOff(vi);
+      slotUp(s);
+      continue;
+    }
+    const ListEntry& e = p.list[owner];
+    if (retriggerAll || !(s.key == e.key) || !eng_->voices[vi].gate) {
       eng_->noteOn(vi, e.kn, velGain(e.vel));
     }
     s.used = true;
@@ -519,6 +548,7 @@ void Assigner::clearPool(Pool& p) {
     slotUp(voices_[p.first + i]);
   }
   p.listLen = 0;
+  p.groups = 1;
   p.burstOpen = false;
   p.burstVoices = 0;
 }
@@ -546,6 +576,7 @@ void Assigner::keyModeChanged() {
   buildPools();
   for (int i = 0; i < numPools_; ++i) {
     pools_[i].listLen = 0;
+    pools_[i].groups = 1;
     pools_[i].held = computeHeld(i);
   }
   arpHeldPrev_ = arpHeld();

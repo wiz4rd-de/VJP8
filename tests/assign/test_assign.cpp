@@ -15,11 +15,6 @@ int voiceOfNote(Rig& r, int note, int from = 0, int to = 8) {
     if (r.eng->voices[v].gate && r.eng->voices[v].kn == note - 36) return v;
   return -1;
 }
-std::vector<int> knOf(Rig& r, int from, int to) {
-  std::vector<int> k;
-  for (int v = from; v < to; ++v) k.push_back(r.eng->voices[v].kn);
-  return k;
-}
 void settle(Rig& r) { r.render(k::kControlStep * 2); }
 
 // Plays the arpeggio and records the notes of the next n steps.
@@ -391,84 +386,112 @@ TEST_CASE("AC-A2.2 POLY 2 chord settle: window from the first key-down, velocity
 }
 
 TEST_CASE("AC-A2.3 UNISON", "[assign][A2]") {
+  // Voice by voice: the key number of a voice whose gate is on, -1 for a silent voice.
+  auto play = [](Rig& x, int from, int to) {
+    std::vector<int> k;
+    for (int v = from; v < to; ++v) k.push_back(x.eng->voices[v].gate ? x.eng->voices[v].kn : -1);
+    return k;
+  };
+  // Voices in their attack stage: those that retriggered.
+  auto attacks = [](Rig& x, int from, int to) {
+    std::vector<int> a;
+    for (int v = from; v < to; ++v)
+      if (x.eng->voices[v].gate && x.eng->voices[v].env[1].stage == Env::Attack) a.push_back(v);
+    return a;
+  };
+  auto kn = [](int note) { return note - 36; };
   Rig r(48000.0);
   r.cmdPerf(PerfId::Assign, AM_UNISON);
   r.setB(B_ENV2_A, 128);  // a 355 ms attack and sustain 0.5 make a retrigger visible
   r.setB(B_ENV2_S, 128);
   const int keys[9] = {60, 62, 64, 65, 67, 69, 71, 72, 74};
-  auto counts = [&](Rig& x, int from, int to) {
-    std::vector<int> c;
-    for (int key : keys) {
-      int n = 0;
-      for (int v = from; v < to; ++v)
-        if (x.eng->voices[v].gate && x.eng->voices[v].kn == key - 36) ++n;
-      if (n) c.push_back(n);
-    }
-    return c;
-  };
-  r.key(keys[0]);
+  const int A = kn(keys[0]), B = kn(keys[1]), C = kn(keys[2]);
+  r.key(keys[0]);  // 8: g = 1
   settle(r);
-  CHECK(counts(r, 0, 8) == std::vector<int>{8});
-  r.key(keys[1]);
+  CHECK(play(r, 0, 8) == std::vector<int>{A, A, A, A, A, A, A, A});
+  r.seconds(1.0);
+  r.key(keys[1]);  // 4 + 4: g = 2, the new key takes group 1; group 0 keeps its key
+  r.render(1);
+  CHECK(play(r, 0, 8) == std::vector<int>{A, B, A, B, A, B, A, B});
+  CHECK(attacks(r, 0, 8) == std::vector<int>{1, 3, 5, 7});
+  r.seconds(1.0);
+  r.key(keys[2]);  // 2 + 2 + 2 with 2 voices silent: g = 4, the new key takes group 3
+  r.render(1);
+  CHECK(play(r, 0, 8) == std::vector<int>{A, B, -1, C, A, B, -1, C});
+  CHECK(attacks(r, 0, 8) == std::vector<int>{3, 7});
+  r.key(keys[3]);  // group 2
   settle(r);
-  CHECK(counts(r, 0, 8) == std::vector<int>{4, 4});
-  r.key(keys[2]);
+  CHECK(play(r, 0, 8) == std::vector<int>{A, B, kn(65), C, A, B, kn(65), C});
+  for (int i = 4; i < 8; ++i) r.key(keys[i]);  // 1 each: g = 8, groups 7, 6, 5, 4
   settle(r);
-  CHECK(counts(r, 0, 8) == std::vector<int>{3, 3, 2});
-  for (int i = 3; i < 8; ++i) r.key(keys[i]);
-  settle(r);
-  CHECK(counts(r, 0, 8) == std::vector<int>{1, 1, 1, 1, 1, 1, 1, 1});
+  CHECK(play(r, 0, 8) == std::vector<int>{A, B, kn(65), C, kn(72), kn(71), kn(69), kn(67)});
   r.key(keys[8]);
   settle(r);
   CHECK(voiceOfNote(r, keys[8]) == -1);  // the 9th waits
-  // One key released: the voices are redistributed; those whose key changed retrigger.
+  // One key released: the 9th joins and takes the freed group; only its voice retriggers.
   r.seconds(1.0);
-  const auto before = knOf(r, 0, 8);
   r.keyOff(keys[0]);
   r.render(1);
-  for (int v = 0; v < 8; ++v) {
-    const bool changed = r.eng->voices[v].kn != before[v];
-    CHECK(r.eng->voices[v].gate);
-    CHECK((r.eng->voices[v].env[1].stage == Env::Attack) == changed);
-  }
+  CHECK(play(r, 0, 8) == std::vector<int>{kn(74), B, kn(65), C, kn(72), kn(71), kn(69), kn(67)});
+  CHECK(attacks(r, 0, 8) == std::vector<int>{0});
   // After all keys are up, the same key pressed again gates all voices on.
-  CHECK(counts(r, 0, 8) == std::vector<int>{1, 1, 1, 1, 1, 1, 1, 1});  // and joins
-  CHECK(voiceOfNote(r, keys[0]) == -1);
-  CHECK(voiceOfNote(r, keys[8]) >= 0);
   for (int i = 1; i < 9; ++i) r.keyOff(keys[i]);
   settle(r);
   CHECK(r.gated().empty());
-  for (int v = 0; v < 8; ++v) REQUIRE(r.eng->voices[v].kn == keys[8] - 36);  // the key the voices last played
-  r.key(keys[8]);  // the same key again: key numbers unchanged, gates off -> all gate on
+  REQUIRE(r.eng->voices[0].kn == kn(74));  // the key voice 0 last played
+  r.key(keys[8]);  // g is 1 again: all voices gate on
   settle(r);
-  CHECK(counts(r, 0, 8) == std::vector<int>{8});
-  // A 4-voice pool.
+  CHECK(play(r, 0, 8) == std::vector<int>(8, kn(74)));
+  // With 2 keys held, releasing one gates off its 4 voices and leaves the other 4 unchanged; a new
+  // key then takes the freed group and its 4 voices retrigger from their current level.
+  {
+    Rig u(48000.0);
+    u.cmdPerf(PerfId::Assign, AM_UNISON);
+    u.setB(B_ENV2_A, 128);
+    u.setB(B_ENV2_S, 128);
+    u.setB(B_ENV2_R, 191);  // a long release keeps the freed voices' level well above zero
+    u.key(60);
+    u.key(62);
+    u.seconds(1.0);
+    const double lvl1 = u.eng->voices[1].env[1].e;
+    u.keyOff(60);
+    u.render(1);
+    CHECK(play(u, 0, 8) == std::vector<int>{-1, B, -1, B, -1, B, -1, B});
+    CHECK(attacks(u, 0, 8).empty());
+    CHECK(u.eng->voices[1].env[1].e == Catch::Approx(lvl1).margin(1e-3));
+    u.seconds(0.05);
+    const double lvl0 = u.eng->voices[0].env[1].e;  // the freed voice, still releasing
+    REQUIRE(lvl0 > 0.1);
+    u.key(64);  // g stays 2: the free group is group 0
+    u.render(1);
+    CHECK(play(u, 0, 8) == std::vector<int>{C, B, C, B, C, B, C, B});
+    CHECK(attacks(u, 0, 8) == std::vector<int>{0, 2, 4, 6});
+    CHECK(u.eng->voices[0].env[1].e == Catch::Approx(lvl0).margin(1e-2));  // from its current level
+  }
+  // A 4-voice pool: 4; 2 + 2; 1 + 1 + 1 with 1 voice silent.
   Rig s(48000.0);
   s.cmdPerf(PerfId::Assign, AM_UNISON);
   s.cmdPerf(PerfId::KeyMode, KM_SPLIT);
   s.key(72);
   settle(s);
-  CHECK(counts(s, 0, 4) == std::vector<int>{4});
+  CHECK(play(s, 0, 4) == std::vector<int>{kn(72), kn(72), kn(72), kn(72)});
   s.key(74);
   settle(s);
-  CHECK(counts(s, 0, 4) == std::vector<int>{2, 2});
-  s.key(65);  // also in the Upper pool (split point 60)
+  CHECK(play(s, 0, 4) == std::vector<int>{kn(72), kn(74), kn(72), kn(74)});
+  s.key(65);  // also in the Upper pool (split point 60): g = 4, group 3
   settle(s);
-  CHECK(voiceOfNote(s, 72, 0, 4) == 0);
-  CHECK(voiceOfNote(s, 74, 0, 4) == 1);
-  CHECK(voiceOfNote(s, 65, 0, 4) == 2);
-  CHECK(s.eng->voices[3].kn == 72 - 36);  // 2 + 1 + 1
-  s.key(67);
+  CHECK(play(s, 0, 4) == std::vector<int>{kn(72), kn(74), -1, kn(65)});
+  s.key(67);  // 1 each
   settle(s);
-  CHECK(knOf(s, 0, 4) == std::vector<int>{72 - 36, 74 - 36, 65 - 36, 67 - 36});  // 1 each
+  CHECK(play(s, 0, 4) == std::vector<int>{kn(72), kn(74), kn(67), kn(65)});
   s.key(62);  // the 5th waits
   settle(s);
   CHECK(voiceOfNote(s, 62, 0, 4) == -1);
-  CHECK(knOf(s, 0, 4) == std::vector<int>{72 - 36, 74 - 36, 65 - 36, 67 - 36});
-  s.keyOff(74);  // one released: the 5th joins and the distribution is recomputed
+  CHECK(play(s, 0, 4) == std::vector<int>{kn(72), kn(74), kn(67), kn(65)});
+  s.keyOff(74);  // one released: the 5th joins and takes the freed group
   s.render(1);
-  CHECK(knOf(s, 0, 4) == std::vector<int>{72 - 36, 65 - 36, 67 - 36, 62 - 36});
-  CHECK(s.gated() == std::vector<int>{0, 1, 2, 3});
+  CHECK(play(s, 0, 4) == std::vector<int>{kn(72), kn(62), kn(67), kn(65)});
+  CHECK(play(s, 4, 8) == std::vector<int>{-1, -1, -1, -1});
   // With Hold, a chord stays assigned after its keys are up and the next key-down replaces it.
   Rig h(48000.0);
   h.cmdPerf(PerfId::Assign, AM_UNISON);
@@ -482,20 +505,11 @@ TEST_CASE("AC-A2.3 UNISON", "[assign][A2]") {
   h.keyOff(60);
   h.keyOff(64);
   settle(h);
-  CHECK(h.gated().size() == 8);
-  int n60 = 0, n64 = 0;
-  for (int v = 0; v < 8; ++v) {
-    n60 += h.eng->voices[v].kn == 24;
-    n64 += h.eng->voices[v].kn == 28;
-  }
-  CHECK(n60 == 4);
-  CHECK(n64 == 4);
+  CHECK(play(h, 0, 8) == std::vector<int>{24, 28, 24, 28, 24, 28, 24, 28});
   h.key(67);
   h.render(1);
-  for (int v = 0; v < 8; ++v) {
-    CHECK(h.eng->voices[v].kn == 31);
-    CHECK(h.eng->voices[v].env[1].stage == Env::Attack);
-  }
+  CHECK(play(h, 0, 8) == std::vector<int>(8, 31));
+  CHECK(attacks(h, 0, 8) == std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7});
 }
 
 TEST_CASE("AC-A2.4 SOLO", "[assign][A2]") {
