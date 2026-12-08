@@ -367,35 +367,56 @@ int Assigner::soloLowest(const Pool& p) const {
   return best;
 }
 
+// The index of the sounding key in the list, -1 when no key sounds.
+int Assigner::soloSounding(const Pool& p) const {
+  for (int i = 0; i < p.listLen; ++i)
+    if (p.list[i].key == p.soloKey) return i;
+  return -1;
+}
+
+// The sounding key went: the lowest key of the list takes the voice, a pitch change without a new
+// gate-on (FW 13D0); the voice takes that key's note-on velocity (R-E9).
+void Assigner::soloFallback(Pool& p) {
+  const ListEntry& low = p.list[soloLowest(p)];
+  VoiceSlot& s = voices_[p.first];
+  eng_->setPitch(p.first, low.kn);
+  if (s.vel != low.vel) eng_->setVelocity(p.first, velGain(low.vel));
+  s.kn = low.kn;
+  s.vel = low.vel;
+  s.key = low.key;
+  p.soloKey = low.key;
+}
+
+// SOLO (R-A2, FW 128F): the voice plays the key it took until that key goes up; a key-down while
+// it plays only joins the list.
 bool Assigner::soloDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
   bool replaced = false;
   if (p.held && !arpStep && p.listLen > 0) {
     bool anyDown = false;
     for (int i = 0; i < p.listLen; ++i) anyDown = anyDown || p.list[i].down;
     if (!anyDown) {
-      p.listLen = 0;
+      p.listLen = 0;  // the first key-down after all keys are up replaces the list (R-A3)
       replaced = true;
     }
   }
   if (p.listLen >= kMaxList) return false;
+  const int vi = p.first;
+  const bool sounding = !replaced && soloSounding(p) >= 0 && eng_->voices[vi].gate;
   ListEntry& e = p.list[p.listLen++];
   e.key = key;
   e.kn = static_cast<int8_t>(kn);
   e.vel = static_cast<uint8_t>(vel);
   e.down = true;
-  const int vi = p.first;
-  const ListEntry& low = p.list[soloLowest(p)];
+  if (sounding) return true;
+  if (!arpStep) triggerIfSilent(p);
+  eng_->noteOn(vi, kn, velGain(vel));  // gate-on from the current level
   VoiceSlot& s = voices_[vi];
-  if (replaced || p.listLen == 1 || !eng_->voices[vi].gate) {
-    if (!arpStep) triggerIfSilent(p);
-    eng_->noteOn(vi, low.kn, velGain(low.vel));
-  } else {
-    eng_->setPitch(vi, low.kn);  // pitch changes do not retrigger (D)
-  }
   s.used = true;
-  s.kn = low.kn;
-  s.key = low.key;
+  s.kn = kn;
+  s.vel = static_cast<uint8_t>(vel);
+  s.key = key;
   s.keyDown = true;
+  p.soloKey = key;
   return true;
 }
 
@@ -405,20 +426,16 @@ void Assigner::soloUp(Pool& p, KeyRef key, bool arpStep) {
     if (p.list[i].key == key) idx = i;
   if (idx < 0) return;
   if (p.held && !arpStep) {
-    p.list[idx].down = false;
+    p.list[idx].down = false;  // the voice keeps its key until Hold ends (holdEnd())
     return;
   }
   for (int i = idx; i + 1 < p.listLen; ++i) p.list[i] = p.list[i + 1];
   --p.listLen;
-  const int vi = p.first;
   if (p.listLen == 0) {
-    eng_->gateOff(vi);
-    slotUp(voices_[vi]);
-  } else {
-    const ListEntry& low = p.list[soloLowest(p)];
-    eng_->setPitch(vi, low.kn);
-    voices_[vi].kn = low.kn;
-    voices_[vi].key = low.key;
+    eng_->gateOff(p.first);
+    slotUp(voices_[p.first]);
+  } else if (soloSounding(p) < 0) {
+    soloFallback(p);
   }
 }
 
@@ -438,10 +455,8 @@ void Assigner::holdEnd(Pool& p) {
       } else if (p.listLen == 0) {
         eng_->gateOff(p.first);
         slotUp(voices_[p.first]);
-      } else if (changed) {
-        const ListEntry& low = p.list[soloLowest(p)];
-        eng_->setPitch(p.first, low.kn);
-        voices_[p.first].kn = low.kn;
+      } else if (soloSounding(p) < 0) {
+        soloFallback(p);  // Hold ended with the sounding key up
       }
       break;
     }

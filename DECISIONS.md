@@ -518,3 +518,7 @@ FW 11C1 and 12C8 keep released voices in a FIFO queue and take its head. R-A2 st
 FW 12E7 takes the highest voice whose key is up; a reused voice restarts from its level and the others release naturally. The damped release (kEnvDampedRelease, D) is removed: the CPU only drives the gates. Keys within kPoly2SettleSec = 8 ms (D: 8 keyboard scans, FW 110D) are redistributed in pitch order, lowest key on the highest voice, without new gate-ons. Listed in §15.4.
 
 Whether a key joins a burst depends only on the time since the burst's first key-down. A waiting key that takes a freed voice inside an open window joins the burst; since its voice follows a key-up, it never opens one. A key moved by the settle takes its note-on velocity to its new voice (R-E9), also without a gate-on.
+
+## D-105 SOLO from the firmware: the sounding key keeps the voice (R-A2, AC-A2.4)
+
+FW 128F gives SOLO's single slot to a new key only when the slot is free; on the sounding key's key-up the lowest key still down takes it without a retrigger (FW 13D0). R-A2 follows the firmware against the OM's "low-note priority" (owner's decision, Dec 6, 2026); §15.4 keeps a hardware check.

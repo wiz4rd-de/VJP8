@@ -502,26 +502,104 @@ TEST_CASE("AC-A2.4 SOLO", "[assign][A2]") {
   for (int split = 0; split < 2; ++split) {
     Rig r(48000.0);
     r.cmdPerf(PerfId::Assign, AM_SOLO);
+    r.setB(B_ENV2_A, 128);  // a 355 ms attack and sustain 0.5 make a retrigger visible
+    r.setB(B_ENV2_S, 128);
     int v0 = 0;
     if (split) {
       r.cmdPerf(PerfId::KeyMode, KM_SPLIT);
-      r.cmdPerf(PerfId::SplitPoint, 70);  // both keys in the Lower pool
+      r.cmdPerf(PerfId::SplitPoint, 70);  // every key in the Lower pool
       v0 = 4;
     }
+    const auto noAttack = [&] { return r.eng->voices[v0].env[1].stage != Env::Attack; };
     r.key(60);
-    r.seconds(0.1);
+    r.seconds(1.5);
     CHECK(r.gated() == std::vector<int>{v0});
     CHECK(r.eng->voices[v0].kn == 24);
     r.key(55);
     r.render(1);
     CHECK(r.gated() == std::vector<int>{v0});
-    CHECK(r.eng->voices[v0].kn == 19);
-    CHECK(r.eng->voices[v0].env[1].stage != Env::Attack);  // no new attack
+    CHECK(r.eng->voices[v0].kn == 24);  // the sounding key keeps the voice (FW 128F)
+    CHECK(noAttack());
+    r.keyOff(60);
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{v0});
+    CHECK(r.eng->voices[v0].kn == 19);  // the lowest key still down takes it (FW 13D0)
+    CHECK(noAttack());                  // without a new attack
     r.keyOff(55);
     r.render(1);
+    CHECK(r.gated().empty());
+    // Second run: lower keys pressed while a key sounds wait for that key's key-up.
+    r.seconds(1.5);
+    r.key(55);
+    r.seconds(1.5);
+    CHECK(r.gated() == std::vector<int>{v0});
+    CHECK(r.eng->voices[v0].kn == 19);
+    r.key(60);
+    r.render(1);
+    CHECK(r.eng->voices[v0].kn == 19);
+    CHECK(noAttack());
+    r.key(50);
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{v0});
+    CHECK(r.eng->voices[v0].kn == 19);
+    CHECK(noAttack());
+    r.keyOff(55);
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{v0});
+    CHECK(r.eng->voices[v0].kn == 14);
+    CHECK(noAttack());
+    r.keyOff(50);
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{v0});
     CHECK(r.eng->voices[v0].kn == 24);
-    CHECK(r.eng->voices[v0].env[1].stage != Env::Attack);
+    CHECK(noAttack());
     r.keyOff(60);
+    r.render(1);
+    CHECK(r.gated().empty());
+  }
+  SECTION("the key that takes the voice brings its velocity (R-E9)") {
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::Assign, AM_SOLO);
+    r.core->model.settings.velocityToVca = true;
+    r.key(60, 127);
+    r.key(55, 20);
+    r.render(1);
+    CHECK(r.eng->voices[0].vel == Catch::Approx(Engine::velocityGain(127, true)));
+    r.keyOff(60);
+    r.render(1);
+    CHECK(r.eng->voices[0].kn == 19);
+    CHECK(r.eng->voices[0].vel == Catch::Approx(Engine::velocityGain(20, true)));
+  }
+  SECTION("Hold (R-A3)") {
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::Assign, AM_SOLO);
+    r.setB(B_ENV2_A, 128);
+    r.setB(B_ENV2_S, 128);
+    r.cmdPerf(PerfId::HoldLower, 1);
+    r.key(60);
+    r.seconds(1.5);
+    r.key(55);
+    r.keyOff(60);  // under Hold the sounding key keeps the voice after its key-up
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{0});
+    CHECK(r.eng->voices[0].kn == 24);
+    r.cmdPerf(PerfId::HoldLower, 0);  // Hold ends with it up: the lowest key down takes the voice
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{0});
+    CHECK(r.eng->voices[0].kn == 19);
+    CHECK(r.eng->voices[0].env[1].stage != Env::Attack);
+    r.cmdPerf(PerfId::HoldLower, 1);
+    r.keyOff(55);
+    r.seconds(1.5);
+    CHECK(r.gated() == std::vector<int>{0});  // held after every key is up
+    r.key(67);  // the first key-down after all keys are up replaces the list, with a gate-on
+    r.render(1);
+    CHECK(r.eng->voices[0].kn == 31);
+    CHECK(r.eng->voices[0].env[1].stage == Env::Attack);
+    r.cmdPerf(PerfId::HoldLower, 0);
+    r.render(1);
+    CHECK(r.eng->voices[0].kn == 31);  // its key is still down
+    r.keyOff(67);
     r.render(1);
     CHECK(r.gated().empty());
   }
