@@ -123,7 +123,6 @@ constexpr double kPoly2SettleSec = 0.008;        // s, POLY 2 chord settle: 8 ke
 // ---------------------------------------------------------------- arpeggio (R-A4)
 constexpr double kArpRateRatio = 20.0;           // f = 20^(rate/255) steps/s (SN: 1-20 Hz; law D)
 constexpr double kArpGate = 0.5;                 // key-up half a step later (D)
-constexpr int kArpMaxNotes = 8;                  // (OM)
 
 // ---------------------------------------------------------------- voice variation (R-E14), full deviations (D)
 constexpr double kVarScale = 0.001;              // S = 1 +/- 0.1 %

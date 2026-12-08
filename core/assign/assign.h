@@ -56,8 +56,9 @@ class Assigner {
   void midiStart();
 
   // State for tests and the UI.
+  // The note list (R-A4): the occupied slots, highest slot first.
   int arpListLength() const { return arpLen_; }
-  int arpListNote(int i) const { return arpList_[i].kn; }  // the note number
+  int arpListNote(int i) const { return arpSlots_[arpSlotAt(i)].kn; }  // the note number
   uint32_t arpStepCount() const { return arpCounter_; }
   bool isStale(KeyRef key) const;
   bool isDown(KeyRef key) const;
@@ -75,6 +76,7 @@ class Assigner {
     uint8_t waitMask = 0;  // pools in which the key waits for a voice (R-A2 step 3)
     uint64_t downSeq = 0;  // key-down order, for ties among waiting keys
     bool arp = false;      // the key is in the arpeggio note list
+    bool arpWait = false;  // the key waits for a slot of the arpeggio note list (R-A2 step 3)
     bool stale = false;
   };
   struct ListEntry {
@@ -83,6 +85,17 @@ class Assigner {
     uint8_t vel = 0;
     bool down = true;
     int8_t group = 0;  // UNISON: the group of voices the key owns (R-A2)
+  };
+  // A note slot of the arpeggio pool (R-A4): slot i stands for the pool's voice i, and the note
+  // list is the occupied slots, highest slot first (FW 1606, 15E4).
+  struct ArpSlot {
+    KeyRef key;
+    int8_t kn = 0;  // the note number
+    uint8_t vel = 0;
+    bool occupied = false;
+    bool down = false;     // the slot's key is down; an occupied slot whose key is up is held
+    bool used = false;     // ever occupied since the list was cleared (POLY 1 step 1)
+    uint64_t upSeq = 0;    // when the slot's key went up (POLY 1 release queue); 0 = never
   };
   struct Pool {
     int first = 0;
@@ -143,9 +156,14 @@ class Assigner {
   void clearPool(Pool& p);
   void makeStale(uint8_t poolMask, bool arpKeys);
 
-  // Arpeggio.
-  void arpKeyDown(KeyRef key, int note, int vel);
+  // Arpeggio. arpKeyDown() returns false when no slot is free: the key waits (arpTakeWaiting()).
+  bool arpKeyDown(KeyRef key, int note, int vel, bool waiting = false);
   void arpKeyUp(KeyRef key);
+  void arpTakeWaiting();
+  void arpSettle(int pick, Settle settle);
+  void arpCompact();  // UNISON, SOLO: the occupied slots move up to the highest slots, in order
+  int arpSlotCount() const;  // N: the arpeggio pool's voice count
+  int arpSlotAt(int i) const;  // the slot of list entry i
   bool arpHeld() const;
   void arpListChanged(bool becameNonEmpty);
   void arpListEmptied();
@@ -168,8 +186,13 @@ class Assigner {
   uint64_t keySeq_ = 0;
   uint8_t pedalMask_ = 0;
 
-  ListEntry arpList_[k::kArpMaxNotes];
-  int arpLen_ = 0;
+  ArpSlot arpSlots_[kNumVoices];
+  int arpLen_ = 0;  // occupied slots
+  uint64_t arpSeq_ = 0;  // ArpSlot::upSeq
+  // POLY 2 chord settle over the slots (R-A2, FW 110D), as Pool's burst fields.
+  bool arpBurstOpen_ = false;
+  uint64_t arpBurstStart_ = 0;
+  uint8_t arpBurstSlots_ = 0;
   uint32_t arpCounter_ = 0;
   double arpPhase_ = 0.0;
   bool arpStepOn_ = false;

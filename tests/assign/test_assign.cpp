@@ -31,6 +31,16 @@ std::vector<int> steps(Rig& r, int n) {
   }
   return out;
 }
+// out repeats want's cycle, starting anywhere in it.
+bool isRotationOf(const std::vector<int>& out, const std::vector<int>& want) {
+  if (out.empty()) return false;
+  for (size_t off = 0; off < want.size(); ++off) {
+    bool ok = true;
+    for (size_t i = 0; i < out.size() && ok; ++i) ok = out[i] == want[(i + off) % want.size()];
+    if (ok) return true;
+  }
+  return false;
+}
 void arpOn(Rig& r, int mode, int range) {
   r.cmdPerf(PerfId::Assign, AM_POLY2);
   r.cmdPerf(PerfId::ArpRange, range);
@@ -732,7 +742,8 @@ TEST_CASE("AC-A4.1 arpeggio orders", "[assign][A4]") {
     }
     CHECK(got == want);
   }
-  // A 9-key list: only the first 8; an added note joins at the end of the list.
+  // A 9-key list: 8 slots in WHOLE; the 9th key waits and joins when a key is released, in the
+  // released key's slot.
   {
     Rig r(48000.0);
     arpOn(r, ARP_UP, 1);
@@ -740,11 +751,78 @@ TEST_CASE("AC-A4.1 arpeggio orders", "[assign][A4]") {
     settle(r);
     CHECK(r.core->assigner.arpListLength() == 8);
     for (int i = 0; i < 8; ++i) CHECK(r.core->assigner.arpListNote(i) == 60 + i);
+    r.render(4800);  // past the chord-settle window
     r.keyOff(61);
-    r.key(80);
     settle(r);
     CHECK(r.core->assigner.arpListLength() == 8);
-    CHECK(r.core->assigner.arpListNote(7) == 80);
+    CHECK(r.core->assigner.arpListNote(1) == 68);
+    r.keyOff(68);
+    settle(r);
+    CHECK(r.core->assigner.arpListLength() == 7);
+  }
+  // Releasing 64 and adding 62: 62 takes 64's place.
+  {
+    Rig r(48000.0);
+    arpOn(r, ARP_UP, 1);
+    for (int n : {60, 64, 67}) r.key(n);
+    settle(r);
+    r.render(4800);
+    r.keyOff(64);
+    settle(r);
+    r.key(62);
+    settle(r);
+    REQUIRE(r.core->assigner.arpListLength() == 3);
+    CHECK(r.core->assigner.arpListNote(0) == 60);
+    CHECK(r.core->assigner.arpListNote(1) == 62);
+    CHECK(r.core->assigner.arpListNote(2) == 67);
+    const auto got = steps(r, 6);
+    REQUIRE(got.size() == 6);
+    CHECK(isRotationOf(got, {60, 62, 67}));
+  }
+  // SPLIT: 4 slots in the Lower pool; the 5th key waits.
+  {
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::KeyMode, KM_SPLIT);
+    arpOn(r, ARP_UP, 1);
+    for (int n : {40, 42, 44, 46, 48}) r.key(n);
+    settle(r);
+    CHECK(r.core->assigner.arpListLength() == 4);
+    for (int i = 0; i < 4; ++i) CHECK(r.core->assigner.arpListNote(i) == 40 + 2 * i);
+    r.render(4800);
+    r.keyOff(44);
+    settle(r);
+    CHECK(r.core->assigner.arpListLength() == 4);
+    CHECK(r.core->assigner.arpListNote(2) == 48);
+  }
+  // 60, 64, 67 pressed within 2 ms in the order 67, 60, 64: the chord settles into pitch order.
+  {
+    Rig r(48000.0);
+    arpOn(r, ARP_UP, 1);
+    r.key(67);
+    r.render(k::kControlStep);
+    r.key(60);
+    r.render(k::kControlStep);
+    r.key(64);
+    settle(r);
+    REQUIRE(r.core->assigner.arpListLength() == 3);
+    CHECK(r.core->assigner.arpListNote(0) == 60);
+    CHECK(r.core->assigner.arpListNote(1) == 64);
+    CHECK(r.core->assigner.arpListNote(2) == 67);
+    CHECK(isRotationOf(steps(r, 6), {60, 64, 67}));
+  }
+  // The same keys played 2 s apart: the order played.
+  {
+    Rig r(48000.0);
+    arpOn(r, ARP_UP, 1);
+    for (int n : {67, 60, 64}) {
+      r.key(n);
+      r.render(96000);
+    }
+    REQUIRE(r.core->assigner.arpListLength() == 3);
+    CHECK(r.core->assigner.arpListNote(0) == 67);
+    CHECK(r.core->assigner.arpListNote(1) == 60);
+    CHECK(r.core->assigner.arpListNote(2) == 64);
+    CHECK(isRotationOf(steps(r, 6), {67, 60, 64}));
   }
 }
 
@@ -863,11 +941,25 @@ TEST_CASE("AC-A4.3 arpeggio pools and hold", "[assign][A4]") {
     auto s = steps(r, 4);
     CHECK(s.size() == 4);
     CHECK(r.core->assigner.arpListLength() == 2);  // keeps running after the keys are up
+    // A new key replaces the first note of the held pattern; the others keep playing.
     r.key(55);
     settle(r);
-    CHECK(r.core->assigner.arpListLength() == 1);
+    REQUIRE(r.core->assigner.arpListLength() == 2);
     CHECK(r.core->assigner.arpListNote(0) == 55);
-    auto t = steps(r, 3);
-    CHECK(t == std::vector<int>{55, 55, 55});
+    CHECK(r.core->assigner.arpListNote(1) == 52);
+    CHECK(isRotationOf(steps(r, 4), {55, 52}));
+    // A second key replaces the next held note.
+    r.render(4800);
+    r.key(57);
+    settle(r);
+    REQUIRE(r.core->assigner.arpListLength() == 2);
+    CHECK(r.core->assigner.arpListNote(0) == 55);
+    CHECK(r.core->assigner.arpListNote(1) == 57);
+    // Hold off: the slots whose keys are up are emptied.
+    r.keyOff(55);
+    r.cmdPerf(PerfId::HoldLower, 0);
+    settle(r);
+    REQUIRE(r.core->assigner.arpListLength() == 1);
+    CHECK(r.core->assigner.arpListNote(0) == 57);
   }
 }
