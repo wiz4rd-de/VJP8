@@ -198,15 +198,27 @@ TEST_CASE("AC-A2.1 waiting keys: lowest first, released while waiting, duplicate
     CHECK(voiceOfNote(r, 80) == -1);
   }
   {
-    // POLY 2 waits the same way.
+    // POLY 2 waits the same way (60 on voice 8 down to 67 on voice 1, so 66 is on voice 2).
     Rig r(48000.0);
     r.cmdPerf(PerfId::Assign, AM_POLY2);
     for (int n = 60; n < 69; ++n) r.key(n);
     settle(r);
     CHECK(voiceOfNote(r, 68) == -1);
+    CHECK(voiceOfNote(r, 66) == 1);
     r.keyOff(66);
     r.render(1);
-    CHECK(voiceOfNote(r, 68) == 6);
+    // 68 takes voice 2 inside the chord's settle window, so it joins the burst: pitch order again
+    CHECK(voiceOfNote(r, 68) == 0);
+    CHECK(voiceOfNote(r, 67) == 1);
+    // After the window, a waiting key keeps the voice it takes.
+    Rig q(48000.0);
+    q.cmdPerf(PerfId::Assign, AM_POLY2);
+    for (int n = 60; n < 69; ++n) q.key(n);
+    q.seconds(0.05);
+    q.keyOff(66);
+    q.render(1);
+    CHECK(voiceOfNote(q, 68) == 1);
+    CHECK(voiceOfNote(q, 67) == 0);
   }
   {
     // DUAL: the 5th key waits in both pools and takes the released key's voice in each.
@@ -255,36 +267,127 @@ TEST_CASE("AC-A2.1 waiting keys: lowest first, released while waiting, duplicate
   }
 }
 
-TEST_CASE("AC-A2.2 POLY 2 damped release", "[assign][A2]") {
+TEST_CASE("AC-A2.2 POLY 2 fixed voice order, natural releases, chord settle", "[assign][A2]") {
   Rig r(48000.0);
   r.cmdPerf(PerfId::Assign, AM_POLY2);
-  r.setB(B_ENV2_R, 191);
+  r.setB(B_ENV1_A, 0);  // 1 ms attacks: a gate-on is seen as the Attack stage for 1 ms
+  r.setB(B_ENV2_A, 0);
   r.setB(B_ENV1_R, 191);
+  r.setB(B_ENV2_R, 191);
   r.seconds(0.2);
-  for (int n : {60, 64, 67}) r.key(n);
+  const double ms = 0.001;
+  // A chord (60, 64, 67) pressed within 2 ms (one control step apart, 1.33 ms in all), out of
+  // pitch order: it settles to 60 on voice 8.
+  r.key(64);
+  r.render(k::kControlStep);
+  r.key(67);
+  r.render(k::kControlStep);
+  r.key(60);
+  r.render(1);
+  CHECK(r.gated() == std::vector<int>{5, 6, 7});
+  CHECK(voiceOfNote(r, 60) == 7);
+  CHECK(voiceOfNote(r, 64) == 6);
+  CHECK(voiceOfNote(r, 67) == 5);
   r.seconds(0.3);
   for (int n : {60, 64, 67}) r.keyOff(n);
   r.seconds(0.05);
-  // natural release until then (TR about 1.9 s)
-  for (int v = 0; v < 3; ++v) {
+  double before[8];
+  for (int v = 0; v < 8; ++v) before[v] = r.eng->voices[v].env[1].e;
+  for (int v = 5; v < 8; ++v) {
     CHECK(r.eng->voices[v].env[1].stage == Env::Release);
-    CHECK(r.eng->voices[v].env[1].e > 0.5);
+    CHECK(before[v] > 0.5);  // natural release (TR about 1.9 s)
   }
-  double start[3][2];
-  for (int v = 0; v < 3; ++v)
-    for (int e = 0; e < 2; ++e) start[v][e] = r.eng->voices[v].env[e].e;
-  r.key(72);  // applied at this boundary; the damped release starts with its first sample
-  r.render(static_cast<size_t>(0.001 * r.fs));  // TR = 1 ms: five time constants, down to 0.0067
-  for (int v = 0; v < 3; ++v) {
-    CHECK(r.eng->voices[v].damped);
-    for (int e = 0; e < 2; ++e) {
-      // the level one TR after the key-down, from the level at the key-down (one host sample of release
-      // at the natural rate before the boundary is included in `start`)
-      CHECK(r.eng->voices[v].env[e].e == Catch::Approx(0.0067 * start[v][e]).epsilon(0.05));
-    }
+  // One new key takes voice 8, which restarts from its level; voices 7 and 6 keep releasing.
+  r.key(72);
+  r.render(1);
+  CHECK(voiceOfNote(r, 72) == 7);
+  CHECK(r.gated() == std::vector<int>{7});
+  CHECK(r.eng->voices[7].env[1].stage == Env::Attack);
+  CHECK(r.eng->voices[7].env[1].e >= 0.99 * before[7]);  // from its level, not from 0
+  r.seconds(0.3);
+  for (int v = 5; v < 7; ++v) {
+    CHECK(r.eng->voices[v].env[1].stage == Env::Release);
+    CHECK(!r.eng->isFree(v));
+    // natural release: e = e0 exp(-5 t / TR), TR about 1.9 s; a 1 ms release would be at 0
+    CHECK(r.eng->voices[v].env[1].e > 0.3 * before[v]);
   }
-  CHECK(voiceOfNote(r, 72) == 3);
-  CHECK(!r.eng->voices[3].damped);
+  r.keyOff(72);
+  r.seconds(0.05);
+  // One key played and released four times always plays voice 8.
+  for (int i = 0; i < 4; ++i) {
+    r.key(62);
+    r.render(1);
+    CHECK(voiceOfNote(r, 62) == 7);
+    CHECK(r.gated() == std::vector<int>{7});
+    r.seconds(0.05);
+    r.keyOff(62);
+    r.seconds(0.05);
+  }
+  // 67, 60, 64 pressed 3 ms apart: the chord settles in pitch order, each voice gated once.
+  r.key(67);
+  r.render(1);
+  CHECK(voiceOfNote(r, 67) == 7);
+  CHECK(r.eng->voices[7].env[1].stage == Env::Attack);
+  r.seconds(3 * ms);
+  CHECK(r.eng->voices[7].env[1].stage != Env::Attack);
+  r.key(60);
+  r.render(1);
+  CHECK(voiceOfNote(r, 60) == 7);  // voice 8 takes 60 without a new gate-on
+  CHECK(voiceOfNote(r, 67) == 6);
+  CHECK(r.eng->voices[7].env[1].stage != Env::Attack);
+  CHECK(r.eng->voices[6].env[1].stage == Env::Attack);
+  r.seconds(3 * ms);
+  CHECK(r.eng->voices[6].env[1].stage != Env::Attack);
+  r.key(64);
+  r.render(1);
+  CHECK(voiceOfNote(r, 60) == 7);
+  CHECK(voiceOfNote(r, 64) == 6);
+  CHECK(voiceOfNote(r, 67) == 5);
+  CHECK(r.eng->voices[7].env[1].stage != Env::Attack);
+  CHECK(r.eng->voices[6].env[1].stage != Env::Attack);
+  CHECK(r.eng->voices[5].env[1].stage == Env::Attack);
+  CHECK(r.gated() == std::vector<int>{5, 6, 7});
+  // A key after the window starts a new burst: it takes the next voice down and stays there.
+  r.seconds(0.05);
+  r.key(48);
+  r.render(1);
+  CHECK(voiceOfNote(r, 48) == 4);
+  CHECK(voiceOfNote(r, 60) == 7);
+}
+
+TEST_CASE("AC-A2.2 POLY 2 chord settle: window from the first key-down, velocity moves with its key",
+          "[assign][A2]") {
+  {
+    // The window runs from the burst's first key-down, also when the burst's only voice is retaken.
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::Assign, AM_POLY2);
+    r.seconds(0.1);
+    r.key(64);  // opens the burst at t = 0 on voice 8
+    r.render(k::kControlStep);
+    r.keyOff(64);
+    r.render(k::kControlStep);
+    r.key(72);  // 1.33 ms: retakes voice 8 and joins the burst
+    r.render(k::kControlStep * 11);
+    r.key(60);  // 8.67 ms: after the window, a new burst: voice 7, nothing moves
+    r.render(1);
+    CHECK(voiceOfNote(r, 72) == 7);
+    CHECK(voiceOfNote(r, 60) == 6);
+  }
+  {
+    // With Velocity -> VCA on, a key moved by the settle takes its velocity to its new voice (R-E9).
+    Rig r(48000.0);
+    r.core->model.settings.velocityToVca = true;
+    r.cmdPerf(PerfId::Assign, AM_POLY2);
+    r.seconds(0.1);
+    r.key(67, 127);
+    r.render(k::kControlStep * 3);
+    r.key(60, 20);
+    r.render(1);
+    CHECK(voiceOfNote(r, 60) == 7);
+    CHECK(voiceOfNote(r, 67) == 6);
+    CHECK(r.eng->voices[7].vel == Catch::Approx(Engine::velocityGain(20, true)));
+    CHECK(r.eng->voices[6].vel == Catch::Approx(Engine::velocityGain(127, true)));
+  }
 }
 
 TEST_CASE("AC-A2.3 UNISON", "[assign][A2]") {
@@ -636,11 +739,11 @@ TEST_CASE("AC-A4.3 arpeggio pools and hold", "[assign][A4]") {
     r.key(72);  // Upper: plays normally
     settle(r);
     CHECK(r.core->assigner.arpListLength() == 1);
-    CHECK(voiceOfNote(r, 72, 0, 4) == 0);
+    CHECK(voiceOfNote(r, 72, 0, 4) == 3);  // POLY 2: the Upper pool's highest voice
     for (int i = 0; i < 20; ++i) {
       r.render(k::kControlStep * 10);
-      CHECK(r.eng->voices[0].gate);  // the Upper key keeps sounding
-      for (int v = 1; v < 4; ++v) CHECK(!r.eng->voices[v].gate);
+      CHECK(r.eng->voices[3].gate);  // the Upper key keeps sounding
+      for (int v = 0; v < 3; ++v) CHECK(!r.eng->voices[v].gate);
     }
   }
   {

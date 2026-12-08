@@ -90,12 +90,18 @@ class Assigner {
     ListEntry list[kMaxList];
     int listLen = 0;
     bool held = false;
+    // POLY 2 chord settle (R-A2, FW 110D): whether a burst has begun, the sample position of its
+    // first key-down, and the voices taken in it whose key may still be down (bit = voice index).
+    bool burstOpen = false;
+    uint64_t burstStart = 0;
+    uint8_t burstVoices = 0;
   };
   struct VoiceSlot {
     KeyRef key;
     bool keyDown = false;
     bool used = false;
     int kn = 0;
+    uint8_t vel = 0;  // the note-on velocity of the slot's key (POLY: moves with it in a settle)
     // When the slot's key went up (R-A2 step 2, FW 11C1): the smallest is the head of the
     // release queue. 0 = never used, so those voices come first in index order.
     uint64_t upSeq = 0;
@@ -109,9 +115,13 @@ class Assigner {
   void triggerIfSilent(const Pool& p);
   double velGain(int vel) const;
 
-  bool keyDown(int pool, KeyRef key, int kn, int vel, bool arpStep);
+  // waiting: a waiting key taking a freed voice (takeWaiting()). Its voice-taking follows a key-up,
+  // so in POLY 2 it joins a burst whose window is open but never opens one.
+  bool keyDown(int pool, KeyRef key, int kn, int vel, bool arpStep, bool waiting = false);
   void keyUp(int pool, KeyRef key, bool arpStep);
-  bool polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep);
+  enum class Settle { None, JoinOnly, JoinOrOpen };
+  bool polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep, Settle settle);
+  void poly2Settle(Pool& p, int pick, Settle settle);
   void polyUp(Pool& p, KeyRef key, bool arpStep);
   bool unisonDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep);
   void unisonUp(Pool& p, KeyRef key, bool arpStep);

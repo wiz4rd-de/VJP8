@@ -19,7 +19,11 @@ void Assigner::reset() {
   pedalMask_ = 0;
   for (VoiceSlot& v : voices_) v = VoiceSlot{};
   buildPools();
-  for (Pool& p : pools_) p.listLen = 0;
+  for (Pool& p : pools_) {
+    p.listLen = 0;
+    p.burstOpen = false;
+    p.burstVoices = 0;
+  }
   arpGen_.seed(k::kSeedArp);
   arpClear();
   for (int i = 0; i < numPools_; ++i) pools_[i].held = computeHeld(i);
@@ -171,18 +175,20 @@ void Assigner::takeWaiting(int pool) {
         best = &e;
     }
     if (!best) return;
-    if (!keyDown(pool, best->key, best->key.note - 36, best->vel, false)) return;  // still no voice
+    if (!keyDown(pool, best->key, best->key.note - 36, best->vel, false, true)) return;  // still no voice
     best->waitMask = static_cast<uint8_t>(best->waitMask & ~bit);
     best->poolMask |= bit;
   }
 }
 
-bool Assigner::keyDown(int pool, KeyRef key, int kn, int vel, bool arpStep) {
+bool Assigner::keyDown(int pool, KeyRef key, int kn, int vel, bool arpStep, bool waiting) {
   Pool& p = pools_[pool];
   switch (model_->perf.assign) {
     case AM_SOLO: return soloDown(p, key, kn, vel, arpStep);
     case AM_UNISON: return unisonDown(p, key, kn, vel, arpStep);
-    default: return polyDown(p, key, kn, vel, arpStep);
+    default:
+      return polyDown(p, key, kn, vel, arpStep,
+                      arpStep ? Settle::None : waiting ? Settle::JoinOnly : Settle::JoinOrOpen);
   }
 }
 
@@ -197,16 +203,24 @@ void Assigner::keyUp(int pool, KeyRef key, bool arpStep) {
 
 // ------------------------------------------------------------------ POLY 1 / POLY 2
 
-bool Assigner::polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
+bool Assigner::polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep, Settle settle) {
+  const bool poly2 = model_->perf.assign == AM_POLY2;
   int pick = -1;
-  // 1. a voice whose key is up that last played the same key number, lowest index first
-  for (int i = 0; i < p.count && pick < 0; ++i) {
-    const VoiceSlot& s = voices_[p.first + i];
-    if (!s.keyDown && s.used && s.kn == kn) pick = p.first + i;
+  if (poly2) {
+    // POLY 2: a fixed scan from the highest voice down; the first voice whose key is up, free,
+    // releasing or sustained by Hold (FW 12E7)
+    for (int i = p.count - 1; i >= 0 && pick < 0; --i)
+      if (!voices_[p.first + i].keyDown) pick = p.first + i;
+  } else {
+    // 1. a voice whose key is up that last played the same key number, lowest index first
+    for (int i = 0; i < p.count && pick < 0; ++i) {
+      const VoiceSlot& s = voices_[p.first + i];
+      if (!s.keyDown && s.used && s.kn == kn) pick = p.first + i;
+    }
   }
   // 2. the head of the release queue: the voice whose key went up longest ago; never used
   //    (upSeq 0) comes first, ties by lowest index (FW 11C1, 12C8)
-  if (pick < 0) {
+  if (pick < 0 && !poly2) {
     for (int i = 0; i < p.count; ++i) {
       const int vi = p.first + i;
       const VoiceSlot& s = voices_[vi];
@@ -217,19 +231,58 @@ bool Assigner::polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
   // 3. every voice's key is down: the key waits (takeWaiting())
   if (pick < 0) return false;
   if (!arpStep) triggerIfSilent(p);
-  eng_->noteOn(pick, kn, velGain(vel));
+  eng_->noteOn(pick, kn, velGain(vel));  // a releasing voice restarts from its level
   VoiceSlot& s = voices_[pick];
   s.key = key;
   s.keyDown = true;
   s.used = true;
   s.kn = kn;
-  if (model_->perf.assign == AM_POLY2) {
-    for (int i = 0; i < p.count; ++i) {
-      const int vi = p.first + i;
-      if (vi != pick && !eng_->voices[vi].gate && !eng_->isFree(vi)) eng_->setDamped(vi, true);
+  s.vel = static_cast<uint8_t>(vel);
+  // A voice taken by anything but a key-down of the burst leaves the burst.
+  p.burstVoices = static_cast<uint8_t>(p.burstVoices & ~(1u << pick));
+  if (poly2 && settle != Settle::None) poly2Settle(p, pick, settle);
+  return true;
+}
+
+// POLY 2 chord settle (R-A2, FW 110D, 1183): keys that go down within kPoly2SettleSec of a burst's
+// first key-down are redistributed over the burst's voices in pitch order, the lowest key on the
+// highest voice. A voice whose key changes takes the new pitch, and the key's velocity (R-E9),
+// without a new gate-on. Whether a key joins depends only on the time since the burst began.
+void Assigner::poly2Settle(Pool& p, int pick, Settle settle) {
+  const uint64_t now = eng_->sampleCounter();
+  const bool joins = p.burstOpen &&
+                     static_cast<double>(now - p.burstStart) < k::kPoly2SettleSec * eng_->hostRate();
+  if (!joins) {
+    if (settle != Settle::JoinOrOpen) return;  // a waiting key taking a voice opens no burst
+    p.burstOpen = true;
+    p.burstStart = now;
+    p.burstVoices = static_cast<uint8_t>(1u << pick);
+    return;
+  }
+  p.burstVoices = static_cast<uint8_t>(p.burstVoices | (1u << pick));
+  // The burst's voices whose key is still down, highest index first, and their keys.
+  int vis[kNumVoices];
+  VoiceSlot slots[kNumVoices];
+  int n = 0;
+  for (int i = p.count - 1; i >= 0; --i) {
+    const int vi = p.first + i;
+    if ((p.burstVoices & (1u << vi)) && voices_[vi].keyDown) {
+      vis[n] = vi;
+      slots[n++] = voices_[vi];
     }
   }
-  return true;
+  // Keys by key number, lowest first; equal key numbers keep their voice order (an insertion sort:
+  // stable and without allocation on the audio thread).
+  for (int j = 1; j < n; ++j)
+    for (int m = j; m > 0 && slots[m].kn < slots[m - 1].kn; --m) std::swap(slots[m], slots[m - 1]);
+  for (int j = 0; j < n; ++j) {
+    VoiceSlot& s = voices_[vis[j]];
+    if (s.kn != slots[j].kn) eng_->setPitch(vis[j], slots[j].kn);  // portamento still applies
+    if (s.vel != slots[j].vel) eng_->setVelocity(vis[j], velGain(slots[j].vel));
+    s.key = slots[j].key;
+    s.kn = slots[j].kn;
+    s.vel = slots[j].vel;
+  }
 }
 
 void Assigner::polyUp(Pool& p, KeyRef key, bool arpStep) {
@@ -451,6 +504,8 @@ void Assigner::clearPool(Pool& p) {
     slotUp(voices_[p.first + i]);
   }
   p.listLen = 0;
+  p.burstOpen = false;
+  p.burstVoices = 0;
 }
 
 void Assigner::makeStale(uint8_t poolMask, bool arpKeys) {
