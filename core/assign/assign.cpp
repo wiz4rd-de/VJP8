@@ -375,12 +375,14 @@ int Assigner::soloSounding(const Pool& p) const {
 }
 
 // The sounding key went: the lowest key of the list takes the voice, a pitch change without a new
-// gate-on (FW 13D0).
+// gate-on (FW 13D0); the voice takes that key's note-on velocity (R-E9).
 void Assigner::soloFallback(Pool& p) {
   const ListEntry& low = p.list[soloLowest(p)];
   VoiceSlot& s = voices_[p.first];
   eng_->setPitch(p.first, low.kn);
+  if (s.vel != low.vel) eng_->setVelocity(p.first, velGain(low.vel));
   s.kn = low.kn;
+  s.vel = low.vel;
   s.key = low.key;
   p.soloKey = low.key;
 }
@@ -411,6 +413,7 @@ bool Assigner::soloDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
   VoiceSlot& s = voices_[vi];
   s.used = true;
   s.kn = kn;
+  s.vel = static_cast<uint8_t>(vel);
   s.key = key;
   s.keyDown = true;
   p.soloKey = key;
