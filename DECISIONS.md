@@ -526,3 +526,9 @@ FW 128F gives SOLO's single slot to a new key only when the slot is free; on the
 ## D-106 UNISON in power-of-two groups (R-A2, AC-A2.3)
 
 FW 1239 sizes UNISON to the smallest power of two covering the keys down (capped at N) and FW 13B6 maps voice i to group i mod g; empty groups are silent and g shrinks only when every key is up. Replaces the i mod k spread.
+
+## D-107 Arpeggio note list from the voice slots (R-A4, AC-A4.1, AC-A4.3)
+
+FW 1606 and 15E4 play the arpeggio pool's voice slots, highest first. The list now has N slots (8 in WHOLE, 4 in SPLIT and DUAL), filled by the assign mode's slot rule; a refill takes the released key's position; under Hold a new key replaces one held note (FW 12E7), not the whole list. Further keys wait (step 02).
+
+Slot rule per assign mode: POLY 2 the highest slot whose key is up, with the chord settle of D-104 over the slots; POLY 1 the release queue of D-103 over the slots (a slot that last held the same note, then the slot whose key went up longest ago). UNISON and SOLO keep the former list: key-down order, a key-up closes the gap, and under Hold the first key-down after all keys are up replaces the list, as R-A3 does for their voices. `kArpMaxNotes` is removed; N is the pool's voice count.
