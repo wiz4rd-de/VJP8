@@ -449,6 +449,7 @@ TEST_CASE("AC-A2.3 UNISON", "[assign][A2]") {
     u.cmdPerf(PerfId::Assign, AM_UNISON);
     u.setB(B_ENV2_A, 128);
     u.setB(B_ENV2_S, 128);
+    u.setB(B_ENV2_R, 191);  // a long release keeps the freed voices' level well above zero
     u.key(60);
     u.key(62);
     u.seconds(1.0);
@@ -459,11 +460,13 @@ TEST_CASE("AC-A2.3 UNISON", "[assign][A2]") {
     CHECK(attacks(u, 0, 8).empty());
     CHECK(u.eng->voices[1].env[1].e == Catch::Approx(lvl1).margin(1e-3));
     u.seconds(0.05);
+    const double lvl0 = u.eng->voices[0].env[1].e;  // the freed voice, still releasing
+    REQUIRE(lvl0 > 0.1);
     u.key(64);  // g stays 2: the free group is group 0
     u.render(1);
     CHECK(play(u, 0, 8) == std::vector<int>{C, B, C, B, C, B, C, B});
     CHECK(attacks(u, 0, 8) == std::vector<int>{0, 2, 4, 6});
-    CHECK(u.eng->voices[0].env[1].e > 0.0);  // from its current level, not from zero
+    CHECK(u.eng->voices[0].env[1].e == Catch::Approx(lvl0).margin(1e-2));  // from its current level
   }
   // A 4-voice pool: 4; 2 + 2; 1 + 1 + 1 with 1 voice silent.
   Rig s(48000.0);
