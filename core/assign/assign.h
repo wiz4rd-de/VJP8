@@ -90,6 +90,7 @@ class Assigner {
     ListEntry list[kMaxList];
     int listLen = 0;
     bool held = false;
+    KeyRef soloKey;  // SOLO: the key the voice plays (R-A2); it sounds while it is in the list
     // POLY 2 chord settle (R-A2, FW 110D): whether a burst has begun, the sample position of its
     // first key-down, and the voices taken in it whose key may still be down (bit = voice index).
     bool burstOpen = false;
@@ -129,6 +130,8 @@ class Assigner {
   void soloUp(Pool& p, KeyRef key, bool arpStep);
   void unisonRecompute(Pool& p, bool retriggerAll);
   int soloLowest(const Pool& p) const;
+  int soloSounding(const Pool& p) const;
+  void soloFallback(Pool& p);
   void holdEnd(Pool& p);
   void slotUp(VoiceSlot& s);  // the slot's key goes up: it joins the end of the release queue
   void takeWaiting(int pool);

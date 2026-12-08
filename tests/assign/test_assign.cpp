@@ -515,12 +515,39 @@ TEST_CASE("AC-A2.4 SOLO", "[assign][A2]") {
     r.key(55);
     r.render(1);
     CHECK(r.gated() == std::vector<int>{v0});
-    CHECK(r.eng->voices[v0].kn == 19);
+    CHECK(r.eng->voices[v0].kn == 24);  // the sounding key keeps the voice (FW 128F)
+    CHECK(r.eng->voices[v0].env[1].stage != Env::Attack);
+    r.keyOff(60);
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{v0});
+    CHECK(r.eng->voices[v0].kn == 19);  // the lowest key still down takes it (FW 13D0)
     CHECK(r.eng->voices[v0].env[1].stage != Env::Attack);  // no new attack
     r.keyOff(55);
     r.render(1);
-    CHECK(r.eng->voices[v0].kn == 24);
+    CHECK(r.gated().empty());
+    // Second run: a lower key pressed while a key sounds waits for that key's key-up.
+    r.seconds(0.1);
+    r.key(55);
+    r.seconds(0.1);
+    CHECK(r.gated() == std::vector<int>{v0});
+    CHECK(r.eng->voices[v0].kn == 19);
+    r.key(60);
+    r.render(1);
+    CHECK(r.eng->voices[v0].kn == 19);
+    r.key(50);
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{v0});
+    CHECK(r.eng->voices[v0].kn == 19);
     CHECK(r.eng->voices[v0].env[1].stage != Env::Attack);
+    r.keyOff(55);
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{v0});
+    CHECK(r.eng->voices[v0].kn == 14);
+    CHECK(r.eng->voices[v0].env[1].stage != Env::Attack);
+    r.keyOff(50);
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{v0});
+    CHECK(r.eng->voices[v0].kn == 24);
     r.keyOff(60);
     r.render(1);
     CHECK(r.gated().empty());
