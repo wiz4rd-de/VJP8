@@ -1,6 +1,6 @@
 # VJP8 — Product Spec
 
-Dec 6, 2026 · Marco Funk · v1.5
+Dec 6, 2026 · Marco Funk · v1.6
 
 This is the single source of truth for building VJP8. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
 
@@ -16,6 +16,7 @@ Every engine constant in §7 carries a provenance, and the provenance decides wh
 | **OM** | Roland Jupiter-8 Owner's Manual: behaviour and printed ranges. |
 | **SCH** | Component values and topology read from the service-note schematics (first-hand transcription, see the research notes). |
 | **D** | Decided for this spec. Listed again in §15.4 as something a hardware owner can measure and replace. |
+| **FW** | Roland JP-8 firmware v3.2 (ROMs A, B, C), read from a disassembly (`docs/fw-review-2026-12-06.md`); addresses are given as `FW 12E7`. |
 
 | Block | Established (SN, OM, SCH) | Decided (D) |
 | --- | --- | --- |
@@ -37,13 +38,15 @@ The engine is built "exact where Roland is exact, parametric where the record is
 **Corrections to `Jupiter-8 research notes.md`.** Four readings changed while writing this spec. Where the notes and this spec differ, this spec wins.
 
 1. **Key names.** The service notes name keys C0 (lowest) to C5 (highest). "A1 = 221 Hz, A3 = 884 Hz" are therefore MIDI 57 and 81 at 8′, and "C2" is middle C (MIDI 60).
-2. **Key CV span.** The 1–9 V key CV (key numbers 0–96) covers the 61 keys plus three octaves of arpeggio transposition. Range, fine tune, master tune and all modulation are separate analog voltages summed at each VCO.
+2. **Key CV span.** The 1–9 V key CV (key numbers 0–96) covers the 61 keys plus the three octaves of the footage ranges: the firmware adds the VCO-1 and VCO-2 range offsets (0–36 semitones) to the key number before the DAC (SN p.50; FW 060E). Arpeggio transposition stays within the 61 keys (R-A4). Fine tune, master tune and all modulation are separate analog voltages summed at each VCO.
 3. **Resonance.** The original does not self-oscillate at RES 10. The calibration turns the resonance trimmer fully up (or uses a factory-only switch) to force oscillation, and a hardware replica of this filter states that the original did not self-oscillate. Gap 5 of the notes ("self-oscillation just at 10") is replaced by R-E8.
 4. **Cutoff range.** Only the span (8.97 octaves) and the tuning point (442 Hz at slider 4) are binding. The 50 Hz and 25 kHz scope readings were taken with trimmers and sliders moved for convenience and are not end points.
 
 **v1.4 (Dec 5, 2026).** A review against the service-note schematics (`docs/sn-review-2026-12-05.md`) replaced the identity slider law of v1.3 by the two-stage law of R-E16 and corrected R-E1 and R-E4 to R-E12: LFO range, smoothing, delay and random wave; half-wave tremolo; VCA envelope threshold; resonance law; cross-mod slope; pad rise. The stored byte is still the slider's travel, so files, state and host parameters are unchanged.
 
 **v1.5 (Dec 6, 2026).** A second pass over the service manual (`docs/sn-review-2026-12-05.md`, section "Second pass") corrected R-E1 (LFO rate smoothing 0.25 ms; envelope times not smoothed), R-E4 (cross mod from 0 V: saw and pulse modulate upward only), R-E9 (full-wave tremolo with an offset; VCA LEVEL through its biased input network), R-E10 (envelope maxima 6 s and 12 s from the calibration), R-E11 (differential-pair delay converter, 0.68 ms at slider 0) and R-E16 (soft knee of the control stage). The owner decided two calibration anchors, ATTACK 10 = 6 s (R-E10, calibration ¶20) and VCF key follow 1:1 at slider 7.5 (R-E8, calibration ¶13), and one deviation, a VCO LFO MOD depth of g^1.5 (R-E4, D). Files, state and host parameters are unchanged.
+
+**v1.6.** A review of the v3.2 firmware (`docs/fw-review-2026-12-06.md`) adds the provenance tag FW, corrects correction 2 below (the key-CV span serves the footage ranges) and closes the §15.4 question on a firmware table between pot and DAC. The assignment and arpeggio rules of §7.2 follow the firmware from v1.6 on (later steps of the same series).
 
 Sources are listed in §15.5.
 
@@ -1277,7 +1280,7 @@ Each row is a D constant or something CI cannot check. Measurements are made on 
 
 | Item | Constant(s) | Measurement |
 | --- | --- | --- |
-| No firmware table between pot and DAC | R-E16 | Voltage at TP2 or at a sample-and-hold output of the module controller while one plain pot (VCF CUTOFF) is moved through 0, 2.5, 5, 7.5, 10: proportional to travel means no table. Or a disassembly of the v3.2 firmware, which would also settle assignment and arpeggio details |
+| SOLO priority | R-A2 (FW) | Hold a high key, then press a lower one: the firmware keeps the high key (FW 128F) while the OM says low-note priority. One listen settles it |
 | Control-stage knee | soft knee of R-E16, β = 0.1276 (g(0.5) of a hard knee at θ = 0.12) | VCO ENV MOD at slider 0.5, 1, 1.5, 2, 3, 5, 7, 10 with ENV-1 held at full (sustain 10), pitch read. One sweep fits every depth except VCO LFO MOD (R-E4), because they share one topology |
 | VCO LFO MOD curve | depth = g^1.5 (D: owner's listening; the circuit is linear in g) | Peak cents of a square-LFO vibrato at VCO LFO MOD 1.0, 1.5, 2.0 and 3.0, with 5 and 10 as anchors |
 | Resonance maximum and law; compensation | k = 3.8 × g(u); 0.23 | Noise sweeps at RES 0, 2.5, 5, 7.5, 10 in both slopes; fit k from the peak height and the 100 Hz gain |
@@ -1313,7 +1316,7 @@ Each row is a D constant or something CI cannot check. Measurements are made on 
 
 ### 15.5 Sources
 
-- **Roland documents:** JP-8 Service Notes, Second Edition, December 1982 (specifications; module, module-controller, interface and panel board schematics; adjustment procedures 1–26; Part 2 change information for the 14-bit version, including the computune description); Jupiter-8 Owner's Manual (operation pages 9–23, Figure 1, specifications). Both read from scans supplied by the project owner. The separate "Circuit Description" booklet is not available.
+- **Roland documents:** JP-8 Service Notes, Second Edition, December 1982 (specifications; module, module-controller, interface and panel board schematics; adjustment procedures 1–26; Part 2 change information for the 14-bit version, including the computune description); Jupiter-8 Owner's Manual (operation pages 9–23, Figure 1, specifications). Both read from scans supplied by the project owner. The separate "Circuit Description" booklet is not available. Jupiter-8 firmware v3.2 (ROMs A, B, C) and 3.4D (ROM D), read from a disassembly; see docs/fw-review-2026-12-06.md.
 - **Project notes:** `Jupiter-8 research notes.md` (block-by-block transcription with provenance; corrected by the preface of this spec); `Juno-60 and 106 research notes.md` and `VJN6-SPEC.md` for the IR3109 and IR3R01 models that carry over.
 - **Secondary:** Electric Druid, "Roland filter designs with the IR3109" (the Jupiter-8 filter takes its outputs from stages 2 and 4); AS3109 datasheet (converter law); AMSynths AM8109 description (the original filter did not self-oscillate); Roland Jupiter-8 technical specifications (support.roland.com); Roland JUPITER-08 reference manual (VCO-2 range −12…+24 semitones); Cherry Audio Mercury-8 manual (retrofit system-exclusive files exist in two vendor formats whose layouts are not published; patches hold voice parameters only).
 - **Toolchain and licences:** JUCE 9 EULA and CMake API; VST3 SDK (MIT); Pamplejuce; pluginval; Emscripten Wasm Audio Worklets; MDN `KeyboardEvent.code`.
