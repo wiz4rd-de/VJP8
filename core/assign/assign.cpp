@@ -15,6 +15,7 @@ void Assigner::init(Engine* engine, Model* model) {
 void Assigner::reset() {
   numKeys_ = 0;
   seq_ = 0;
+  keySeq_ = 0;
   pedalMask_ = 0;
   for (VoiceSlot& v : voices_) v = VoiceSlot{};
   buildPools();
@@ -117,6 +118,7 @@ void Assigner::noteOn(KeyRef key, int velocity) {
   KeyEntry e;
   e.key = key;
   e.vel = static_cast<uint8_t>(velocity);
+  e.downSeq = ++keySeq_;
   const bool dual = model_->perf.keyMode == KM_DUAL;
   for (int which = 0; which < (dual ? 2 : 1); ++which) {
     const int pool = poolForNote(key.note, which);
@@ -129,6 +131,8 @@ void Assigner::noteOn(KeyRef key, int velocity) {
       }
     } else if (keyDown(pool, key, key.note - 36, velocity, false)) {
       e.poolMask |= static_cast<uint8_t>(1u << pool);
+    } else if (model_->perf.assign != AM_SOLO) {
+      e.waitMask |= static_cast<uint8_t>(1u << pool);  // no voice (POLY) or a full list (UNISON): waits
     }
   }
   keys_[numKeys_++] = e;
@@ -146,8 +150,31 @@ void Assigner::noteOff(KeyRef key) {
   removeKey(key);
   if (copy.stale) return;  // a stale key's note-off is ignored (F-8)
   if (copy.arp) arpKeyUp(key);
+  // A waiting key's key-up only removes it (R-A2 step 3).
   for (int pool = 0; pool < numPools_; ++pool)
-    if (copy.poolMask & (1u << pool)) keyUp(pool, key, false);
+    if (copy.poolMask & (1u << pool)) {
+      keyUp(pool, key, false);
+      takeWaiting(pool);
+    }
+}
+
+// Keys that found no voice wait while they are down; whenever the pool can take a key again, the
+// lowest waiting key (ties: earliest key-down) takes it as a key-down (R-A2 step 3, FW 128F).
+void Assigner::takeWaiting(int pool) {
+  const uint8_t bit = static_cast<uint8_t>(1u << pool);
+  for (;;) {
+    KeyEntry* best = nullptr;
+    for (int i = 0; i < numKeys_; ++i) {
+      KeyEntry& e = keys_[i];
+      if (!(e.waitMask & bit)) continue;
+      if (!best || e.key.note < best->key.note || (e.key.note == best->key.note && e.downSeq < best->downSeq))
+        best = &e;
+    }
+    if (!best) return;
+    if (!keyDown(pool, best->key, best->key.note - 36, best->vel, false)) return;  // still no voice
+    best->waitMask = static_cast<uint8_t>(best->waitMask & ~bit);
+    best->poolMask |= bit;
+  }
 }
 
 bool Assigner::keyDown(int pool, KeyRef key, int kn, int vel, bool arpStep) {
@@ -192,7 +219,7 @@ bool Assigner::polyDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
       else if (s.used && b.used && s.gateOnSeq < b.gateOnSeq) pick = vi;
     }
   }
-  // 3. every voice's key is down: ignored
+  // 3. every voice's key is down: the key waits (takeWaiting())
   if (pick < 0) return false;
   if (!arpStep) triggerIfSilent(p);
   eng_->noteOn(pick, kn, velGain(vel));
@@ -234,7 +261,7 @@ bool Assigner::unisonDown(Pool& p, KeyRef key, int kn, int vel, bool arpStep) {
       replaced = true;
     }
   }
-  if (p.listLen >= p.count) return false;  // at most N keys; further keys are ignored
+  if (p.listLen >= p.count) return false;  // at most N keys; further keys wait (takeWaiting())
   ListEntry& e = p.list[p.listLen++];
   e.key = key;
   e.kn = static_cast<int8_t>(kn);
@@ -389,6 +416,7 @@ void Assigner::holdChanged() {
     if (p.held && !h) {
       p.held = false;
       holdEnd(p);
+      takeWaiting(i);
     }
     p.held = h;
   }
@@ -429,9 +457,10 @@ void Assigner::clearPool(Pool& p) {
 void Assigner::makeStale(uint8_t poolMask, bool arpKeys) {
   for (int i = 0; i < numKeys_; ++i) {
     KeyEntry& e = keys_[i];
-    if ((e.poolMask & poolMask) || (arpKeys && e.arp)) {
+    if ((e.poolMask & poolMask) || (e.waitMask & poolMask) || (arpKeys && e.arp)) {
       e.stale = true;
       e.poolMask = 0;
+      e.waitMask = 0;
       e.arp = false;
     }
   }

@@ -504,3 +504,7 @@ A squash merge into `main` gives `main` a commit that `develop` lacks, so a long
 ## D-101 Firmware review filed; provenance tag FW (preface, §15.4, §15.5)
 
 The v3.2 firmware was disassembled and reviewed against §7.2 (docs/fw-review-2026-12-06.md). New provenance tag FW. Preface correction 2 now says the 0-96 key-CV span serves the footage ranges (SN p.50, FW 060E), not arpeggio transposition. The §15.4 row on a firmware pot table is replaced by a SOLO-priority check. Docs only; no behaviour change.
+
+## D-102 Keys that find no voice wait (R-A2, §8, AC-A2.1, AC-A2.3)
+
+FW 128F rebuilds the assignment from the keys that are down on every scan, so a key that found no free voice takes the next voice that frees while it is still held. POLY 1, POLY 2 and UNISON now keep such keys waiting instead of ignoring them with their note-off; the lowest waiting key goes first. Waiting keys count as down for duplicates and become stale under F-8.

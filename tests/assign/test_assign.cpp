@@ -89,16 +89,24 @@ TEST_CASE("AC-A2.1 POLY 1", "[assign][A2]") {
   for (int n = 60; n < 69; ++n) r.key(n);
   settle(r);
   for (int i = 0; i < 8; ++i) CHECK(voiceOfNote(r, 60 + i) == i);
-  CHECK(voiceOfNote(r, 68) == -1);  // the 9th is silent
-  r.keyOff(62);
-  settle(r);
-  CHECK(voiceOfNote(r, 68) == -1);  // also after another key is released
-  r.key(70);
-  settle(r);
-  CHECK(voiceOfNote(r, 70) == 2);  // the new key takes the released voice
-  r.keyOff(68);                    // its note-off is ignored
-  settle(r);
+  CHECK(voiceOfNote(r, 68) == -1);  // the 9th is silent: no voice gated for it
   CHECK(r.gated().size() == 8);
+  r.keyOff(62);  // key 3 released: the 9th takes its voice in the same control step
+  r.render(1);
+  CHECK(voiceOfNote(r, 62) == -1);
+  CHECK(voiceOfNote(r, 68) == 2);
+  CHECK(r.gated().size() == 8);
+  r.key(70);  // the new key waits
+  settle(r);
+  CHECK(voiceOfNote(r, 70) == -1);
+  CHECK(r.gated().size() == 8);
+  r.keyOff(65);  // and takes the next released voice
+  r.render(1);
+  CHECK(voiceOfNote(r, 70) == 5);
+  r.keyOff(68);  // the 9th's key released: its voice's gate goes off
+  r.render(1);
+  CHECK(!r.eng->voices[2].gate);
+  CHECK(r.gated().size() == 7);
   // Eight keys played, all released in order; three new keys take the voices in the order played.
   Rig s(48000.0);
   for (int n = 50; n < 58; ++n) s.key(n);
@@ -116,6 +124,59 @@ TEST_CASE("AC-A2.1 POLY 1", "[assign][A2]") {
   s.key(55);
   settle(s);
   CHECK(voiceOfNote(s, 55) == 5);
+}
+
+TEST_CASE("AC-A2.1 waiting keys: lowest first, released while waiting, duplicates", "[assign][A2]") {
+  {
+    // A waiting key released before any voice frees never sounds.
+    Rig r(48000.0);
+    for (int n = 60; n < 69; ++n) r.key(n);
+    settle(r);
+    CHECK(r.core->assigner.isDown({kSrcKeyboard, 68}));
+    r.keyOff(68);
+    settle(r);
+    CHECK(!r.core->assigner.isDown({kSrcKeyboard, 68}));
+    r.keyOff(61);
+    settle(r);
+    CHECK(voiceOfNote(r, 68) == -1);
+    CHECK(!r.eng->voices[1].gate);
+    CHECK(r.gated().size() == 7);
+  }
+  {
+    // A duplicate note-on of a waiting key is ignored: it still waits, and takes one voice only.
+    Rig r(48000.0);
+    for (int n = 60; n < 69; ++n) r.key(n);
+    settle(r);
+    r.key(68, 30);
+    settle(r);
+    CHECK(voiceOfNote(r, 68) == -1);
+    r.keyOff(60);
+    r.render(1);
+    CHECK(voiceOfNote(r, 68) == 0);
+    r.keyOff(61);
+    r.render(1);
+    CHECK(voiceOfNote(r, 68) == 0);  // not taken a second time
+    CHECK(!r.eng->voices[1].gate);
+    CHECK(r.gated().size() == 7);
+  }
+  {
+    // Several keys wait: the lowest takes the first voice freed.
+    Rig r(48000.0);
+    for (int n = 60; n < 68; ++n) r.key(n);
+    settle(r);
+    r.key(80);
+    r.key(70);
+    r.key(75);
+    settle(r);
+    CHECK(r.gated().size() == 8);
+    r.keyOff(63);
+    r.render(1);
+    CHECK(voiceOfNote(r, 70) == 3);
+    r.keyOff(64);
+    r.render(1);
+    CHECK(voiceOfNote(r, 75) == 4);
+    CHECK(voiceOfNote(r, 80) == -1);
+  }
 }
 
 TEST_CASE("AC-A2.2 POLY 2 damped release", "[assign][A2]") {
@@ -180,7 +241,7 @@ TEST_CASE("AC-A2.3 UNISON", "[assign][A2]") {
   CHECK(counts(r, 0, 8) == std::vector<int>{1, 1, 1, 1, 1, 1, 1, 1});
   r.key(keys[8]);
   settle(r);
-  CHECK(voiceOfNote(r, keys[8]) == -1);  // the 9th is ignored
+  CHECK(voiceOfNote(r, keys[8]) == -1);  // the 9th waits
   // One key released: the voices are redistributed; those whose key changed retrigger.
   r.seconds(1.0);
   const auto before = knOf(r, 0, 8);
@@ -192,11 +253,14 @@ TEST_CASE("AC-A2.3 UNISON", "[assign][A2]") {
     CHECK((r.eng->voices[v].env[1].stage == Env::Attack) == changed);
   }
   // After all keys are up, the same key pressed again gates all voices on.
+  CHECK(counts(r, 0, 8) == std::vector<int>{1, 1, 1, 1, 1, 1, 1, 1});  // and joins
+  CHECK(voiceOfNote(r, keys[0]) == -1);
+  CHECK(voiceOfNote(r, keys[8]) >= 0);
   for (int i = 1; i < 9; ++i) r.keyOff(keys[i]);
   settle(r);
   CHECK(r.gated().empty());
-  for (int v = 0; v < 8; ++v) REQUIRE(r.eng->voices[v].kn == keys[7] - 36);  // the key the voices last played
-  r.key(keys[7]);  // the same key again: key numbers unchanged, gates off -> all gate on
+  for (int v = 0; v < 8; ++v) REQUIRE(r.eng->voices[v].kn == keys[8] - 36);  // the key the voices last played
+  r.key(keys[8]);  // the same key again: key numbers unchanged, gates off -> all gate on
   settle(r);
   CHECK(counts(r, 0, 8) == std::vector<int>{8});
   // A 4-voice pool.
@@ -215,6 +279,17 @@ TEST_CASE("AC-A2.3 UNISON", "[assign][A2]") {
   CHECK(voiceOfNote(s, 74, 0, 4) == 1);
   CHECK(voiceOfNote(s, 65, 0, 4) == 2);
   CHECK(s.eng->voices[3].kn == 72 - 36);  // 2 + 1 + 1
+  s.key(67);
+  settle(s);
+  CHECK(knOf(s, 0, 4) == std::vector<int>{72 - 36, 74 - 36, 65 - 36, 67 - 36});  // 1 each
+  s.key(62);  // the 5th waits
+  settle(s);
+  CHECK(voiceOfNote(s, 62, 0, 4) == -1);
+  CHECK(knOf(s, 0, 4) == std::vector<int>{72 - 36, 74 - 36, 65 - 36, 67 - 36});
+  s.keyOff(74);  // one released: the 5th joins and the distribution is recomputed
+  s.render(1);
+  CHECK(knOf(s, 0, 4) == std::vector<int>{72 - 36, 65 - 36, 67 - 36, 62 - 36});
+  CHECK(s.gated() == std::vector<int>{0, 1, 2, 3});
   // With Hold, a chord stays assigned after its keys are up and the next key-down replaces it.
   Rig h(48000.0);
   h.cmdPerf(PerfId::Assign, AM_UNISON);
