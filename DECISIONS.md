@@ -522,3 +522,7 @@ Whether a key joins a burst depends only on the time since the burst's first key
 ## D-105 SOLO from the firmware: the sounding key keeps the voice (R-A2, AC-A2.4)
 
 FW 128F gives SOLO's single slot to a new key only when the slot is free; on the sounding key's key-up the lowest key still down takes it without a retrigger (FW 13D0). R-A2 follows the firmware against the OM's "low-note priority" (owner's decision, Dec 6, 2026); §15.4 keeps a hardware check.
+
+## D-106 UNISON in power-of-two groups (R-A2, AC-A2.3)
+
+FW 1239 sizes UNISON to the smallest power of two covering the keys down (capped at N) and FW 13B6 maps voice i to group i mod g; empty groups are silent and g shrinks only when every key is up. Replaces the i mod k spread.
