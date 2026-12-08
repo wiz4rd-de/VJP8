@@ -832,25 +832,52 @@ void Assigner::arpStep() {
   if (arpStepOn_) arpStepOff();  // the previous step's gate goes off as this one starts (FW 163E)
   const int L = arpLen_, R = model_->perf.arpRange;
   const int n = L * R;
-  int idx, oct;
-  if (model_->perf.arpMode == ARP_RANDOM) {
-    idx = static_cast<int>((arpGen_.uniform() + 1.0) / 2.0 * L);
-    oct = static_cast<int>((arpGen_.uniform() + 1.0) / 2.0 * R);
-    idx = std::min(idx, L - 1);
-    oct = std::min(oct, R - 1);
+  const int mode = model_->perf.arpMode;
+  // A transposed entry above the top key is out of range (FW 1628); octave 0 always plays.
+  auto outOfRange = [&](int j) {
+    return j >= L && arpSlots_[arpSlotAt(j % L)].kn - 36 + 12 * (j / L) > k::kArpTopKn;
+  };
+  int j = 0;
+  if (mode == ARP_RANDOM) {
+    // An out-of-range draw is drawn again (two draws each time); octave 0 after the bound.
+    for (int t = 0; t < k::kArpRandomDraws; ++t) {
+      const int idx = std::min(static_cast<int>((arpGen_.uniform() + 1.0) / 2.0 * L), L - 1);
+      const int oct = std::min(static_cast<int>((arpGen_.uniform() + 1.0) / 2.0 * R), R - 1);
+      j = idx + L * oct;
+      if (!outOfRange(j)) break;
+      j = idx;
+    }
+    ++arpCounter_;
   } else {
     const int len = arpCycleLength();
-    const int c = static_cast<int>(arpCounter_ % static_cast<uint32_t>(len));
-    int j;
-    if (model_->perf.arpMode == ARP_DOWN) j = n - 1 - c;
-    else if (model_->perf.arpMode == ARP_UD) j = c < n ? c : 2 * n - 2 - c;
-    else j = c;
-    idx = j % L;
-    oct = j / L;
+    auto entry = [&](int c) {
+      if (mode == ARP_DOWN) return n - 1 - c;
+      if (mode == ARP_UD) return c < n ? c : 2 * n - 2 - c;
+      return c;
+    };
+    const int c0 = static_cast<int>(arpCounter_ % static_cast<uint32_t>(len));
+    int c = c0;
+    j = entry(c);
+    // At most one full cycle: every cycle holds entry 0, which is in range.
+    for (int t = 0; t < len && outOfRange(j); ++t) {
+      if (mode == ARP_UP) {
+        c = 0;  // the end of the cycle: start over
+      } else if (mode == ARP_UD && c < n) {
+        // The ascending half turns: the last in-range entry (j - 1) is the top of the run, so the
+        // descending half continues with j - 2.
+        c = j <= 2 ? 0 : 2 * n - j;
+      } else {
+        c = (c + 1) % len;  // DOWN, and U&D's descending half: skip the entry
+      }
+      j = entry(c);
+    }
+    if (outOfRange(j)) j %= L;
+    if (c == c0) ++arpCounter_;
+    else arpCounter_ = static_cast<uint32_t>(c + 1);
   }
-  ++arpCounter_;
+  const int idx = j % L, oct = j / L;
   const ArpSlot& e = arpSlots_[arpSlotAt(idx)];
-  const int kn = std::min(108, e.kn - 36 + 12 * oct);
+  const int kn = e.kn - 36 + 12 * oct;
   const KeyRef stepKey{kSrcArp, static_cast<uint8_t>(kn + 12)};
   // The step plays the next voice of each arpeggio pool in turn, from the highest down and
   // wrapping, whatever the assign mode (FW 150C): in DUAL voice v of the Upper pool and v + 4.
