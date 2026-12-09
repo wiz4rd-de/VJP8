@@ -29,7 +29,7 @@ Every engine constant in §7 carries a provenance, and the provenance decides wh
 | Envelopes | two IR3R01 per voice; A 1 ms–6 s (calibration: ATTACK 10 = 6 s), exponential in the time voltage; key follow shortens A, D, R with pitch, with a duty that is linear in the key voltage | attack shape, key-follow amount, D and R maxima (12 s, scaled with the attack) |
 | LFO | one per half; sine, falling saw, square, random; exponential rate over 9.8 octaves, 30 Hz at slider 10 by calibration (0.034–30 Hz); delay time from a differential-pair exponential converter, 4 s at slider 10, 12.5 octaves, the LFO fading in along the delay ramp | delay converter balance (0.68 ms at slider 0), onset threshold, random distribution |
 | Assign, arpeggio | Solo (low-note priority), Unison, Poly 1, Poly 2; Dual / Split / Whole; arpeggio Up / Down / U&D / Random, 1–4 octaves, 1–20 Hz, order as played, up to 8 notes; Hold | details the manual leaves open (unison spread, random algorithm, gate length) |
-| Panel, memory | complete control inventory and legends; 64 patches (11–88), 8 patch presets, 4-digit display; all pots 10 kΩ linear read at 8 bits; nine of them loaded by resistors; depths and levels set through OTA control stages, each a common-base transistor fed through a resistor, with a soft knee near 0.6 V (R-E16) | no firmware table between pot and voltage; the position of the knee; colours not named in the manual |
+| Panel, memory | complete control inventory and legends; 64 patches (11–88), 8 patch presets, 4-digit display; all pots 10 kΩ linear read at 8 bits; nine of them loaded by resistors; depths and levels set through OTA control stages, each a common-base transistor fed through a resistor, with a soft knee near 0.6 V (R-E16) | no firmware table between pot and voltage except VCO-2 RANGE (FW 0418, R-E4); the position of the knee; colours not named in the manual |
 
 The engine is built "exact where Roland is exact, parametric where the record is soft". Every D constant is a single named value in `core/jp/constants.h`, so a later measurement replaces it without touching logic.
 
@@ -156,7 +156,7 @@ A patch is 24 bytes plus 14 switch fields, in panel order from left to right. By
 | W12 | ENV-1 polarity | 0 normal, 1 inverted |
 | W13 | ENV-2 key follow | 0 off, 1 on |
 
-A switch field outside its range is read as 0. The hardware's panel pots are linear and are read, stored and sent to the voice at 8 bits. In VJP8 the byte is the slider's travel: byte/255 is the position x of R-E16, which turns it into the control voltage (the pot stage) and, for depths and levels, into a control current (the control stage). No firmware table is assumed between pot and voltage (D).
+A switch field outside its range is read as 0. The hardware's panel pots are linear and are read, stored and sent to the voice at 8 bits. In VJP8 the byte is the slider's travel: byte/255 is the position x of R-E16, which turns it into the control voltage (the pot stage) and, for depths and levels, into a control current (the control stage). No firmware table is assumed between pot and voltage (D), except for VCO-2 RANGE (B6), which follows the firmware table of R-E4 (FW 0418).
 
 ### 4.2 Patch preset
 
@@ -789,7 +789,7 @@ Formats: times under 1 s in ms without decimals, others in s with two decimals; 
 
 **R-D2** Standalone files live in `~/Library/Application Support/VJP8/` (macOS), `%APPDATA%\VJP8\` (Windows) or `~/.config/VJP8/` (Linux), created if missing: `state.bin`, `state.bad` (if any) and `bank.vjp8bank`.
 
-**R-D3** A `.vjp8` or `.vjp8bank` file that VJP8 wrote, imported then exported, is byte-identical; the canonical form is UTF-8, 2-space indent, keys in the order of §4.6 and §4.1, names without trailing spaces, LF line ends, a final newline. Files written by other tools round-trip with identical values.
+**R-D3** A `.vjp8` or `.vjp8bank` file that VJP8 wrote, imported then exported, is byte-identical; the canonical form is UTF-8, 2-space indent, keys in the order of §4.6 and §4.1, names without trailing spaces, LF line ends, a final newline. Files written by other tools round-trip with identical values. Both hold for version-2 files; a version-1 file is written back as version 2 with the B6 migration of §4.6.
 
 **R-D4** File reading as §4.6.
 
@@ -1143,8 +1143,8 @@ All file and import criteria run with memory protect off unless stated.
 | AC-F14.1 | SPLIT, panel mode LOWER | Program change 9; 67; 100 | Lower slot 10 loads; preset D recalled; ignored |
 | AC-F15.1 | Standalone (test-overridden state directory) and web, protect off | A slider edit and a WRITE, quit within 1 s / reload; a failed standalone write; IndexedDB disabled | `state.bin` holds both and `bank.vjp8bank` equals the saved bank / the same state returns; the failed write leaves the previous `state.bin` intact and shows the status line; the banner shows |
 | AC-D1.1 | Every §4.7 field set to non-default values | `saveState` → `loadState` | All fields equal |
-| AC-D1.2 | Blobs with bad CRC, bad magic, truncated, version 0; a newer-version blob; a zero-length blob | Loaded | First-run state and `rE`; bank, buffers and performance settings loaded, no message; first-run state, no message |
-| AC-D3.1 | A `.vjp8bank` and a `.vjp8` written by VJP8; a hand-written bank with reordered keys | Import then export | Byte-identical; identical values in canonical form |
+| AC-D1.2 | Blobs with bad CRC, bad magic, truncated, version 0; a newer-version blob; a zero-length blob; a version-1 blob with B6 = 92, 90 and 135 | Loaded | First-run state and `rE`; bank, buffers and performance settings loaded, no message; first-run state, no message; loaded with B6 = 97, 90 and 133, no message |
+| AC-D3.1 | A `.vjp8bank` and a `.vjp8` written by VJP8; a hand-written bank with reordered keys; a version-1 `.vjp8` with B6 = 92, and with B6 = 90 | Import then export | Byte-identical; identical values in canonical form; B6 = 97 and 90, written as `"vjp8": 2` |
 | AC-D4.1 | Files of 0 bytes; 1 MiB + 1; `"vjp8": 3`; a missing key; 23 bytes; a byte of 256; a float; a preset slot of 65; a 20-character name; an extra key; a switch value of 9 | Loaded | `Er` for the first eight; name truncated to 12; extra key ignored; the switch is stored as 9 and read as 0 |
 | AC-D4.2 | Edit-buffer names `BRASS 1`, an empty name, `___`, `con` | Export patch | `BRASS 1.vjp8`, `patch.vjp8`, `patch.vjp8`, `con_.vjp8` |
 | AC-D6.1 | Empty storage | Start | The R-D6 state, including the §4.3 and §4.5 defaults |
