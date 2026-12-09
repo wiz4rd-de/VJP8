@@ -336,7 +336,7 @@ Shift+click SPLIT again, or touch any other control, to stop without a change. Y
 
 | Mode | What it does | Good for |
 | --- | --- | --- |
-| **SOLO** | One voice per half, monophonic. The note you are holding keeps sounding when you add keys. When you release it, the lowest key you still hold takes over without restarting the envelopes (legato). | Bass, leads, glides with portamento. |
+| **SOLO** | One voice per half, monophonic, with low-note priority: a lower key takes over at once, a higher key does nothing while you hold a lower one. When you release the sounding key, the lowest key you still hold takes over. Pitch changes never restart the envelopes (legato). | Bass, leads, glides with portamento. |
 | **UNISON** | The voices of the half play your keys in groups of 1, 2, 4 or 8. In WHOLE one key plays all 8 voices, two keys 4 each, three or four keys 2 each (with three, two voices stay silent), five to eight keys one each. In SPLIT and DUAL a half has 4 voices: one key plays all 4, two keys 2 each, three or four keys one each. Releasing a key silences its group. Slight differences between voices make it huge and thick. | Fat basses and leads. |
 | **POLY 1** | Normal polyphony (the default). A new note takes the voice you released longest ago and lets other release tails ring; a repeated key reuses its own voice. | Pads, chords with long releases. |
 | **POLY 2** | New notes always start from the highest voice that is free. A repeated note or chord reuses the same voices and cuts only their own release; other tails keep ringing. The notes of a chord land on the voices in pitch order. | Fast chord changes, the arpeggio. |
