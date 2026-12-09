@@ -863,6 +863,19 @@ TEST_CASE("AC-F15.1 standalone: saved 1 s after a change, every 5 s, on quit; a 
   CHECK(contents() == before);  // the final save failed as well
 }
 
+TEST_CASE("AC-F15.1 standalone: a change straight after start is saved", "[plugin][F15]") {
+  // no dispatch before the change: it may reach the engine before the save timer's first tick,
+  // which must not take it as the saved state (D-121)
+  StandaloneEnv env;
+  const juce::File stateFile = env.file("state.bin");
+  Processor p;
+  post(p, field(B_VCF_RES, 77));
+  const double t0 = nowMs();
+  REQUIRE(dispatchUntil([&] { return stateFile.existsAsFile(); }, 3000));  // before the save on quit
+  CHECK(nowMs() - t0 < 1600.0);
+  CHECK(readState(stateFile).half[kUpper].patch.b[B_VCF_RES] == 77);
+}
+
 TEST_CASE("AC-S3.4 standalone: the audio device closed", "[plugin][S3]") {
   StandaloneEnv env;
   Processor p;  // no device: neither prepareToPlay nor processBlock is called
