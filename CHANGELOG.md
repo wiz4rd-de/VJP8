@@ -1,0 +1,112 @@
+# Changelog
+
+What each VJP8 release offers and what changed from one release to the next. Every release is a pull request from `develop` into `main`, a `v<version>` tag and a GitHub release with the desktop and web packages. `REPORT.md` has the details of every step, and `DECISIONS.md` gives the reasons (the D-numbers below).
+
+## 0.2.0 (unreleased, on `develop`)
+
+**The firmware pass.** Voice assignment, the arpeggio and VCO-2 RANGE now behave as the original instrument's v3.2 firmware has them (review: `docs/fw-review-2026-12-06.md`). Patches keep their sound; what changes is how keys get voices and how the arpeggio plays. Spec v1.6 (tracking issue #82, pull requests #145 to #156).
+
+### Changed: voice assignment
+
+- **Keys beyond the polyphony wait.** In POLY 1, POLY 2 and UNISON, a key that finds no free voice waits and sounds as soon as a voice frees, lowest waiting key first. In 0.1.x such a key was dropped. (#146, D-102)
+- **POLY 1** gives a new key the voice whose key went up longest ago; voices never used come first. (#147, D-103)
+- **POLY 2** always takes the highest-numbered voice whose key is up. Other voices are no longer damped: their release runs its natural course. Keys pressed within 8 ms of each other settle into pitch order across the voices. (#148, D-104)
+- **SOLO** no longer uses low-note priority: the sounding key keeps the voice, and a key pressed meanwhile does not take over. When the sounding key goes up, the lowest key still held takes the voice, with a pitch change and no new attack. (#149, D-105)
+- **UNISON** splits the voices into groups of 1, 2, 4 or 8, one group per key. A three-key chord on eight voices now plays 2 + 2 + 2 with two voices silent (it was 3 + 3 + 2). A key going up silences its group. (#150, D-106)
+
+### Changed: arpeggio
+
+- **The note list comes from the voice slots:** up to 8 notes in WHOLE and 4 in SPLIT and DUAL (0.1.x took up to 8 everywhere). Further keys wait for a slot. A chord enters in pitch order, and under HOLD a new key replaces one held note at a time. (#151, D-107)
+- **Each step plays the next voice in turn**, from the highest down. The gate lasts the whole step (it was 50 %). (#152, D-108)
+- **No octave-transposed note above MIDI 96:** UP starts over, UP & DOWN turns back without repeating the top note, DOWN skips the note, and RANDOM draws again. Notes in their own octave always play; the old clamp at note 108 is gone. (#153, D-109)
+- **The internal clock runs freely.** The first step of a new pattern waits for the clock's next tick instead of restarting the clock. (#154, D-110)
+
+### Changed: VCO-2 RANGE, files and saved state
+
+- **VCO-2 RANGE** maps through the firmware's table (37 snap positions); typing 7 now gives byte 133. (#155, D-111)
+- **New file and state format, version 2.** `.vjp8` and `.vjp8bank` files are written as `"vjp8": 2`, and the plugin's saved state is version 2. Version-1 files and state still load: their VCO-2 RANGE byte is migrated so that every patch keeps its pitch. **0.1.x releases cannot open files saved by 0.2.0.** (#155, D-111)
+- Default bank: XMOD BELL's stored VCO-2 RANGE byte moves from 206 to 207, the same pitch. (#155)
+
+### Documentation
+
+- Spec v1.6: the firmware review filed, a new provenance tag FW for values taken from the firmware, the key-CV span corrected. (#145, D-101)
+- The user guide describes the new assign modes, HOLD, the arpeggio and VCO-2 RANGE. (#156)
+
+### Golden renders
+
+All eight UNISON golden hashes changed (the new 2 + 2 + 2 voicing, #150). The POLY 1 and preset renders are bit-identical to 0.1.2.
+
+## 0.1.2 (December 7, 2026)
+
+**The performance pass.** The engine needs about 40 % less time per audio block, and every output sample is bit-identical to 0.1.1. Nothing else changes: files, saved state, host parameters, MIDI and the UI are as before. Tracking issue #119.
+
+### Changed
+
+- **Faster engine, same sound.** On the Linux development machine the benchmark (8 voices in UNISON, 2× oversampling, 48 kHz) fell from 23.9 % to 14.2 % of real time natively and from 25.1 % to 15.0 % on the web build. The golden renders did not change. How:
+  - control-stage constants are computed once (#126, D-090), and law values that depend only on a half once per half instead of once per voice (#127, D-091);
+  - the per-sample work runs two voices or two oscillators at once in 128-bit SIMD (SSE2, NEON, WebAssembly SIMD128, or plain doubles elsewhere), with the same operations in the same order as before. This covers the VCF Newton step (#136), the VCF stages (#137), both VCO frequencies (#138) and the VCF cutoff (#139) (D-094 to D-098).
+
+### Development
+
+- A profiling script, `tools/bench/profile.sh`, and its findings in `docs/perf-profile.md`. (#125, #128)
+- `main` is the default branch again; pull requests go to `develop`. (#118, D-088)
+- CI's release-tag check runs only on pull requests into `main`. (#133, D-093)
+
+## 0.1.1 (December 7, 2026)
+
+**Slider laws corrected against the service notes and the service manual.** Most sliders now act through the original circuit's control laws instead of a straight line, so the same slider positions sound different. The default bank was re-voiced to keep its sound. Files, saved state, host parameters, MIDI and the UI do not change: a patch keeps its slider positions. Spec v1.3 to v1.5 (tracking issues #16 and #68).
+
+### Changed: how the sliders act
+
+- **The control law.** Almost every depth and level slider runs through a loaded panel pot and then a control stage with a soft knee (R-E16), instead of acting on its value directly. This covers VCO LFO MOD and ENV MOD, cross mod, pulse-width mod, SOURCE MIX, HPF, the VCF depths, resonance and VCA LEVEL. (D-043 to D-055, D-077)
+- **LFO:** the rate reaches 30 Hz at slider 10 over 9.8 octaves. Rate changes are smoothed over 0.25 ms (150 ms in 0.1.0). The delay comes from the original's converter: 0.68 ms at slider 0, 132 ms at 5 and 4 s at 10, with the fade-in along the delay. RANDOM takes Gaussian rather than uniform values. (D-056 to D-059, D-070, D-074)
+- **Envelopes:** times follow the panel pot's curve. ATTACK reaches 6 s, DECAY and RELEASE 12 s. Time changes are no longer smoothed. (D-046, D-071, D-073)
+- **VCA:** LFO MOD is a full-wave tremolo with an offset. The VCA shuts below 6 % of ENV-2. LEVEL runs through its biased input network, leaving about −40 dB at slider 0. (D-060, D-061, D-075, D-078)
+- **VCF:** the resonance law comes from the control stage (it was k = 3.8 r^1.5), and KEY FOLLOW tracks 1:1 at slider 7.5. (D-079)
+- **VCOs:** cross mod gives 3 octaves at slider 5 and takes VCO-2's level from 0 V, so saw and pulse modulate upward only. VCO LFO MOD depth follows g^1.5, a deliberately shallower vibrato than the circuit gives. (D-076, D-080)
+- **Pad:** the LFO pad's rise is an RC charge. (D-062)
+- **Default bank** re-voiced twice, once per pass, so the seven patches sound as in 0.1.0. The exception is the deliberately shallower vibrato. (D-063, D-081)
+
+### Licence and documentation
+
+- VJP8's own code is released under the MIT licence (`LICENSE`, also in every package). Third-party components keep their own licences. (#115, D-086)
+- The user guide and the hardware capture protocol give the new values.
+
+### Development
+
+- Development on Linux in an Ubuntu 24.04 image, as well as on macOS. (#95, D-069)
+- A local gate, `tools/gate.sh`, runs the whole suite in about 10 minutes. (#98, D-072)
+- Squash merges for every pull request. (D-087)
+
+## 0.1.0 (December 5, 2026)
+
+**The first release:** an eight-voice virtual-analog synthesizer modelled on a classic eight-voice polysynth of the early 1980s. It runs as a web page, a standalone app and a plugin, built from one C++ core and one panel UI. Spec v1.3.
+
+### Sound engine
+
+- Two halves (Upper and Lower) of four voices each. Each half has its own LFO, noise source and edit buffer.
+- **Key modes:** WHOLE (one sound on all eight voices), SPLIT (two sounds side by side, with a split point to learn) and DUAL (two sounds layered).
+- **Per voice:** two VCOs with band-limited waveforms, sync and cross mod; source mix; HPF; a four-pole low-pass VCF with resonance and −12 / −24 dB outputs; VCA; two envelopes. Oversampling is 2× or 4×.
+- LFO with delay, the LFO pad, bender, portamento, voice variation and Computune tuning.
+- **Assign modes** POLY 1, POLY 2, UNISON and SOLO, plus HOLD and a hold pedal.
+- **Arpeggio:** UP, DOWN, UP & DOWN and RANDOM over 1 to 4 octaves, on an internal clock or MIDI clock.
+- MIDI input for notes, controllers, program changes and clock.
+- The native and web builds produce bit-identical output.
+
+### Patches and banks
+
+- 64 patch memories (11 to 88), 8 patch presets A to H, WRITE and memory protect.
+- A bank manager, `.vjp8` patch files and `.vjp8bank` bank files, and a default bank of seven patches.
+- The display and its messages, and a TUNE function.
+
+### Formats
+
+- **Plugin:** VST3 and AU on macOS, VST3 on Windows and Linux. It has 98 host parameters and 64 programs.
+- **Standalone app** with its own saved state and bank.
+- **Web page** running the core in WebAssembly in an audio worklet, with Web MIDI and browser storage.
+
+### Panel UI
+
+- The full front panel, tooltips showing each control's value, and typed value entry.
+- Playing from the computer keyboard, keyboard shortcuts, and accessible overlays and focus order.
+- A user guide, `docs/USER_GUIDE.md`.

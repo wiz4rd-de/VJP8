@@ -548,3 +548,7 @@ FW 1172 steps on the rising edge of a hardware clock that never restarts on a ke
 ## D-111 VCO-2 RANGE through the firmware table; file format 2 (R-E3, §4.6, §5.2, AC-E4.2)
 
 FW 0418 maps the RANGE pot to 0-36 semitones in 6-count steps with dead zones at the octaves. vco2RangeSemis follows it, the knob snaps to the zone centres, files move to "vjp8": 2 and state to version 2; version-1 files and states map the 37 old snap bytes to the new ones for the same semitone.
+
+## D-112 A changelog, one section per release (docs)
+
+The owner wants a `CHANGELOG.md` covering every release: what 0.1.0 offered and what changed in each release after it. It sits at the repository root, newest release first, and leaves the details to `REPORT.md` and the reasons to `DECISIONS.md`. Unreleased work on `develop` stays in a section at the top, which the release pull request renames to the version and its date. `CLAUDE.md` and README say so.

@@ -40,3 +40,4 @@ CI runs the full matrix (macOS, Windows, Ubuntu, WASM) only on pull requests int
 - Every pull request is squash-merged (`gh pr merge <PR> --squash`), also where an older issue says `--merge`.
 - A release is a pull request from `develop` into `main` (`gh pr create --base main --head develop`), opened only when nothing else is open into `develop`, and squash-merged once CI is green. The Release workflow then cuts `develop` again from the released commit (D-100). On each machine afterwards: `git fetch --prune && git checkout -B develop origin/develop` (not `git pull`).
 - Append each decision to `DECISIONS.md` as the next free `## D-0NN`.
+- `CHANGELOG.md` keeps one section per release (D-112). A step series adds its user-visible changes to the unreleased section at the top. The release pull request renames that section to `## <version> (<date>)`.
