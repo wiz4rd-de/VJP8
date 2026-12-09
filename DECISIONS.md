@@ -564,3 +564,7 @@ Open points of the firmware pass (#82, tracking issue #158). The v1.6 paragraph 
 ## D-115 FW in the precedence rules; the owner's observation ranks above an FW reading (preface, §7, R-L2, KICKOFF.md)
 
 Owner's decision D on #158 (Dec 9, 2026). FW values are established like SN, OM and SCH and are never retuned to make a test pass. For what the CPU decides (§7.2) FW ranks above OM; for the analog circuit SN and SCH rank first. An observation of the owner on the original instrument ranks above an FW reading, since the firmware was read by hand from a disassembly that was never run (the first case is SOLO's priority, 0.2.1). "No firmware table between pot and voltage" moves from D to FW 032F. R-L2 lists the firmware as a source: numbers and addresses only, no image or listing in the repo.
+
+## D-116 The VCO range term stays outside the DAC (preface correction 2, R-E3, R-E4)
+
+Owner's decision C on #158 (Dec 9, 2026). The firmware adds the range offsets to the key number before the DAC (FW 060E); VJP8 keeps R-E4's separate analog term r. The pitch is the same up to the VCO's scale error S on r, which computune does not correct: (S − 1) · r · 1200 cents, at most ±1.2 cents at 2′ and ±0.6 cents at 16′ at the default 50 % voice variation, twice that at 100 %, none at 0. The DAC route would clip high keys at short footages and change AC-E3.3. Docs only.
