@@ -314,12 +314,35 @@ bool Assigner::unisonDown(Pool& p, KeyRef key, int kn, int vel) {
       replaced = true;
     }
   }
-  if (p.listLen >= p.count) return false;  // at most N keys; further keys wait (takeWaiting())
+  if (p.listLen >= p.count) {
+    // A full list under Hold: the key takes the place and group of the list key that went up
+    // longest ago; only that group's voices change key and get gate-on (R-A3). With every list key
+    // down it waits (takeWaiting()).
+    if (!p.held) return false;
+    int take = -1;
+    for (int i = 0; i < p.listLen; ++i)
+      if (!p.list[i].down && (take < 0 || p.list[i].upSeq < p.list[take].upSeq)) take = i;
+    if (take < 0) return false;
+    ListEntry& e = p.list[take];
+    e.key = key;
+    e.kn = static_cast<int8_t>(kn);
+    e.vel = static_cast<uint8_t>(vel);
+    e.down = true;
+    e.upSeq = 0;
+    // The group's voices forget their key, so they get gate-on even when the new key is the same
+    // key pressed again (KeyRef{} is never a key: notes below 24 are ignored).
+    for (int i = 0; i < p.count; ++i)
+      if (i % p.groups == e.group) voices_[p.first + i].key = KeyRef{};
+    triggerIfSilent(p);
+    unisonRecompute(p, false);
+    return true;
+  }
   ListEntry& e = p.list[p.listLen++];
   e.key = key;
   e.kn = static_cast<int8_t>(kn);
   e.vel = static_cast<uint8_t>(vel);
   e.down = true;
+  e.upSeq = 0;
   e.group = -1;
   // g doubles while the list outgrows it; the other keys keep their group numbers.
   while (p.groups < p.listLen && p.groups < p.count) p.groups *= 2;
@@ -333,12 +356,15 @@ bool Assigner::unisonDown(Pool& p, KeyRef key, int kn, int vel) {
 }
 
 void Assigner::unisonUp(Pool& p, KeyRef key) {
+  // Under Hold the list may also hold the same key from an earlier press, up: the entry whose key
+  // is down goes up.
   int idx = -1;
   for (int i = 0; i < p.listLen; ++i)
-    if (p.list[i].key == key) idx = i;
+    if (p.list[i].key == key && (idx < 0 || p.list[i].down || !p.list[idx].down)) idx = i;
   if (idx < 0) return;
   if (p.held) {
     p.list[idx].down = false;  // the group keeps its key until Hold ends (holdEnd())
+    p.list[idx].upSeq = ++seq_;  // or until a key-down takes its group (unisonDown())
     for (int i = 0; i < p.count; ++i)
       if (voices_[p.first + i].key == key) slotUp(voices_[p.first + i]);
     return;
