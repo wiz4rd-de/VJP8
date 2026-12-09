@@ -653,7 +653,7 @@ The owner's review of the v3.2 firmware (`docs/fw-review-2026-12-06.md`) found t
 | 09 | #91 | #153 | The arpeggio plays no transposed note above the top key, MIDI 96 (D-109) |
 | 10 | #92 | #154 | The arpeggio's internal clock runs freely; a new list's first step waits for the next tick (D-110) |
 | 11 | #93 | #155 | VCO-2 RANGE follows the firmware table; file and state format 2 migrate version-1 B6 values (D-111) |
-| 12 | #94 | this pull request | The user guide describes the new behaviour; this section (docs only) |
+| 12 | #94 | #156 | The user guide describes the new behaviour; this section (docs only) |
 
 ### Golden hashes (AC-E1.3)
 

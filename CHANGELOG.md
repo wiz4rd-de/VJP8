@@ -2,7 +2,7 @@
 
 What each VJP8 release offers and what changed from one release to the next. Every release is a pull request from `develop` into `main`, a `v<version>` tag and a GitHub release with the desktop and web packages. `REPORT.md` has the details of every step, and `DECISIONS.md` gives the reasons (the D-numbers below).
 
-## 0.2.0 (unreleased, on `develop`)
+## 0.2.0 (December 9, 2026)
 
 **The firmware pass.** Voice assignment, the arpeggio and VCO-2 RANGE now behave as the original instrument's v3.2 firmware has them (review: `docs/fw-review-2026-12-06.md`). Patches keep their sound; what changes is how keys get voices and how the arpeggio plays. Spec v1.6 (tracking issue #82, pull requests #145 to #156).
 
