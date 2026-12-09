@@ -314,6 +314,29 @@ bool Assigner::unisonDown(Pool& p, KeyRef key, int kn, int vel) {
       replaced = true;
     }
   }
+  int held = -1;  // the key's own list entry, its key up (only under Hold)
+  for (int i = 0; i < p.listLen; ++i)
+    if (p.list[i].key == key && !p.list[i].down) held = i;
+  if (held >= 0) {
+    // A list key pressed again under Hold while another list key is down is set down again in its
+    // place, with no second entry: g and the other groups stay, and the voices of its group get
+    // gate-on from their current level (R-A3).
+    ListEntry& e = p.list[held];
+    e.vel = static_cast<uint8_t>(vel);
+    e.down = true;
+    e.upSeq = 0;
+    for (int i = 0; i < p.count; ++i) {
+      if (i % p.groups != e.group) continue;
+      const int vi = p.first + i;
+      VoiceSlot& s = voices_[vi];
+      eng_->noteOn(vi, e.kn, velGain(e.vel));
+      s.used = true;
+      s.kn = e.kn;
+      s.key = e.key;
+      s.keyDown = true;
+    }
+    return true;
+  }
   if (p.listLen >= p.count) {
     // A full list under Hold: the key takes the place and group of the list key that went up
     // longest ago; only that group's voices change key and get gate-on (R-A3). With every list key
@@ -356,11 +379,11 @@ bool Assigner::unisonDown(Pool& p, KeyRef key, int kn, int vel) {
 }
 
 void Assigner::unisonUp(Pool& p, KeyRef key) {
-  // Under Hold the list may also hold the same key from an earlier press, up: the entry whose key
-  // is down goes up.
+  // A key is in the list at most once: pressed again under Hold, it takes its own entry back
+  // (unisonDown()).
   int idx = -1;
   for (int i = 0; i < p.listLen; ++i)
-    if (p.list[i].key == key && (idx < 0 || p.list[i].down || !p.list[idx].down)) idx = i;
+    if (p.list[i].key == key) idx = i;
   if (idx < 0) return;
   if (p.held) {
     p.list[idx].down = false;  // the group keeps its key until Hold ends (holdEnd())
@@ -454,6 +477,14 @@ bool Assigner::soloDown(Pool& p, KeyRef key, int kn, int vel) {
       p.listLen = 0;  // the first key-down after all keys are up replaces the list (R-A3)
       replaced = true;
     }
+  }
+  for (int i = 0; i < p.listLen; ++i) {
+    if (!(p.list[i].key == key) || p.list[i].down) continue;
+    // A list key pressed again under Hold while another list key is down is set down again in its
+    // place, with no second entry; the voice is unchanged (R-A3).
+    p.list[i].vel = static_cast<uint8_t>(vel);
+    p.list[i].down = true;
+    return true;
   }
   if (p.listLen >= kMaxList) return false;
   const int vi = p.first;
