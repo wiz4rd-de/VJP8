@@ -127,7 +127,7 @@ constexpr double kPoly2SettleSec = 0.008;        // s, POLY 2 chord settle: 8 ke
 // ---------------------------------------------------------------- arpeggio (R-A4)
 constexpr double kArpRateRatio = 20.0;           // f = 20^(rate/255) steps/s (SN: 1-20 Hz; law D)
 constexpr int kArpTopKn = 60;                     // Kn of the top key (MIDI 96): no transposed step above it (FW 1628)
-constexpr int kArpRandomDraws = 256;              // RANDOM: redraws per step before octave 0 is taken (R-A4, §9.4: bounds render(); (3/4)^256 at range 4)
+constexpr int kArpRandomDraws = 256;              // RANDOM: redraws per step before octave 0 is taken (D: bounds render(), §9.4; R-A4; (3/4)^256 at range 4)
 
 // ---------------------------------------------------------------- voice variation (R-E14), full deviations (D)
 constexpr double kVarScale = 0.001;              // S = 1 +/- 0.1 %

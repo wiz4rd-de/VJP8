@@ -568,3 +568,17 @@ Owner's decision D on #158 (Dec 9, 2026). FW values are established like SN, OM 
 ## D-116 The VCO range term stays outside the DAC (preface correction 2, R-E3, R-E4)
 
 Owner's decision C on #158 (Dec 9, 2026). The firmware adds the range offsets to the key number before the DAC (FW 060E); VJP8 keeps R-E4's separate analog term r. Computune's fitted slope W does not reach r, so the pitch differs from the DAC route by S · (1 − 12·W) · r · 1200 cents: at most ±2.0 cents at 2′ and ±1.0 cent at 16′ at the default 50 % voice variation (±1.2 and ±0.6 of it from the scale error S, the rest from the share of τh the two-point fit folds into W), twice that at 100 %, none at 0 beyond one step of DAC rounding. The figures come from a double-precision model of R-E3, R-E4 and R-E14 at the corners of the R-E14 ranges (spec review of #174); the ±1.2 cents of the owner's decision counted S only. The DAC route would clip high keys at short footages and change AC-E3.3. Docs only.
+
+## D-117 Readings of the firmware pass confirmed (R-A2, R-A4, §4.6, §4.7)
+
+The owner confirmed these readings of 0.2.0 as implemented (decision E on #158, Dec 9, 2026):
+
+- **Release order across mode changes.** After a key-mode or assign-mode change the voices keep their release order (R-A2 step 2); only a full reset returns them to index order.
+- **Waiting keys and the POLY 2 settle.** A waiting key that gets a voice inside an open 8 ms window joins that chord but never opens a window of its own (D-104, second paragraph).
+- **SOLO velocity.** Whenever SOLO's voice changes key without a gate-on, it takes that key's note-on velocity (R-E9), as the POLY 2 settle does.
+- **UNISON retrigger.** When g or a group's key changes, only the voices whose key changes, or whose gate is off, retrigger (FW 13B6); R-A2's sentence now says so.
+- **Arpeggio in POLY 1.** Keys played one at a time are listed newest first: the release queue (D-103) gives them slots in index order, and the list reads the highest slot first (FW 1606).
+- **Arpeggio in UNISON and SOLO.** The list keeps the order in which the keys went down (D-107). This is D, not FW: in the firmware SOLO has a single slot.
+- **Hold end and the arpeggio.** The end of Hold does not touch the voices of an arpeggio pool; they belong to the steps (D-108).
+- **U&D and RANDOM.** UP & DOWN turns at the top without repeating the top note (FW, R-A4). RANDOM redraws at most `kArpRandomDraws` = 256 times per step, then takes octave 0 (D: it bounds `render()`, §9.4).
+- **File format texts.** Step 11 of 0.2.0 (#155) edited the spec beyond its issue's text to keep it consistent with D-111: §4.6 reads version 1 or 2; the malformed example of AC-D4.1 is `"vjp8": 3`; §4.7 has state version 2 with migration from 1; AC-U1.1 typing 7 gives byte 133; §4.1 and the preface make the exception for VCO-2 RANGE; R-D3 writes version 2; AC-D1.2 and AC-D3.1 have their migration rows.
