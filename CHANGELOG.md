@@ -10,6 +10,7 @@ What each VJP8 release offers and what changed from one release to the next. Eve
 
 - Spec v1.7: texts from the firmware pass that no longer matched 0.2.0 are corrected. (#172, D-114)
 - Spec v1.7: values read from the firmware (FW) rank with the service notes and the manual, and an observation on the original instrument ranks above a firmware reading. (#173, D-115)
+- Spec v1.7: the VCO range is recorded as a separate analog term, a deliberate simplification of the firmware's key CV (at most ±2 cents at 2′ with the default voice variation). (#174, D-116)
 
 ## 0.2.0 (December 9, 2026)
 

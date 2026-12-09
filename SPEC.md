@@ -40,7 +40,7 @@ The engine is built "exact where Roland is exact, parametric where the record is
 **Corrections to `Jupiter-8 research notes.md`.** Four readings changed while writing this spec. Where the notes and this spec differ, this spec wins.
 
 1. **Key names.** The service notes name keys C0 (lowest) to C5 (highest). "A1 = 221 Hz, A3 = 884 Hz" are therefore MIDI 57 and 81 at 8′, and "C2" is middle C (MIDI 60).
-2. **Key CV span.** The 1–9 V key CV (key numbers 0–96) covers the 61 keys plus the three octaves of the footage ranges: the firmware adds the VCO-1 and VCO-2 range offsets (0–36 semitones) to the key number before the DAC (SN p.50; FW 060E). Arpeggio transposition stays within the 61 keys (R-A4). Fine tune, master tune and all modulation are separate analog voltages summed at each VCO.
+2. **Key CV span.** The 1–9 V key CV (key numbers 0–96) covers the 61 keys plus the three octaves of the footage ranges: the firmware adds the VCO-1 and VCO-2 range offsets (0–36 semitones) to the key number before the DAC (SN p.50; FW 060E). VJP8 adds them as a separate analog term instead (r in R-E4; D, a simplification). The pitch differs only in that computune's fitted slope does not reach that term, so neither a VCO's scale error S nor the share of τh that the two-point fit folds into the slope is corrected on it: at the default voice variation of 50 % (R-E14) up to ±2.0 cents at 2′ and ±1.0 cent at 16′ (±1.2 and ±0.6 of it from S), twice that at 100 %, none at 0 beyond one step of DAC rounding. Arpeggio transposition stays within the 61 keys (R-A4). Fine tune, master tune and all modulation are separate analog voltages summed at each VCO.
 3. **Resonance.** The original does not self-oscillate at RES 10. The calibration turns the resonance trimmer fully up (or uses a factory-only switch) to force oscillation, and a hardware replica of this filter states that the original did not self-oscillate. Gap 5 of the notes ("self-oscillation just at 10") is replaced by R-E8.
 4. **Cutoff range.** Only the span (8.97 octaves) and the tuning point (442 Hz at slider 4) are binding. The 50 Hz and 25 kHz scope readings were taken with trimmers and sliders moved for convenience and are not end points.
 
@@ -536,7 +536,7 @@ f  = fi / (1 + τh·fi)          clamped to 0.01 Hz … 0.45 × oversampled rate
 ```
 
 - S, O, τh: the VCO's scale factor, offset in cents and high-frequency time constant (R-E14); P its post-tune offset. With variation 0 they are 1, 0, 0, 0.
-- **Range r.** VCO-1: W3 − 1 octaves (16′ = −1 … 2′ = +2). VCO-2: `(s − 12)/12` with s from the firmware table (FW 0418): s = 0 for B6 ≤ 7; ⌊(B6 − 2)/6⌋ for 8–73; 12 for 74–93; ⌊(B6 − 16)/6⌋ for 94–159; 24 for 160–179; ⌊(B6 − 30)/6⌋ for 180–245; 36 for B6 ≥ 246 (OM: quantised to semitones; 16′ at byte 0, 8′ at 85, 4′ at 170, 2′ at 255).
+- **Range r.** VCO-1: W3 − 1 octaves (16′ = −1 … 2′ = +2). VCO-2: `(s − 12)/12` with s from the firmware table (FW 0418): s = 0 for B6 ≤ 7; ⌊(B6 − 2)/6⌋ for 8–73; 12 for 74–93; ⌊(B6 − 16)/6⌋ for 94–159; 24 for 160–179; ⌊(B6 − 30)/6⌋ for 180–245; 36 for B6 ≥ 246 (OM: quantised to semitones; 16′ at byte 0, 8′ at 85, 4′ at 170, 2′ at 255). r is an analog term outside the tuned key-CV line, while the firmware adds the range to the key number before the DAC (preface correction 2; D).
 - **fine:** VCO-2 only, `clamp((B7s − 128) × 50/127, −50, +50)` cents (OM ±50). **tune:** master tune in cents (§4.3).
 - **bend:** `1500 × (bend VCO sensitivity/255) × lever` cents, for VCO-1 only if its bend switch is on, for VCO-2 only if its switch is on (SN: the calibration reaches ±1 octave below the slider's maximum; the 1500-cent maximum is D).
 - **Modulation m** (octaves), with d1 = 1 if W1 ∈ {0, 1} and d2 = 1 if W1 ∈ {1, 2}, else 0:
@@ -1307,7 +1307,7 @@ Each row is a D constant or something CI cannot check. Measurements are made on 
 | Source-mix drive | complementary voltages into two control stages | VCO-1 and VCO-2 levels at SOURCE MIX 0, 2.5, 5, 7.5, 10 |
 | VCF LFO depth | 3 octaves ("50 % modulation" in calibration para 23 has no clear meaning) | Peak frequency at the LFO extremes with VCF LFO MOD at 10 |
 | Bender range, pad rise time, portamento range | 1500 cents; audio taper 15 % at the centre (τ 7 ms…1.1 s); 2 ms…1.5 s | Lever at both ends with sensitivity 10; rise 0, 5 and 10; glide of two octaves at portamento 5 and 10 |
-| VCO errors after tuning | S ± 0.1 %, O ± 10 cents, τh ± 0.3 µs, P ± 2 cents | Per-voice pitch at C0…C5 in 16′ and 2′, right after TUNE and 15 minutes later |
+| VCO errors after tuning | S ± 0.1 %, O ± 10 cents, τh ± 0.3 µs, P ± 2 cents; S and the slope share of τh also act on the range term, which the tuning does not reach (preface correction 2) | Per-voice pitch at C0…C5 in 16′ and 2′, right after TUNE and 15 minutes later |
 | Other voice deviations and LFO matching | R-E14 | Per-voice level, cutoff and envelope times; both LFO LEDs in WHOLE |
 | Noise level and spectrum | RMS 0.167, white | Noise only, filter open |
 | Output level reference | −24 dBFS per voice | Line level of one voice against an eight-voice unison |
