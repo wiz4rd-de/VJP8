@@ -1,6 +1,6 @@
 # VJP8 — Product Spec
 
-Dec 6, 2026 · Marco Funk · v1.6
+Dec 9, 2026 · Marco Funk · v1.7
 
 This is the single source of truth for building VJP8. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
 
@@ -28,7 +28,7 @@ Every engine constant in §7 carries a provenance, and the provenance decides wh
 | VCA | BA662 OTA, ENV-2 × LEVEL; 3 Vp-p voice output for a 10 Vp-p square; LFO MOD switch 0–3, full-wave with an offset, relative depths 0.234 : 0.532 : 1; shut below about 6 % of the envelope | tremolo full depth and polarity, envelope threshold value |
 | Envelopes | two IR3R01 per voice; A 1 ms–6 s (calibration: ATTACK 10 = 6 s), exponential in the time voltage; key follow shortens A, D, R with pitch, with a duty that is linear in the key voltage | attack shape, key-follow amount, D and R maxima (12 s, scaled with the attack) |
 | LFO | one per half; sine, falling saw, square, random; exponential rate over 9.8 octaves, 30 Hz at slider 10 by calibration (0.034–30 Hz); delay time from a differential-pair exponential converter, 4 s at slider 10, 12.5 octaves, the LFO fading in along the delay ramp | delay converter balance (0.68 ms at slider 0), onset threshold, random distribution |
-| Assign, arpeggio | Solo (low-note priority), Unison, Poly 1, Poly 2; Dual / Split / Whole; arpeggio Up / Down / U&D / Random, 1–4 octaves, 1–20 Hz, order as played, up to 8 notes; Hold | details the manual leaves open (unison spread, random algorithm, gate length) |
+| Assign, arpeggio | Solo (low-note priority), Unison, Poly 1, Poly 2; Dual / Split / Whole; arpeggio Up / Down / U&D / Random, 1–4 octaves, 1–20 Hz, notes from the arpeggio pool's voice slots (8 in WHOLE, 4 in SPLIT and DUAL), each step on the next voice in turn; Hold | details neither the manual nor the firmware fixes (the keyboard scan period of the POLY 2 chord settle, UNISON under Hold, the arpeggio list in UNISON and SOLO, the internal clock's rate law) |
 | Panel, memory | complete control inventory and legends; 64 patches (11–88), 8 patch presets, 4-digit display; all pots 10 kΩ linear read at 8 bits; nine of them loaded by resistors; depths and levels set through OTA control stages, each a common-base transistor fed through a resistor, with a soft knee near 0.6 V (R-E16) | no firmware table between pot and voltage except VCO-2 RANGE (FW 0418, R-E4); the position of the knee; colours not named in the manual |
 
 The engine is built "exact where Roland is exact, parametric where the record is soft". Every D constant is a single named value in `core/jp/constants.h`, so a later measurement replaces it without touching logic.
@@ -46,7 +46,9 @@ The engine is built "exact where Roland is exact, parametric where the record is
 
 **v1.5 (Dec 6, 2026).** A second pass over the service manual (`docs/sn-review-2026-12-05.md`, section "Second pass") corrected R-E1 (LFO rate smoothing 0.25 ms; envelope times not smoothed), R-E4 (cross mod from 0 V: saw and pulse modulate upward only), R-E9 (full-wave tremolo with an offset; VCA LEVEL through its biased input network), R-E10 (envelope maxima 6 s and 12 s from the calibration), R-E11 (differential-pair delay converter, 0.68 ms at slider 0) and R-E16 (soft knee of the control stage). The owner decided two calibration anchors, ATTACK 10 = 6 s (R-E10, calibration ¶20) and VCF key follow 1:1 at slider 7.5 (R-E8, calibration ¶13), and one deviation, a VCO LFO MOD depth of g^1.5 (R-E4, D). Files, state and host parameters are unchanged.
 
-**v1.6.** A review of the v3.2 firmware (`docs/fw-review-2026-12-06.md`) adds the provenance tag FW, corrects correction 2 below (the key-CV span serves the footage ranges) and closes the §15.4 question on a firmware table between pot and DAC. The assignment and arpeggio rules of §7.2 follow the firmware from v1.6 on (later steps of the same series).
+**v1.6.** A review of the v3.2 firmware (`docs/fw-review-2026-12-06.md`) adds the provenance tag FW, corrects correction 2 above (the key-CV span serves the footage ranges) and closes the §15.4 question on a firmware table between pot and DAC. The assignment and arpeggio rules of §7.2 follow the firmware from v1.6 on (later steps of the same series).
+
+**v1.7 (Dec 9, 2026).** The open points of the firmware pass (tracking issue #158). SOLO is low-note priority again, which the owner confirmed on the original instrument, and an observation of the owner on the instrument now ranks above a firmware reading. FW joins SN, OM and SCH in the precedence rules. Under Hold, UNISON gives a list key's group to a new or waiting key once that key is up, and a re-pressed list key keeps its entry. The VCO range offsets stay a separate analog term (R-E4), recorded as a simplification of correction 2. Stale rows and references of v1.6 are corrected (later steps of the same series).
 
 Sources are listed in §15.5.
 
@@ -228,7 +230,7 @@ The Settings overlay shows these plus the split point, MIDI receive channel, omn
 | `.vjp8` patch | JSON: `{"vjp8":2, "name", "bytes":[24], "switches":{…}}` with the 14 switch fields keyed lfo\_wave, mod\_dest, pwm\_mode, vco1\_range, vco1\_wave, sync, vco2\_mode, vco2\_wave, vcf\_slope, vcf\_env\_sel, vca\_lfo, env1\_kf, env1\_pol, env2\_kf (integer values as §4.1). |
 | `.vjp8bank` | JSON: `{"vjp8":2, "patches":[64 × patch], "presets":[8 × {"key_mode", "lower", "upper"}]}`, each patch as in a `.vjp8` file without the `"vjp8"` key; `key_mode` 0–2 as §4.3; `lower` and `upper` 1–64. |
 
-Files with `"vjp8": 1` are read, and each B6 equal to one of the 37 old snap bytes round(s × 255/36) is replaced by the new snap byte of the same s (R-E3); other B6 values are kept. Files are always written as version 2.
+Files with `"vjp8": 1` are read, and each B6 equal to one of the 37 old snap bytes round(s × 255/36) is replaced by the new snap byte of the same s (R-E4); other B6 values are kept. Files are always written as version 2.
 
 **Reading.** Accepted only with `"vjp8": 1` or `2`, all keys present, arrays of the exact length and integer values in range (bytes 0–255, switches 0–255 with the §4.1 reading for out-of-range values, slots 1–64, key mode 0–2); names are normalised (§4.4); unknown keys are ignored. Anything else, and any file over 1 MiB, is malformed: `Er` (§5.4) and the bank-manager notice.
 
@@ -309,7 +311,7 @@ Three rows. Boxes are (x, y, w, h); inside each box the controls appear in the o
 
 The row between the two boxes (x 640–1500) is plain panel: there is no on-screen keyboard (§12).
 
-Sliders are 20 × 180 px in row 1 and 20 × 100 px in the performance box, with a tick scale 0–10. Every slider and knob position is its byte: position = byte/255. The VCO-2 RANGE knob snaps to its 37 semitone positions, the centre of each firmware zone of R-E3 (0, 11, 17, … 85 … 170 … 243, 255). Buttons are 24 × 34 px with an LED. Knobs are 40 px rotary. Switches with n positions are vertical slide switches; 4-position rotaries are drawn as rotary selectors.
+Sliders are 20 × 180 px in row 1 and 20 × 100 px in the performance box, with a tick scale 0–10. Every slider and knob position is its byte: position = byte/255. The VCO-2 RANGE knob snaps to its 37 semitone positions, the centre of each firmware zone of R-E4 (0, 11, 17, … 85 … 170 … 243, 255). Buttons are 24 × 34 px with an LED. Knobs are 40 px rotary. Switches with n positions are vertical slide switches; 4-position rotaries are drawn as rotary selectors.
 
 **Button behaviour.**
 
@@ -691,7 +693,7 @@ Pitch changes always pass through the portamento lag (R-E3). Stale keys (F-8) ta
 
 **R-A3 Hold.** While a pool is held (F-10):
 
-- POLY 1 and POLY 2: a key-up leaves the gate on. Such a voice counts as "key up" in R-A2 step 2 and can be taken in the order its key went up (FW 11C1; OM: voices are taken in the order they were used, as long as their keys are not physically held).
+- POLY 1 and POLY 2: a key-up leaves the gate on. Such a voice counts as "key up" in R-A2 and can be taken: in POLY 1 in the order its key went up (step 2; FW 11C1; OM: voices are taken in the order they were used, as long as their keys are not physically held), in POLY 2 by voice index, the highest first (FW 12E7).
 - UNISON and SOLO: a key-up does not remove its key from the list. The first key-down after all keys of the pool are up replaces the list, and every voice that plays gets gate-on from its current level.
 - When the hold ends: in POLY 1 and POLY 2 every voice of the pool whose key is up gets gate-off; in UNISON and SOLO the keys that are up leave the list and the assignment is recomputed as R-A2.
 
@@ -699,7 +701,7 @@ Pitch changes always pass through the portamento lag (R-E3). Stale keys (F-8) ta
 
 - **Note list:** the arpeggio pool has N note slots (8 in WHOLE, 4 in SPLIT and DUAL: the pool's voice count) and the list is the occupied slots, highest slot first (FW 1606, 15E4: the arpeggio reads the pool's voice table). A key-down takes a free slot by the rules of the assign mode for voices (R-A2): under POLY 2, forced when the arpeggio starts (F-11), the highest free slot, so keys played one at a time are listed in the order played (OM: the order in which the keys were played), keys within the chord-settle window in pitch order, and a key that fills the slot of a released key plays at that position. With every slot taken, further keys wait (R-A2 step 3). A key-up empties its slot, unless the pool is held; then the note stays in its slot until a key-down takes that slot, highest first, so a held pattern is replaced one note at a time (FW 12E7). When the hold ends, the slots whose keys are up are emptied. Hold acts on the note list only: the key-up of a step always turns its gate off.
 - **Cycle** for L notes and range R, with entry j = (note index j mod L, octave j div L), j = 0…L·R − 1: **UP** plays the entries in order; **DOWN** in reverse order; **U&D** plays UP followed by DOWN without DOWN's first and last entries (length 2·L·R − 2, or 1 when L·R = 1); **RANDOM** draws the note index and the octave independently and uniformly from the arpeggio random generator at every step (two draws per step, index = floor((u + 1)/2 × L), octave likewise with R). The step counter runs from the start of the list; when the list or range changes, it is taken modulo the new cycle length. An entry with octave ≥ 1 whose Kn (below) is above 60, the top key, is out of range (FW 1628: transposition stays on the keyboard): UP treats it as the end of the cycle and starts over, U&D turns there, DOWN skips it and RANDOM draws again.
-- **A step** plays Kn = note − 36 + 12 × octave on the next voice of the arpeggio pool in turn: from the pool's highest voice down, wrapping after the lowest, whatever the assign mode (FW 150C). The voice gets gate-on from its current level, and the previous step's voice gets gate-off at the same moment, so each gate lasts one whole step and release tails overlap (FW 163E). In DUAL each step plays voice v of the Upper pool and voice v + 4 of the Lower pool.
+- **A step** plays Kn = note − 36 + 12 × octave on the next voice of the arpeggio pool in turn: from the pool's highest voice down, wrapping after the lowest, whatever the assign mode (FW 150C). The turn starts again at the highest voice when the arpeggio is turned on, when the note list becomes empty, and after a key-mode or assign-mode change or CC123 (D). The voice gets gate-on from its current level, and the previous step's voice gets gate-off at the same moment, so each gate lasts one whole step and release tails overlap (FW 163E). In DUAL each step plays voice v of the Upper pool and voice v + 4 of the Lower pool.
 - **Internal clock:** `f = 20^(rate/255)` steps per second (SN: 1–20 Hz; exponential law D). The clock runs freely, whether the list is empty or not: its phase advances by f × the control-step duration per control step, with the current rate, and a step happens each time it reaches 1 (the phase then drops by 1) (FW 1172: a hardware clock on port C5 bit 1, one step per rising edge). When the list becomes non-empty, the first step waits for the clock's next step time.
 - **External clock** (arpeggio clock EXT): steps happen only on MIDI clock: the first F8 after the list becomes non-empty, or after FA, plays a step, then every Nth F8 (N = 12, 8 or 6, §4.5). Without clock nothing plays. The plugin uses only F8 in its MIDI input, not the host transport.
 - When the list becomes empty, the step in progress gets its key-up at once and the step counter resets; the INT clock's phase keeps running. With an empty list nothing plays.
@@ -883,9 +885,9 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 | WHOLE with UPPER ONLY portamento | Voices 1–4 glide, voices 5–8 do not (R-E3, hardware wiring). |
 | Hold pedal released while HOLD LOWER is on (WHOLE) | Both HOLD settings turn off and the sustained voices release (F-10). |
 | Pad held by the mouse and by CC1, then the mouse released | The pad stays held until CC1 < 64 (R-E12). The hold pedal behaves the same with Space and CC64 (F-10). |
-| Arpeggio with more than 8 keys | The first 8 form the list. |
+| Arpeggio with more keys than note slots (8 in WHOLE, 4 in SPLIT and DUAL) | Further keys wait and take the next slot that frees while they are down (R-A4, R-A2 step 3). |
 | Arpeggio EXT without MIDI clock | Nothing plays; the note list is kept. |
-| Arpeggio step above Kn 108 | Kn clamps at 108. |
+| Arpeggio entry transposed above Kn 60 | Out of range: UP starts over, U&D turns, DOWN skips it and RANDOM draws again (R-A4). |
 | Key-mode or assign-mode change, or the arpeggio turned on or off, with keys down | All gates off; the keys become stale and do not re-sound, also in UNISON and SOLO when a new key is pressed (F-8, F-11). A change between two arpeggio modes keeps the note list running. |
 | A stale key released, then pressed again | The release does nothing; the new press plays normally (F-8). |
 | First digit pressed, then a slider moved | The digit is dropped; the slider applies. |
@@ -1306,8 +1308,8 @@ Each row is a D constant or something CI cannot check. Measurements are made on 
 | Other voice deviations and LFO matching | R-E14 | Per-voice level, cutoff and envelope times; both LFO LEDs in WHOLE |
 | Noise level and spectrum | RMS 0.167, white | Noise only, filter open |
 | Output level reference | −24 dBFS per voice | Line level of one voice against an eight-voice unison |
-| Assignment details | POLY 1 same-note reuse; UNISON spread; SOLO without retrigger; ignored extra keys | Scripted note patterns in test mode and normal mode |
-| Arpeggio details | DOWN and U&D order, random selection, 50 % gate, list handling | Scripted patterns at rate 0 |
+| Assignment details | POLY 1 same-note reuse (FW 11A9: only when port C5 bit 7 is set, source not identified); UNISON spread | Scripted note patterns in test mode and normal mode |
+| Arpeggio details | DOWN and U&D order, random selection, earlier steps' gates under Hold (FW 163E, not modelled), list handling | Scripted patterns at rate 0 |
 | Power-on TUNE mute, patch storage of assign mode | not reproduced / not stored | Observation |
 | Panel colours and typeface | tokens in §11; decided button colours | Licensed photos, visual judgement |
 | Real devices and browsers | — | Safari, Web MIDI devices, audio devices in the standalone, Firefox (CI has none) |
