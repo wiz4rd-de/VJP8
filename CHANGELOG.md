@@ -14,6 +14,11 @@ What each VJP8 release offers and what changed from one release to the next. Eve
 ### Fixed
 
 - **UNISON with HOLD:** pressing a held key again, while another key is down, retriggers that key's own voices. In 0.2.0 it added the key a second time and silenced two voices. (#177, D-119)
+- **Standalone:** a change made in the first moments after start is now saved; it could count as already saved before. (#180, D-121)
+
+### Development
+
+- CI's macOS job reports the AC-PL3 render load instead of failing on it: the virtual runner inflates CPU time 3 to 14 times. Every other machine still asserts it. (#180, D-122, #142)
 
 ### Documentation
 
