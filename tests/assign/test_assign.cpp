@@ -751,10 +751,12 @@ TEST_CASE("AC-A3.2 UNISON under Hold with a full list", "[assign][A3]") {
   CHECK(voiceOfNote(h, 74) == -1);
   // 3. A list key goes up: the waiting key takes its group at once; only that voice retriggers.
   h.seconds(1.0);
+  const double lvl = h.eng->voices[1].env[1].e;
   h.keyOff(62);
   h.render(1);
   CHECK(play(h, 0, 8) == std::vector<int>{24, 38, 29, 28, 36, 35, 33, 31});
   CHECK(attacks(h, 0, 8) == std::vector<int>{1});
+  CHECK(h.eng->voices[1].env[1].e == Catch::Approx(lvl).margin(1e-2));  // from its current level
   // 4. Held keys going up change nothing.
   h.seconds(1.0);
   h.keyOff(67);
