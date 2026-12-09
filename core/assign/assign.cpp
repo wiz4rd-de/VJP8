@@ -27,6 +27,7 @@ void Assigner::reset() {
   }
   arpGen_.seed(k::kSeedArp);
   arpClear();
+  arpPhase_ = 0.0;  // the INT clock starts here and when the arpeggio is turned on
   for (int i = 0; i < numPools_; ++i) pools_[i].held = computeHeld(i);
   arpHeldPrev_ = arpHeld();
 }
@@ -603,6 +604,7 @@ void Assigner::arpOnOff() {
   }
   makeStale(mask, true);
   arpClear();
+  arpPhase_ = 0.0;
 }
 
 void Assigner::allNotesOff() {
@@ -626,8 +628,7 @@ void Assigner::arpClear() {
   arpSeq_ = 0;
   arpBurstOpen_ = false;
   arpBurstSlots_ = 0;
-  arpCounter_ = 0;
-  arpPhase_ = 0.0;
+  arpCounter_ = 0;  // the INT clock's phase keeps running (FW 1172)
   arpVoice_[0] = arpVoice_[1] = -1;  // the arpeggio starts: the first step takes the highest voice
   arpExtArmed_ = false;
   arpExtCount_ = 0;

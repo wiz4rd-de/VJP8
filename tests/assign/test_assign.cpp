@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <initializer_list>
 
 #include "jp/mathfn.h"
@@ -899,39 +900,70 @@ TEST_CASE("AC-A4.2 arpeggio clocks", "[assign][A4]") {
     REQUIRE(gates.size() >= ons.size() - 1);
     for (const auto& g : gates) CHECK(std::fabs((g.second - g.first) - whole) <= 1.0 + 1e-9);
   }
-  // INT runs freely (FW 1172): at rate 128, release all keys right after a step, wait 0.37
-  // periods, press a key: the first step comes 0.63 periods later, on the same grid.
-  {
+  // INT runs freely (FW 1172), rate 128. A key plays until a tick; `release` fires `relAt`
+  // periods after that tick and a new key goes down `pressAt` periods after it. Returns the
+  // control steps from the tick and from the press to the first step after the press.
+  struct FreeRun {
+    double period, fromTick, fromPress;
+  };
+  auto freeRun = [](double relAt, double pressAt, const std::function<void(Rig&)>& release) {
     Rig r(48000.0);
     arpOn(r, ARP_UP, 1);
     r.cmdPerf(PerfId::ArpRate, 128);
     r.key(60);
     const double dt = k::kControlStep / r.fs;
     const double period = 1.0 / std::pow(k::kArpRateRatio, 128 / 255.0) / dt;  // control steps
+    auto now = [&] { return static_cast<long>(r.eng->sampleCounter() / k::kControlStep); };
     uint64_t seen = r.core->assigner.arpStepsPlayed();
-    long s = 0, tick = -1;
-    for (; tick < 0 && s < 10 * static_cast<long>(period); ++s) {
+    long tick = -1;
+    for (long g = 0; tick < 0 && g < 10 * static_cast<long>(period); ++g) {
       r.render(k::kControlStep);
-      if (r.core->assigner.arpStepsPlayed() != seen) tick = s;
+      if (r.core->assigner.arpStepsPlayed() != seen) tick = now();
     }
     REQUIRE(tick >= 0);
     seen = r.core->assigner.arpStepsPlayed();
-    r.keyOff(60);  // released at the control step after the tick
-    const long wait = std::lround(0.37 * period);  // from the tick to the press
-    for (; s < tick + wait; ++s) r.render(k::kControlStep);
+    const long rel = tick + std::max(1L, std::lround(relAt * period));
+    const long press = tick + std::lround(pressAt * period);
+    while (now() < rel) r.render(k::kControlStep);
+    release(r);
+    r.toBoundary();
+    while (now() < press) r.render(k::kControlStep);
     CHECK(r.core->assigner.arpStepsPlayed() == seen);  // nothing plays with an empty list
     CHECK(r.gated().empty());
-    const long press = s;
-    r.key(60);
+    r.key(64);
     long first = -1;
-    for (; first < 0 && s < press + 2 * static_cast<long>(period); ++s) {
+    for (long g = 0; first < 0 && g < 3 * static_cast<long>(period); ++g) {
       r.render(k::kControlStep);
-      if (r.core->assigner.arpStepsPlayed() != seen) first = s;
+      if (r.core->assigner.arpStepsPlayed() != seen) first = now();
     }
     REQUIRE(first >= 0);
     INFO("period " << period << " tick " << tick << " press " << press << " first " << first);
-    CHECK(std::fabs((first - press) - 0.63 * period) <= 1.0);  // 0.63 periods after the press
-    CHECK(std::fabs((first - tick) - period) <= 1.0);  // one period after the last tick
+    return FreeRun{period, static_cast<double>(first - tick), static_cast<double>(first - press)};
+  };
+  auto keyUp = [](Rig& r) { r.keyOff(60); };
+  {
+    // Released right after a tick, pressed 0.37 periods after it: the first step comes 0.63
+    // periods after the press, one period after the tick.
+    const FreeRun f = freeRun(0.0, 0.37, keyUp);
+    CHECK(std::fabs(f.fromPress - 0.63 * f.period) <= 1.0);
+    CHECK(std::fabs(f.fromTick - f.period) <= 1.0);
+  }
+  {
+    // Released off the grid (0.25 periods after a tick), pressed half a period after the
+    // release: the same grid continues, one period after the tick (0.25 periods after the press).
+    const FreeRun f = freeRun(0.25, 0.75, keyUp);
+    CHECK(std::fabs(f.fromTick - f.period) <= 1.0);
+    CHECK(std::fabs(f.fromPress - 0.25 * f.period) <= 1.0);
+  }
+  // The list emptied by CC123 or an assign-mode change: the clock keeps running too.
+  for (int how = 0; how < 2; ++how) {
+    INFO("how " << how);
+    const FreeRun f = freeRun(0.25, 0.75, [how](Rig& r) {
+      if (how == 0) r.midi({0xB0, 123, 0});
+      else r.cmdPerf(PerfId::Assign, AM_POLY1);
+      r.keyOff(60);
+    });
+    CHECK(std::fabs(f.fromTick - f.period) <= 1.0);
   }
   // EXT with divisions 12, 8, 6.
   for (int div : {12, 8, 6}) {
