@@ -633,3 +633,39 @@ gate: PASS in 728s
 ```
 
 The goldens are unchanged (`git diff develop -- tests/golden` is empty). The AU pluginval run and the `darwin` screenshots run only on macOS and were not run in this step; CI runs them on the release pull request into `main`.
+
+## 0.2.0: firmware pass
+
+The owner's review of the v3.2 firmware (`docs/fw-review-2026-12-06.md`) found that the assign modes, the arpeggio and VCO-2 RANGE behaved differently on the instrument than VJP8 had them. The firmware pass of 0.2.0 (tracking issue #82) brings them in line, one rule per step, each with its spec edit, its tests and a decision (D-101 to D-111).
+
+### Merged pull requests (tracking issue #82)
+
+| Step | Issue | PR | What changed |
+| --- | --- | --- | --- |
+| 01 | #83 | #145 | Spec v1.6, the firmware review filed, the FW provenance tag, the key-CV span corrected (D-101) |
+| 02 | #84 | #146 | A key that finds no voice in POLY 1, POLY 2 or UNISON waits and sounds when a voice frees, instead of being dropped (D-102) |
+| 03 | #85 | #147 | POLY 1 takes the voice released longest ago (D-103) |
+| 04 | #86 | #148 | POLY 2 takes the highest voice whose key is up, other tails release naturally (damped release removed), chord notes settle in pitch order within 8 ms (D-104) |
+| 05 | #87 | #149 | SOLO keeps the sounding key; when it goes up, the lowest key still down takes over without a gate-on (D-105) |
+| 06 | #88 | #150 | UNISON plays in groups of 1, 2, 4 or 8 voices, one group per key; a key-up silences its group (D-106) |
+| 07 | #89 | #151 | The arpeggio note list comes from the voice slots: order played, chords in pitch order, 4 notes in SPLIT and DUAL, Hold replaces one note at a time (D-107) |
+| 08 | #90 | #152 | Each arpeggio step plays the next voice in turn and its gate lasts the whole step (D-108) |
+| 09 | #91 | #153 | The arpeggio plays no transposed note above the top key, MIDI 96 (D-109) |
+| 10 | #92 | #154 | The arpeggio's internal clock runs freely; a new list's first step waits for the next tick (D-110) |
+| 11 | #93 | #155 | VCO-2 RANGE follows the firmware table; file and state format 2 migrate version-1 B6 values (D-111) |
+| 12 | #94 | this pull request | The user guide describes the new behaviour; this section (docs only) |
+
+### Golden hashes (AC-E1.3)
+
+Only step 06 changed golden hashes: every UNISON render plays the chord 48-60-67, which now sounds 2 + 2 + 2 with two voices silent instead of 3 + 3 + 2. All other steps left `tests/golden/e13_renders.txt` unchanged.
+
+| Render | Before | After (#150) |
+| --- | --- | --- |
+| slot1_unison | a2587aa8e8ee0b23 | 20261ed93307154f |
+| slot2_unison | 2012f7239a12d5f3 | 6d6c45fb1984c317 |
+| slot3_unison | 54715f64e8b79d43 | a3c5efa5d9e1aa0f |
+| slot4_unison | 275eb76e52761edf | d474c3e6f240942b |
+| slot5_unison | 7acd668e1deeac87 | f77b5840df119fcf |
+| slot6_unison | ea0db677d2e24d13 | 62800eb5acd8da77 |
+| slot7_unison | eaf2b2d9f9ac90e3 | 28df69e2b23669c3 |
+| slot8_unison | 06a0a3b173887103 | 52c7a836da9cd9cb |
