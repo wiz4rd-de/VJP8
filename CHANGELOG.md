@@ -8,7 +8,7 @@ What each VJP8 release offers and what changed from one release to the next. Eve
 
 ### Documentation
 
-- Spec v1.7: texts from the firmware pass that no longer matched 0.2.0 are corrected. (#<PR>, D-114)
+- Spec v1.7: texts from the firmware pass that no longer matched 0.2.0 are corrected. (#172, D-114)
 
 ## 0.2.0 (December 9, 2026)
 
