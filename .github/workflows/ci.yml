@@ -25,6 +25,10 @@ jobs:
       # run on develop skips the step and the job passes, so the matrix still runs.
       - if: github.event_name == 'pull_request'
         run: tools/ci/check_tag.sh
+      # The release notes come from CHANGELOG.md's section for VERSION (D-112), so a release pull
+      # request needs that section, dated and no longer marked unreleased.
+      - if: github.event_name == 'pull_request'
+        run: tools/ci/release_notes.sh
 
   licence:
     name: Licence check (AC-L1.1)
