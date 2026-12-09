@@ -6,6 +6,10 @@ What each VJP8 release offers and what changed from one release to the next. Eve
 
 **Open points of the firmware pass.** Fixes and clarifications left over from 0.2.0. Spec v1.7 (tracking issue #158).
 
+### Changed
+
+- **UNISON with HOLD:** when every group has a key, a key you press takes the group of the held key you lifted first, as POLY takes a held voice. In 0.2.0 it stayed silent until every key was up. (#176, D-118)
+
 ### Documentation
 
 - Spec v1.7: texts from the firmware pass that no longer matched 0.2.0 are corrected. (#172, D-114)
