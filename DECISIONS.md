@@ -540,3 +540,7 @@ FW 150C writes each step to the next voice of the pool, highest first; FW 163E g
 ## D-109 Arpeggio transposition stays on the keyboard (R-A4, AC-A4.1)
 
 FW 1628 rejects a transposed entry above key 60 (MIDI 96): UP restarts, U&D turns, DOWN and RANDOM skip. The Kn 108 clamp is removed. Notes at octave 0 are never rejected.
+
+## D-110 Free-running arpeggio clock (R-A4, AC-A4.2)
+
+FW 1172 steps on the rising edge of a hardware clock that never restarts on a key-down. The INT phase now runs while the list is empty, and a new list waits for the next tick. The rate law stays D; EXT and RANDOM are unchanged (RANDOM's distribution already matches FW 15A9).
