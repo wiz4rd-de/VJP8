@@ -194,7 +194,7 @@ TEST_CASE("AC-U1.1 core: typed entry", "[format][U1]") {
   CHECK(parseTyped(patchCtl(B_VCF_FREQ), "12") == 255);   // out of range clamps
   CHECK(parseTyped(patchCtl(B_VCF_FREQ), "abc") == -1);   // not a number: revert
   CHECK(parseTyped(patchCtl(B_VCF_FREQ), "5.1") == 130);  // the nearest byte
-  CHECK(parseTyped(patchCtl(B_VCO2_RANGE), "7") == 135);  // +7 semitones
+  CHECK(parseTyped(patchCtl(B_VCO2_RANGE), "7") == 133);  // +7 semitones: the zone centre (R-E3)
   CHECK(parseTyped(patchCtl(B_VCO2_FINE), "10") == 153);  // +9.8 cents
   CHECK(parseTyped(Ctl::Balance, "CENTER") == 128);
   CHECK(parseTyped(Ctl::Balance, "L 100 %") == 0);
@@ -229,7 +229,7 @@ TEST_CASE("AC-D4.1 the load path shows Er for malformed files", "[bridge][D4]") 
   Rig r(48000.0);
   const std::string good = writePatchFile(Slot{initPatch(), makeName("OK")});
   const std::string bad[] = {"", std::string(good) + std::string((1u << 20), ' '),
-                             std::string(good).replace(good.find("\"vjp8\": 1"), 9, "\"vjp8\": 2")};
+                             std::string(good).replace(good.find("\"vjp8\": 2"), 9, "\"vjp8\": 3")};
   for (const std::string& t : bad) {
     r.seconds(2.1);
     CHECK(loadFileText(*r.inst, "x.vjp8", t, 1) == "malformed");

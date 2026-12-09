@@ -3,6 +3,8 @@
 #include <cstring>
 #include <initializer_list>
 
+#include "files/files.h"
+
 namespace vjp8 {
 
 namespace {
@@ -178,7 +180,7 @@ StateLoad deserializeState(const StateBlob& blob, const Model& current, const Mo
   }
   Reader r(blob.data + 4, n - 8);
   const uint32_t version = r.u16();
-  if (version < kStateVersion) {
+  if (version < 1) {
     out = firstRun;
     return StateLoad::Reset;
   }
@@ -226,6 +228,10 @@ StateLoad deserializeState(const StateBlob& blob, const Model& current, const Mo
   if (!r.ok()) {
     out = firstRun;
     return StateLoad::Reset;
+  }
+  if (version == 1) {  // the VCO-2 RANGE table changed in version 2 (R-E3, §4.6)
+    for (Slot& s : m.bank.slots) migrateVco2RangeV1(s.patch);
+    for (HalfBuffer& h : m.half) migrateVco2RangeV1(h.patch);
   }
   out = m;
   return StateLoad::Ok;

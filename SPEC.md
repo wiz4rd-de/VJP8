@@ -29,7 +29,7 @@ Every engine constant in §7 carries a provenance, and the provenance decides wh
 | Envelopes | two IR3R01 per voice; A 1 ms–6 s (calibration: ATTACK 10 = 6 s), exponential in the time voltage; key follow shortens A, D, R with pitch, with a duty that is linear in the key voltage | attack shape, key-follow amount, D and R maxima (12 s, scaled with the attack) |
 | LFO | one per half; sine, falling saw, square, random; exponential rate over 9.8 octaves, 30 Hz at slider 10 by calibration (0.034–30 Hz); delay time from a differential-pair exponential converter, 4 s at slider 10, 12.5 octaves, the LFO fading in along the delay ramp | delay converter balance (0.68 ms at slider 0), onset threshold, random distribution |
 | Assign, arpeggio | Solo (low-note priority), Unison, Poly 1, Poly 2; Dual / Split / Whole; arpeggio Up / Down / U&D / Random, 1–4 octaves, 1–20 Hz, order as played, up to 8 notes; Hold | details the manual leaves open (unison spread, random algorithm, gate length) |
-| Panel, memory | complete control inventory and legends; 64 patches (11–88), 8 patch presets, 4-digit display; all pots 10 kΩ linear read at 8 bits; nine of them loaded by resistors; depths and levels set through OTA control stages, each a common-base transistor fed through a resistor, with a soft knee near 0.6 V (R-E16) | no firmware table between pot and voltage; the position of the knee; colours not named in the manual |
+| Panel, memory | complete control inventory and legends; 64 patches (11–88), 8 patch presets, 4-digit display; all pots 10 kΩ linear read at 8 bits; nine of them loaded by resistors; depths and levels set through OTA control stages, each a common-base transistor fed through a resistor, with a soft knee near 0.6 V (R-E16) | no firmware table between pot and voltage except VCO-2 RANGE (FW 0418, R-E4); the position of the knee; colours not named in the manual |
 
 The engine is built "exact where Roland is exact, parametric where the record is soft". Every D constant is a single named value in `core/jp/constants.h`, so a later measurement replaces it without touching logic.
 
@@ -156,7 +156,7 @@ A patch is 24 bytes plus 14 switch fields, in panel order from left to right. By
 | W12 | ENV-1 polarity | 0 normal, 1 inverted |
 | W13 | ENV-2 key follow | 0 off, 1 on |
 
-A switch field outside its range is read as 0. The hardware's panel pots are linear and are read, stored and sent to the voice at 8 bits. In VJP8 the byte is the slider's travel: byte/255 is the position x of R-E16, which turns it into the control voltage (the pot stage) and, for depths and levels, into a control current (the control stage). No firmware table is assumed between pot and voltage (D).
+A switch field outside its range is read as 0. The hardware's panel pots are linear and are read, stored and sent to the voice at 8 bits. In VJP8 the byte is the slider's travel: byte/255 is the position x of R-E16, which turns it into the control voltage (the pot stage) and, for depths and levels, into a control current (the control stage). No firmware table is assumed between pot and voltage (D), except for VCO-2 RANGE (B6), which follows the firmware table of R-E4 (FW 0418).
 
 ### 4.2 Patch preset
 
@@ -225,10 +225,12 @@ The Settings overlay shows these plus the split point, MIDI receive channel, omn
 
 | File | Content |
 | --- | --- |
-| `.vjp8` patch | JSON: `{"vjp8":1, "name", "bytes":[24], "switches":{…}}` with the 14 switch fields keyed lfo\_wave, mod\_dest, pwm\_mode, vco1\_range, vco1\_wave, sync, vco2\_mode, vco2\_wave, vcf\_slope, vcf\_env\_sel, vca\_lfo, env1\_kf, env1\_pol, env2\_kf (integer values as §4.1). |
-| `.vjp8bank` | JSON: `{"vjp8":1, "patches":[64 × patch], "presets":[8 × {"key_mode", "lower", "upper"}]}`, each patch as in a `.vjp8` file without the `"vjp8"` key; `key_mode` 0–2 as §4.3; `lower` and `upper` 1–64. |
+| `.vjp8` patch | JSON: `{"vjp8":2, "name", "bytes":[24], "switches":{…}}` with the 14 switch fields keyed lfo\_wave, mod\_dest, pwm\_mode, vco1\_range, vco1\_wave, sync, vco2\_mode, vco2\_wave, vcf\_slope, vcf\_env\_sel, vca\_lfo, env1\_kf, env1\_pol, env2\_kf (integer values as §4.1). |
+| `.vjp8bank` | JSON: `{"vjp8":2, "patches":[64 × patch], "presets":[8 × {"key_mode", "lower", "upper"}]}`, each patch as in a `.vjp8` file without the `"vjp8"` key; `key_mode` 0–2 as §4.3; `lower` and `upper` 1–64. |
 
-**Reading.** Accepted only with `"vjp8": 1`, all keys present, arrays of the exact length and integer values in range (bytes 0–255, switches 0–255 with the §4.1 reading for out-of-range values, slots 1–64, key mode 0–2); names are normalised (§4.4); unknown keys are ignored. Anything else, and any file over 1 MiB, is malformed: `Er` (§5.4) and the bank-manager notice.
+Files with `"vjp8": 1` are read, and each B6 equal to one of the 37 old snap bytes round(s × 255/36) is replaced by the new snap byte of the same s (R-E3); other B6 values are kept. Files are always written as version 2.
+
+**Reading.** Accepted only with `"vjp8": 1` or `2`, all keys present, arrays of the exact length and integer values in range (bytes 0–255, switches 0–255 with the §4.1 reading for out-of-range values, slots 1–64, key mode 0–2); names are normalised (§4.4); unknown keys are ignored. Anything else, and any file over 1 MiB, is malformed: `Er` (§5.4) and the bank-manager notice.
 
 **Export names.** Bank: `VJP8 bank.vjp8bank`. Patch: the panel half's edit-buffer name with characters outside `A–Z a–z 0–9 - _ space` replaced by `_`; empty or only `_` → `patch`; a Windows reserved name (CON, PRN, AUX, NUL, COM1–9, LPT1–9, any case) gets `_` appended.
 
@@ -236,7 +238,7 @@ The Settings overlay shows these plus the split point, MIDI receive channel, omn
 
 State contains the bank, both edit buffers with their names, current slots and EDITED and Manual flags, the last recalled patch preset (or none), the performance settings (§4.3) and the §4.5 settings marked "state". Panel transients (display messages, WRITE armed, split learn, a pending first digit, held notes, Hold-sustained notes, the arpeggio note list) are not saved.
 
-The blob begins with the magic `"VJP8"` and a u16 version (1), and ends with a CRC32 (IEEE 802.3) of everything before it. The field layout is latitude (§14) and documented in `docs/STATE.md`. The version-1 fields form a prefix that later versions only append to. Newer version: load bank, buffers and performance settings, ignore the rest, no message. Bad magic, CRC, truncation or unknown older version: discard, first-run state, display message `rE`. Zero-length blob (a new plugin instance): first-run state, no message.
+The blob begins with the magic `"VJP8"` and a u16 version (2), and ends with a CRC32 (IEEE 802.3) of everything before it. The field layout is latitude (§14) and documented in `docs/STATE.md`. The version-1 fields form a prefix that later versions only append to; version 2 has the same fields, and a version-1 blob is read with the B6 migration of §4.6 (bank and both edit buffers). Newer version: load bank, buffers and performance settings, ignore the rest, no message. Bad magic, CRC, truncation or unknown older version: discard, first-run state, display message `rE`. Zero-length blob (a new plugin instance): first-run state, no message.
 
 ### 4.8 Host parameters (plugin)
 
@@ -307,7 +309,7 @@ Three rows. Boxes are (x, y, w, h); inside each box the controls appear in the o
 
 The row between the two boxes (x 640–1500) is plain panel: there is no on-screen keyboard (§12).
 
-Sliders are 20 × 180 px in row 1 and 20 × 100 px in the performance box, with a tick scale 0–10. Every slider and knob position is its byte: position = byte/255. The VCO-2 RANGE knob snaps to its 37 semitone positions (byte = round(s × 255/36), s = 0…36). Buttons are 24 × 34 px with an LED. Knobs are 40 px rotary. Switches with n positions are vertical slide switches; 4-position rotaries are drawn as rotary selectors.
+Sliders are 20 × 180 px in row 1 and 20 × 100 px in the performance box, with a tick scale 0–10. Every slider and knob position is its byte: position = byte/255. The VCO-2 RANGE knob snaps to its 37 semitone positions, the centre of each firmware zone of R-E3 (0, 11, 17, … 85 … 170 … 243, 255). Buttons are 24 × 34 px with an LED. Knobs are 40 px rotary. Switches with n positions are vertical slide switches; 4-position rotaries are drawn as rotary selectors.
 
 **Button behaviour.**
 
@@ -530,7 +532,7 @@ f  = fi / (1 + τh·fi)          clamped to 0.01 Hz … 0.45 × oversampled rate
 ```
 
 - S, O, τh: the VCO's scale factor, offset in cents and high-frequency time constant (R-E14); P its post-tune offset. With variation 0 they are 1, 0, 0, 0.
-- **Range r.** VCO-1: W3 − 1 octaves (16′ = −1 … 2′ = +2). VCO-2: `(s − 12)/12` with `s = round(B6 × 36/255)` (OM: quantised to semitones; 16′ at byte 0, 8′ at 85, 4′ at 170, 2′ at 255).
+- **Range r.** VCO-1: W3 − 1 octaves (16′ = −1 … 2′ = +2). VCO-2: `(s − 12)/12` with s from the firmware table (FW 0418): s = 0 for B6 ≤ 7; ⌊(B6 − 2)/6⌋ for 8–73; 12 for 74–93; ⌊(B6 − 16)/6⌋ for 94–159; 24 for 160–179; ⌊(B6 − 30)/6⌋ for 180–245; 36 for B6 ≥ 246 (OM: quantised to semitones; 16′ at byte 0, 8′ at 85, 4′ at 170, 2′ at 255).
 - **fine:** VCO-2 only, `clamp((B7s − 128) × 50/127, −50, +50)` cents (OM ±50). **tune:** master tune in cents (§4.3).
 - **bend:** `1500 × (bend VCO sensitivity/255) × lever` cents, for VCO-1 only if its bend switch is on, for VCO-2 only if its switch is on (SN: the calibration reaches ±1 octave below the slider's maximum; the 1500-cent maximum is D).
 - **Modulation m** (octaves), with d1 = 1 if W1 ∈ {0, 1} and d2 = 1 if W1 ∈ {1, 2}, else 0:
@@ -787,7 +789,7 @@ Formats: times under 1 s in ms without decimals, others in s with two decimals; 
 
 **R-D2** Standalone files live in `~/Library/Application Support/VJP8/` (macOS), `%APPDATA%\VJP8\` (Windows) or `~/.config/VJP8/` (Linux), created if missing: `state.bin`, `state.bad` (if any) and `bank.vjp8bank`.
 
-**R-D3** A `.vjp8` or `.vjp8bank` file that VJP8 wrote, imported then exported, is byte-identical; the canonical form is UTF-8, 2-space indent, keys in the order of §4.6 and §4.1, names without trailing spaces, LF line ends, a final newline. Files written by other tools round-trip with identical values.
+**R-D3** A `.vjp8` or `.vjp8bank` file that VJP8 wrote, imported then exported, is byte-identical; the canonical form is UTF-8, 2-space indent, keys in the order of §4.6 and §4.1, names without trailing spaces, LF line ends, a final newline. Files written by other tools round-trip with identical values. Both hold for version-2 files; a version-1 file is written back as version 2 with the B6 migration of §4.6.
 
 **R-D4** File reading as §4.6.
 
@@ -1058,7 +1060,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E3.4 | Variation 100 % | TUNE pressed | One pass runs for all 16 VCOs; the 16 P values equal the next 16 draws of the tune generator × 2 cents; a sounding note is not retriggered |
 | AC-E3.5 | Portamento time 128, mode ON; then UPPER ONLY; then a first note after `prepare()` | Notes 48 then 60 | The key voltage approaches its target exponentially with τ = 55.5 ms ± 3 % (63.2 % of the interval after τ), for both VCOs; in UPPER ONLY voices 1–4 glide and voices 5–8 jump; the first note does not glide; time 0 jumps |
 | AC-E4.1 | Test patch; VCO-1 ranges 16′–2′; notes 36, 60, 96 | VCO-1 fundamental | `440 × 2^((n − 69)/12 + r)` ± 0.5 cent |
-| AC-E4.2 | Source mix 255, VCO-2 saw | B6 = 0, 85, 88, 170, 255; B7 = 0, 1, 128, 255 | Offsets −12, 0, 0, +12, +24 semitones ± 0.5 cent; fine −50, −50, 0, +50 cents ± 0.5 |
+| AC-E4.2 | Source mix 255, VCO-2 saw | B6 = 0, 7, 8, 85, 92, 94, 170, 180, 245, 255; B7 = 0, 1, 128, 255 | Offsets −12, −12, −11, 0, 0, +1, +12, +13, +23, +24 semitones ± 0.5 cent; fine −50, −50, 0, +50 cents ± 0.5 |
 | AC-E4.3 | Test patch | ENV MOD 255 with ENV-1 forced to 1, both polarities; LFO MOD 255 with a square LFO, delay 0; destination VCO-1 / BOTH / VCO-2; bend VCO sensitivity 34 and 255 with lever ±1 and each bend switch; master tune 0, 128, 255 | ±3 octaves ± 3 cents; ±1 octave ± 3 cents; only the selected VCOs move; ±200 and ±1500 cents ± 2 cents on the switched VCOs only; −50, 0, +50 cents ± 0.5 |
 | AC-E4.4 | VCO-2 LOW FREQ, pulse with PWM 0 (a square), range byte 85, sync off, cross mod 128 | VCO-1 pitch observed; notes 36 and 96 | VCO-1 alternates between its own pitch and 3.015 octaves above it, each ± 5 cents; VCO-2 runs at 2.044 Hz ± 0.5 % for both notes |
 | AC-E4.5 | Test patch, square LFO, delay 0 | VCO LFO MOD bytes 0, 38, 51, 56, 128 | Pitch swing of both VCOs 0, ±8.8, ±20.6, ±25.9, ±150.2 cents, each ± 1 cent |
@@ -1141,9 +1143,9 @@ All file and import criteria run with memory protect off unless stated.
 | AC-F14.1 | SPLIT, panel mode LOWER | Program change 9; 67; 100 | Lower slot 10 loads; preset D recalled; ignored |
 | AC-F15.1 | Standalone (test-overridden state directory) and web, protect off | A slider edit and a WRITE, quit within 1 s / reload; a failed standalone write; IndexedDB disabled | `state.bin` holds both and `bank.vjp8bank` equals the saved bank / the same state returns; the failed write leaves the previous `state.bin` intact and shows the status line; the banner shows |
 | AC-D1.1 | Every §4.7 field set to non-default values | `saveState` → `loadState` | All fields equal |
-| AC-D1.2 | Blobs with bad CRC, bad magic, truncated, version 0; a newer-version blob; a zero-length blob | Loaded | First-run state and `rE`; bank, buffers and performance settings loaded, no message; first-run state, no message |
-| AC-D3.1 | A `.vjp8bank` and a `.vjp8` written by VJP8; a hand-written bank with reordered keys | Import then export | Byte-identical; identical values in canonical form |
-| AC-D4.1 | Files of 0 bytes; 1 MiB + 1; `"vjp8": 2`; a missing key; 23 bytes; a byte of 256; a float; a preset slot of 65; a 20-character name; an extra key; a switch value of 9 | Loaded | `Er` for the first eight; name truncated to 12; extra key ignored; the switch is stored as 9 and read as 0 |
+| AC-D1.2 | Blobs with bad CRC, bad magic, truncated, version 0; a newer-version blob; a zero-length blob; a version-1 blob with B6 = 92, 90 and 135 | Loaded | First-run state and `rE`; bank, buffers and performance settings loaded, no message; first-run state, no message; loaded with B6 = 97, 90 and 133, no message |
+| AC-D3.1 | A `.vjp8bank` and a `.vjp8` written by VJP8; a hand-written bank with reordered keys; a version-1 `.vjp8` with B6 = 92, and with B6 = 90 | Import then export | Byte-identical; identical values in canonical form; B6 = 97 and 90, written as `"vjp8": 2` |
+| AC-D4.1 | Files of 0 bytes; 1 MiB + 1; `"vjp8": 3`; a missing key; 23 bytes; a byte of 256; a float; a preset slot of 65; a 20-character name; an extra key; a switch value of 9 | Loaded | `Er` for the first eight; name truncated to 12; extra key ignored; the switch is stored as 9 and read as 0 |
 | AC-D4.2 | Edit-buffer names `BRASS 1`, an empty name, `___`, `con` | Export patch | `BRASS 1.vjp8`, `patch.vjp8`, `patch.vjp8`, `con_.vjp8` |
 | AC-D6.1 | Empty storage | Start | The R-D6 state, including the §4.3 and §4.5 defaults |
 | AC-D7.1 | The default bank | Slots 1–8 play note 60 in WHOLE; presets A–H recalled | Peak > −60 dBFS for each; names and presets as §15.3 |
@@ -1164,7 +1166,7 @@ All file and import criteria run with memory protect off unless stated.
 | AC-K1.1 | Play on | Each mapped key | The R-K1 note, octave, velocity, hold pedal, lever or pad effect occurs; keys 4–8 do nothing |
 | AC-K2.1 | Play on | Key repeat; octave change while held; blur; text focus; play toggled off; Ctrl+A; `isComposing`; Tab; Space; a play key while WRITE is armed | No repeat note-on; the original note is released; all released; all released; all released; no note; no note; focus moves; hold pedal (and Enter activates the focused control); WRITE stays armed |
 | AC-K2.2 | The plugin build | First open | Play is off; M turns it on |
-| AC-U1.1 | Sliders, knobs, VCO-2 RANGE, FINE TUNE, switches, selectors, lever | Drag 20 px, Ctrl-drag 20 px, wheel, Shift-wheel, typing 12 / abc; RANGE typed 7, dragged 10 px; FINE typed 10; switch position click; lever drag 30 px, release outside; a focused slider with Up, Shift+Up, End | +20, +5, +1, +10, clamp 255 / revert; RANGE byte 135 (+7 semitones), +2 positions; FINE byte 153 (+9.8 cents); the switch field; lever +0.5, back to 0; +1, +10, 255 |
+| AC-U1.1 | Sliders, knobs, VCO-2 RANGE, FINE TUNE, switches, selectors, lever | Drag 20 px, Ctrl-drag 20 px, wheel, Shift-wheel, typing 12 / abc; RANGE typed 7, dragged 10 px; FINE typed 10; switch position click; lever drag 30 px, release outside; a focused slider with Up, Shift+Up, End | +20, +5, +1, +10, clamp 255 / revert; RANGE byte 133 (+7 semitones), +2 positions; FINE byte 153 (+9.8 cents); the switch field; lever +0.5, back to 0; +1, +10, 255 |
 | AC-U2.1 | — | Each R-U2 shortcut | Its action occurs and no note sounds |
 | AC-U3.1 | The panel and both overlays | Tab from the first control to the last; axe-core; contrast script over `theme.css` | Every control receives focus once in R-U3 order with a visible ring; no missing names; R-U3 pairs ≥ 4.5:1 |
 | AC-U4.1 | — | Shift+click SPLIT; Shift+click DUAL | Split learn starts; DUAL is selected as by a plain click |

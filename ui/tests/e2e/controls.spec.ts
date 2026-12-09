@@ -69,9 +69,9 @@ test.describe('AC-U1.1 sliders, knobs, switches and the lever', () => {
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('7');
     await page.keyboard.press('Enter');
-    await expect.poll(() => panelByte(page, 6)).toBe(135);  // +7 semitones
+    await expect.poll(() => panelByte(page, 6)).toBe(133);  // +7 semitones
     await drag(page, 'vco2Range', 0, -10);
-    await expect.poll(() => panelByte(page, 6)).toBe(Math.round((21 * 255) / 36));  // +2 positions: +9
+    await expect.poll(() => panelByte(page, 6)).toBe(145);  // +2 positions: +9
     await control(page, 'vco2Fine').dblclick();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('10');

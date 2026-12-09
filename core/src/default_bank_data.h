@@ -6,7 +6,7 @@ namespace vjp8 {
 inline const char* defaultBankText() {
   return
       "{\n"
-      "  \"vjp8\": 1,\n"
+      "  \"vjp8\": 2,\n"
       "  \"patches\": [\n"
       "    {\n"
       "      \"name\": \"INIT\",\n"
@@ -287,7 +287,7 @@ inline const char* defaultBankText() {
       "        0,\n"
       "        0,\n"
       "        137,\n"
-      "        206,\n"
+      "        207,\n"
       "        128,\n"
       "        60,\n"
       "        0,\n"

@@ -8,6 +8,7 @@
 
 #include "files/json.h"
 #include "files/names.h"
+#include "jp/laws.h"
 
 namespace vjp8 {
 
@@ -47,11 +48,10 @@ bool readPatchObject(const JVal& o, Slot& out) {
   return true;
 }
 
-bool parseTop(const std::string& text, JVal& root) {
+bool parseTop(const std::string& text, JVal& root, int& version) {
   if (text.empty() || text.size() > kMaxFileBytes) return false;
   if (!parseJson(text, root) || root.type != JVal::Obj) return false;
-  int version;
-  return intIn(root.get("vjp8"), 1, 1, version);
+  return intIn(root.get("vjp8"), 1, kFileVersion, version);
 }
 
 // ------------------------------------------------------------------ writer
@@ -95,15 +95,27 @@ void writePatchBody(std::string& o, const Slot& s, const std::string& ind) {
 
 }  // namespace
 
+uint8_t migrateVco2RangeV1(uint8_t b6) {
+  for (int s = 0; s <= 36; ++s)
+    if (b6 == (s * 255 + 18) / 36) return static_cast<uint8_t>(law::vco2RangeSnap(s));  // round half up
+  return b6;
+}
+
+void migrateVco2RangeV1(Patch& p) { p.b[B_VCO2_RANGE] = migrateVco2RangeV1(p.b[B_VCO2_RANGE]); }
+
 bool readPatchFile(const std::string& text, Slot& out) {
   JVal root;
-  if (!parseTop(text, root)) return false;
-  return readPatchObject(root, out);
+  int version;
+  if (!parseTop(text, root, version)) return false;
+  if (!readPatchObject(root, out)) return false;
+  if (version == 1) migrateVco2RangeV1(out.patch);
+  return true;
 }
 
 bool readBankFile(const std::string& text, Bank& out) {
   JVal root;
-  if (!parseTop(text, root)) return false;
+  int version;
+  if (!parseTop(text, root, version)) return false;
   const JVal* patches = root.get("patches");
   const JVal* presets = root.get("presets");
   if (!patches || patches->type != JVal::Arr || patches->arr.size() != kNumSlots) return false;
@@ -119,19 +131,21 @@ bool readBankFile(const std::string& text, Bank& out) {
       return false;
     b->presets[i] = Preset{static_cast<uint8_t>(km), static_cast<uint8_t>(lo), static_cast<uint8_t>(up)};
   }
+  if (version == 1)
+    for (Slot& s : b->slots) migrateVco2RangeV1(s.patch);
   out = *b;
   return true;
 }
 
 std::string writePatchFile(const Slot& slot) {
-  std::string o = "{\n  \"vjp8\": 1,\n";
+  std::string o = "{\n  \"vjp8\": " + std::to_string(kFileVersion) + ",\n";
   writePatchBody(o, slot, "  ");
   o += "}\n";
   return o;
 }
 
 std::string writeBankFile(const Bank& bank) {
-  std::string o = "{\n  \"vjp8\": 1,\n  \"patches\": [\n";
+  std::string o = "{\n  \"vjp8\": " + std::to_string(kFileVersion) + ",\n  \"patches\": [\n";
   for (int i = 0; i < kNumSlots; ++i) {
     o += "    {\n";
     writePatchBody(o, bank.slots[i], "      ");

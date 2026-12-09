@@ -8,6 +8,13 @@
 namespace vjp8 {
 
 constexpr size_t kMaxFileBytes = 1u << 20;  // a larger file is malformed (§4.6)
+constexpr int kFileVersion = 2;              // "vjp8" of the files written; version 1 is read and migrated (§4.6)
+
+// Version-1 files and state (§4.6, §4.7): a B6 equal to one of the 37 old snap bytes
+// round(s x 255/36) becomes the snap byte of the same step s under the firmware table (R-E3);
+// other bytes are kept.
+uint8_t migrateVco2RangeV1(uint8_t b6);
+void migrateVco2RangeV1(Patch& p);
 
 extern const char* const kSwitchKeys[kNumSwitches];
 
