@@ -67,9 +67,23 @@ export function sendTyped(b: Binding, text: string) {
   else if (b.k === 'perf') void send({ t: 'typed', ctl: b.key, text });
 }
 
-// VCO-2 RANGE snaps to its 37 semitone positions (§5.2).
-export const rangeByte = (s: number) => Math.round((s * 255) / 36);
-export const rangePos = (byte: number) => Math.floor((byte * 36) / 255 + 0.5);
+// VCO-2 RANGE snaps to its 37 semitone positions (§5.2): the centre of each zone of the firmware
+// table (R-E3, FW 0418), the footage bytes at the octaves.
+export const RANGE_SNAP = [
+  0, 11, 17, 23, 29, 35, 41, 47, 53, 59, 65, 71, 85, 97, 103, 109, 115, 121, 127, 133, 139, 145, 151, 157,
+  170, 183, 189, 195, 201, 207, 213, 219, 225, 231, 237, 243, 255,
+];
+export const rangeByte = (s: number) => RANGE_SNAP[Math.max(0, Math.min(36, Math.round(s)))];
+// The semitone step of a byte (core/jp/laws.h vco2RangeStep).
+export function rangePos(byte: number): number {
+  const hi = [7, 93, 179, 255], lo = [0, 74, 160, 246];
+  for (let o = 0; o < 4; o++) {
+    if (byte > hi[o]) continue;
+    if (byte >= lo[o]) return 12 * o;
+    return 12 * (o - 1) + 1 + Math.floor((byte - hi[o - 1] - 1) / 6);
+  }
+  return 36;
+}
 
 // The tooltip follows the value while the pointer rests on the control (R-P4).
 class Tip {

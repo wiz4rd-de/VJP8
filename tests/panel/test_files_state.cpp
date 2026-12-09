@@ -1,12 +1,14 @@
 // Files (§4.6, R-D3, R-D4), names (§4.4), state (§4.7, R-D1, R-D6), bank-manager commands (F-13).
 #include <catch_amalgamated.hpp>
 
+#include <cmath>
 #include <cstring>
 #include <memory>
 
 #include "files/files.h"
 #include "files/names.h"
 #include "files/state.h"
+#include "jp/laws.h"
 #include "src/snapshot.h"
 #include "support/rig.h"
 
@@ -120,7 +122,7 @@ TEST_CASE("AC-D1.2 corrupt, newer and empty blobs", "[state][D1]") {
     StateBlob nb;
     std::memcpy(nb.data, good.data, good.size - 4);
     nb.size = good.size - 4;
-    nb.data[4] = 2;  // version 2
+    nb.data[4] = 3;  // version 3
     for (int i = 0; i < 6; ++i) nb.data[nb.size++] = 0xAB;  // fields a later version appends
     const uint32_t c = crc32(nb.data, nb.size);
     std::memcpy(nb.data + nb.size, &c, 4);
@@ -219,7 +221,7 @@ TEST_CASE("AC-D3.1 canonical files round-trip", "[files][D3]") {
   CHECK(writePatchFile(s2) == patchText);
   CHECK(patchText.back() == '\n');
   CHECK(patchText.find('\r') == std::string::npos);
-  CHECK(patchText.substr(0, 18) == "{\n  \"vjp8\": 1,\n  \"");
+  CHECK(patchText.substr(0, 18) == "{\n  \"vjp8\": 2,\n  \"");
   // A hand-written bank with reordered keys at every level: identical values in canonical form.
   std::unique_ptr<Bank> want(new Bank(defaultBank()));
   want->slots[9] = slotOf("HAND", 42);
@@ -241,10 +243,79 @@ TEST_CASE("AC-D3.1 canonical files round-trip", "[files][D3]") {
     for (int k = 0; k < kNumBytes; ++k) hand += std::string(k ? "," : "") + std::to_string(sl.patch.b[k]);
     hand += std::string("],\"name\":\"") + sl.name.c + "\"}";
   }
-  hand += "],\"vjp8\":1}";
+  hand += "],\"vjp8\":2}";
   std::unique_ptr<Bank> got(new Bank);
   REQUIRE(readBankFile(hand, *got));
   CHECK(writeBankFile(*got) == writeBankFile(*want));
+}
+
+TEST_CASE("AC-D3.1 version-1 files migrate VCO-2 RANGE", "[files][D3]") {
+  // §4.6: B6 on one of the 37 old snap bytes round(s x 255/36) takes the new snap byte of the same s.
+  auto v1 = [](const std::string& v2text) {
+    std::string t = v2text;
+    t.replace(t.find("\"vjp8\": 2"), 9, "\"vjp8\": 1");
+    return t;
+  };
+  Slot s = slotOf("OLD", 10);
+  s.patch.b[B_VCO2_RANGE] = 92;  // 13 semitones in version 1
+  Slot got;
+  REQUIRE(readPatchFile(v1(writePatchFile(s)), got));
+  CHECK(got.patch.b[B_VCO2_RANGE] == 97);
+  CHECK(law::vco2RangeStep(97) == 13);
+  const std::string out = writePatchFile(got);
+  CHECK(out.substr(0, 18) == "{\n  \"vjp8\": 2,\n  \"");
+  Slot again;
+  REQUIRE(readPatchFile(out, again));
+  CHECK(again.patch.b[B_VCO2_RANGE] == 97);
+  CHECK(writePatchFile(again) == out);
+  // An unmigrated byte is kept; a version-2 file is not migrated.
+  s.patch.b[B_VCO2_RANGE] = 90;
+  REQUIRE(readPatchFile(v1(writePatchFile(s)), got));
+  CHECK(got.patch.b[B_VCO2_RANGE] == 90);
+  s.patch.b[B_VCO2_RANGE] = 92;
+  REQUIRE(readPatchFile(writePatchFile(s), got));
+  CHECK(got.patch.b[B_VCO2_RANGE] == 92);
+  // Every old snap byte keeps its semitone.
+  for (int st = 0; st <= 36; ++st) {
+    const int old = static_cast<int>(std::floor(st * 255.0 / 36.0 + 0.5));
+    INFO("step " << st << " old byte " << old);
+    CHECK(migrateVco2RangeV1(static_cast<uint8_t>(old)) == law::vco2RangeSnap(st));
+  }
+  // A version-1 bank migrates every slot.
+  std::unique_ptr<Bank> b(new Bank(defaultBank()));
+  b->slots[20].patch.b[B_VCO2_RANGE] = 92;
+  b->slots[21].patch.b[B_VCO2_RANGE] = 90;
+  b->slots[22].patch.b[B_VCO2_RANGE] = 205;  // old 29 semitones
+  std::unique_ptr<Bank> gb(new Bank);
+  REQUIRE(readBankFile(v1(writeBankFile(*b)), *gb));
+  CHECK(gb->slots[20].patch.b[B_VCO2_RANGE] == 97);
+  CHECK(gb->slots[21].patch.b[B_VCO2_RANGE] == 90);
+  CHECK(gb->slots[22].patch.b[B_VCO2_RANGE] == 207);
+  CHECK(writeBankFile(*gb).substr(0, 18) == "{\n  \"vjp8\": 2,\n  \"");
+}
+
+TEST_CASE("AC-D1.2 a version-1 state migrates VCO-2 RANGE", "[state][D1]") {
+  Model m = nonDefault();
+  m.bank.slots[30].patch.b[B_VCO2_RANGE] = 92;
+  m.bank.slots[31].patch.b[B_VCO2_RANGE] = 90;
+  m.half[kUpper].patch.b[B_VCO2_RANGE] = 135;  // old +7
+  m.half[kLower].patch.b[B_VCO2_RANGE] = 0;
+  StateBlob blob;
+  serializeState(m, blob);
+  CHECK((blob.data[4] | (blob.data[5] << 8)) == 2);
+  blob.data[4] = 1;
+  blob.data[5] = 0;
+  const uint32_t c = crc32(blob.data, blob.size - 4);
+  std::memcpy(blob.data + blob.size - 4, &c, 4);  // little-endian
+  Rig r(48000.0);
+  REQUIRE(r.inst->loadState(blob));
+  const Model got = loadedModel(r);
+  CHECK(got.bank.slots[30].patch.b[B_VCO2_RANGE] == 97);
+  CHECK(got.bank.slots[31].patch.b[B_VCO2_RANGE] == 90);
+  CHECK(got.half[kUpper].patch.b[B_VCO2_RANGE] == 133);
+  CHECK(got.half[kLower].patch.b[B_VCO2_RANGE] == 0);
+  CHECK(got.zoom == m.zoom);
+  CHECK(r.display().find("rE") == std::string::npos);
 }
 
 TEST_CASE("AC-D4.1 malformed files and the reading rules", "[files][D4]") {
@@ -257,7 +328,8 @@ TEST_CASE("AC-D4.1 malformed files and the reading rules", "[files][D4]") {
   };
   CHECK(bad(""));                                                           // 0 bytes
   CHECK(bad(good + std::string((1u << 20) + 1 - good.size(), ' ')));         // 1 MiB + 1
-  CHECK(bad(std::string(good).replace(good.find("\"vjp8\": 1"), 9, "\"vjp8\": 2")));
+  CHECK(bad(std::string(good).replace(good.find("\"vjp8\": 2"), 9, "\"vjp8\": 3")));
+  CHECK(bad(std::string(good).replace(good.find("\"vjp8\": 2"), 9, "\"vjp8\": 0")));
   {
     std::string t = good;
     const auto a = t.find("    \"lfo_wave\": 0,\n");

@@ -103,7 +103,7 @@ const char* const kSwitchNames[kNumSwitches][4] = {
 std::string valueText(Ctl c, int b) {
   const int i = static_cast<int>(c);
   if (i == B_VCO2_RANGE) {
-    const int s = roundInt(b * 36.0 / 255.0) - 12;
+    const int s = law::vco2RangeStep(b) - 12;
     return s > 0 ? "+" + std::to_string(s) : std::to_string(s);
   }
   if (i == B_VCO2_FINE || c == Ctl::Tune) return signedFixed(fineCents(b), 1);
@@ -136,7 +136,7 @@ std::string engineText(Ctl c, int b) {
     case B_PWM: return pct(law::pwmDuty(pv));
     case B_XMOD: return oct(2.0 * law::xmodOct(pv));  // octaves per 10 V of VCO-2 (R-P4)
     case B_VCO2_RANGE: {
-      const int s = roundInt(b * 36.0 / 255.0) - 12;
+      const int s = law::vco2RangeStep(b) - 12;
       if (s == -12) return "16'";
       if (s == 0) return "8'";
       if (s == 12) return "4'";
@@ -191,7 +191,7 @@ int parseTyped(Ctl c, const std::string& raw) {
   if (i == B_VCO2_RANGE) {
     int s = roundInt(v);
     s = s < -12 ? -12 : (s > 24 ? 24 : s);
-    return roundInt((s + 12) * 255.0 / 36.0);
+    return law::vco2RangeSnap(s + 12);
   }
   if (i == B_VCO2_FINE || c == Ctl::Tune) {
     // the byte whose cents are nearest to the typed value

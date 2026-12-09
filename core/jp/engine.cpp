@@ -238,7 +238,6 @@ void Engine::noteOn(int vi, int kn, double velGain) {
   v.kn = kn;
   v.vel = velGain;
   v.gate = true;
-  v.damped = false;
   if (!v.started) {
     v.started = true;
     v.firstPending = true;
@@ -248,6 +247,8 @@ void Engine::noteOn(int vi, int kn, double velGain) {
 
 void Engine::setPitch(int vi, int kn) { voices[vi].kn = kn; }
 
+void Engine::setVelocity(int vi, double velGain) { voices[vi].vel = velGain; }
+
 void Engine::gateOff(int vi) {
   Voice& v = voices[vi];
   if (!v.gate) return;
@@ -255,8 +256,6 @@ void Engine::gateOff(int vi) {
   for (Env& e : v.env)
     if (e.stage != Env::Idle) e.stage = Env::Release;
 }
-
-void Engine::setDamped(int vi, bool d) { voices[vi].damped = d; }
 
 void Engine::allSoundOff() {
   for (Voice& v : voices)
@@ -508,8 +507,7 @@ void Engine::updateEnvCoefficients(Voice& v, const Patch& p, const HalfDsp& hd) 
     const double mul = (kf ? kfMul : 1.0) * e.timeDev;
     const double ta = L.envA[i] * mul;
     const double td = L.envD[i] * mul;
-    double tr = L.envR[i] * mul;
-    if (v.damped) tr = k::kEnvDampedRelease;
+    const double tr = L.envR[i] * mul;
     e.cA = 1.0 - fm::exp(-1.0 / ((ta / kLn3) * fs));
     e.cD = 1.0 - fm::exp(-1.0 / ((td / k::kEnvTimeConstants) * fs));
     e.cR = 1.0 - fm::exp(-1.0 / ((tr / k::kEnvTimeConstants) * fs));

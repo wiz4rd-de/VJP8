@@ -47,6 +47,10 @@ constexpr double kPortaTauRatio = 750.0;         // tau_p = kPortaTauMin * ratio
 // ---------------------------------------------------------------- VCO (R-E4, R-E5)
 constexpr double kVcoRefVolts = 3.75;            // x = (Vv - 3.75) + ... ; Kn 33 (A, 440 Hz at 8') (SN: 1 V/oct, lowest key 1 V)
 constexpr double kLowFreqVolts = -7.75;          // LOW FREQ replaces (Vv - 3.75): 2.04 Hz at 8' (D)
+constexpr int kVco2RangeCounts = 6;              // VCO-2 RANGE: pot counts per semitone between the octaves (FW 0418, table at 042C)
+constexpr int kVco2RangeOctLo[4] = {0, 74, 160, 246};    // first byte of the dead zone at 16', 8', 4', 2' (FW 042C)
+constexpr int kVco2RangeOctHi[4] = {7, 93, 179, 255};    // last byte of each dead zone (FW 042C)
+constexpr int kVco2RangeOctByte[4] = {0, 85, 170, 255};  // knob snap byte of 16', 8', 4', 2' (OM)
 constexpr double kFineCents = 50.0;              // VCO-2 fine +/-50 cents (OM)
 constexpr double kBendVcoMaxCents = 1500.0;      // bend VCO at sensitivity 255 (D)
 constexpr double kVcoLfoModOct = 1.0;            // full VCO LFO MOD: +/-1 oct (2-octave swing) (SN)
@@ -100,7 +104,6 @@ constexpr double kEnvDecayRatio = 12000.0;      // 1 ms ... 12 s (D: scaled with
 constexpr double kEnvAttackTarget = 1.5;         // attack charges toward 1.5, ends at 1.0 (D, IR3R01 model of VJN6)
 constexpr double kEnvTimeConstants = 5.0;        // a slider time is five time constants (D)
 constexpr double kEnvKeyFollowSemis = 60.0;      // times x 1/(1 + (nk - 36)/60): halved at the top key (D)
-constexpr double kEnvDampedRelease = 0.001;      // s, POLY 2 damped release (D)
 constexpr double kFreeLevel = 0.001;             // a voice is free when ENV-2 < 0.001 with the gate off (spec)
 
 // ---------------------------------------------------------------- LFO (R-E11)
@@ -118,10 +121,13 @@ constexpr double kPadRisePotOhm = 500000.0;      // rise-time pot, audio taper (
 constexpr double kPadRiseFarad = 2.2e-6;         // (SCH: C5)
 constexpr double kPadTaperBase = 32.11;          // audio taper A(x) = (b^x - 1)/(b - 1): 15 % at the centre (D)
 
+// ---------------------------------------------------------------- assignment (R-A2)
+constexpr double kPoly2SettleSec = 0.008;        // s, POLY 2 chord settle: 8 keyboard scans (FW 110D; scan period D)
+
 // ---------------------------------------------------------------- arpeggio (R-A4)
 constexpr double kArpRateRatio = 20.0;           // f = 20^(rate/255) steps/s (SN: 1-20 Hz; law D)
-constexpr double kArpGate = 0.5;                 // key-up half a step later (D)
-constexpr int kArpMaxNotes = 8;                  // (OM)
+constexpr int kArpTopKn = 60;                     // Kn of the top key (MIDI 96): no transposed step above it (FW 1628)
+constexpr int kArpRandomDraws = 256;              // RANDOM: redraws per step before octave 0 is taken (R-A4, §9.4: bounds render(); (3/4)^256 at range 4)
 
 // ---------------------------------------------------------------- voice variation (R-E14), full deviations (D)
 constexpr double kVarScale = 0.001;              // S = 1 +/- 0.1 %

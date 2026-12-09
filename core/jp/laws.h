@@ -91,7 +91,26 @@ inline double xmodOct(double b) {  // per 5 V of VCO-2
 inline double xmodLevel(int wave2, double w2) { return wave2 == 1 || wave2 == 2 ? w2 + 1.0 : w2; }
 inline double pwmDutySpan(double b) { return k::kPwmDutySpan * ota(b / 255.0); }    // duty above the centre at cv = g(b/255)
 inline double pwmDuty(double b) { return k::kPwmDutyCentre + pwmDutySpan(b); }   // MANUAL duty, no deviation
-inline double vco2RangeSemis(double b) { return fm::roundHalfUp(b * 36.0 / 255.0) - 12.0; }
+// VCO-2 RANGE (R-E3, FW 0418): the knob's semitone step s = 0..36 for byte b. Dead zones at the
+// octaves, one step per kVco2RangeCounts counts between them.
+inline int vco2RangeStep(int b) {
+  b = b < 0 ? 0 : (b > 255 ? 255 : b);
+  for (int o = 0; o < 4; ++o) {
+    if (b > k::kVco2RangeOctHi[o]) continue;
+    if (b >= k::kVco2RangeOctLo[o]) return 12 * o;
+    return 12 * (o - 1) + 1 + (b - k::kVco2RangeOctHi[o - 1] - 1) / k::kVco2RangeCounts;
+  }
+  return 36;
+}
+// The knob's snap byte of step s (§5.2): the footage bytes at the octaves, else the centre of the
+// step's zone (rounded up).
+inline int vco2RangeSnap(int s) {
+  s = s < 0 ? 0 : (s > 36 ? 36 : s);
+  const int o = s / 12, n = s % 12;
+  if (n == 0) return k::kVco2RangeOctByte[o];
+  return k::kVco2RangeOctHi[o] + 1 + (n - 1) * k::kVco2RangeCounts + k::kVco2RangeCounts / 2;
+}
+inline double vco2RangeSemis(double b) { return vco2RangeStep(static_cast<int>(fm::roundHalfUp(b))) - 12.0; }
 inline double fineCents(double b) { return clamp((b - 128.0) * k::kFineCents / 127.0, -k::kFineCents, k::kFineCents); }
 
 // ---------------------------------------------------------------- mixer, HPF (R-E6, R-E7)

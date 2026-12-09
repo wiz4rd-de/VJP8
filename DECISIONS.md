@@ -496,3 +496,63 @@ The four VCF stages of a voice pair (stage outputs, `tanhOverX` linearisation fa
 ## D-099 0.1.2 ready after the performance pass (§15.1)
 
 `VERSION` and the places that repeat it are raised to 0.1.2. The performance pass (tracking issue #119) is merged into `develop` without a change to any output sample; the full local gate and both benchmarks ran on `develop` (native 14.21 %, WASM 15.03 % on the Linux machine, before the pass 23.88 % native, 25.14 % WASM). The release pull request into `main` comes from `release/0.1.2` (D-087) on the owner's go.
+
+## D-100 Releases are pull requests from `develop`; `develop` is cut again from each release (§15.1; replaces D-087's release branch)
+
+A squash merge into `main` gives `main` a commit that `develop` lacks, so a long-lived `develop` makes the next pull request from `develop` into `main` conflict (0.1.1, PR #114); D-087 worked around it with a `release/<VERSION>` branch cut from `main` carrying `develop`'s files. The owner chose instead (Dec 8, 2026) that `develop` does not carry on past a release: the release is a plain pull request from `develop` into `main`, opened when nothing else is open into `develop`, squash-merged once CI's full matrix is green, and the Release workflow's `develop` job then cuts `develop` again from the released commit (GitHub has usually deleted it already, as `delete_branch_on_merge` is on; if it still exists with files other than the release's, the job fails rather than lose them). The next release pull request's merge base is then the last release. Squash merges and `main`'s linear history stay (D-087, D-088); CI runs only on the release pull request. Local clones follow with `git fetch --prune && git checkout -B develop origin/develop`. For 0.1.2, `develop` was brought up to the release once by merging `main` into it (bf0515d, no file changes).
+
+## D-101 Firmware review filed; provenance tag FW (preface, §15.4, §15.5)
+
+The v3.2 firmware was disassembled and reviewed against §7.2 (docs/fw-review-2026-12-06.md). New provenance tag FW. Preface correction 2 now says the 0-96 key-CV span serves the footage ranges (SN p.50, FW 060E), not arpeggio transposition. The §15.4 row on a firmware pot table is replaced by a SOLO-priority check. Docs only; no behaviour change.
+
+## D-102 Keys that find no voice wait (R-A2, §8, AC-A2.1, AC-A2.3)
+
+FW 128F rebuilds the assignment from the keys that are down on every scan, so a key that found no free voice takes the next voice that frees while it is still held. POLY 1, POLY 2 and UNISON now keep such keys waiting instead of ignoring them with their note-off; the lowest waiting key goes first. Waiting keys count as down for duplicates and become stale under F-8.
+
+## D-103 POLY 1 takes the voice released longest ago (R-A2, R-A3, AC-A2.1, AC-A3.1)
+
+FW 11C1 and 12C8 keep released voices in a FIFO queue and take its head. R-A2 step 2 now uses the time a voice's key went up instead of its gate-on time; never-used voices still come first in index order. The same-key rule of step 1 stays (OM): in the firmware it depends on an unidentified input, port C5 bit 7.
+
+## D-104 POLY 2 from the firmware: fixed voice order, natural releases, chord settle (R-A2, R-E10, AC-A2.2)
+
+FW 12E7 takes the highest voice whose key is up; a reused voice restarts from its level and the others release naturally. The damped release (kEnvDampedRelease, D) is removed: the CPU only drives the gates. Keys within kPoly2SettleSec = 8 ms (D: 8 keyboard scans, FW 110D) are redistributed in pitch order, lowest key on the highest voice, without new gate-ons. Listed in §15.4.
+
+Whether a key joins a burst depends only on the time since the burst's first key-down. A waiting key that takes a freed voice inside an open window joins the burst; since its voice follows a key-up, it never opens one. A key moved by the settle takes its note-on velocity to its new voice (R-E9), also without a gate-on.
+
+## D-105 SOLO from the firmware: the sounding key keeps the voice (R-A2, AC-A2.4)
+
+FW 128F gives SOLO's single slot to a new key only when the slot is free; on the sounding key's key-up the lowest key still down takes it without a retrigger (FW 13D0). R-A2 follows the firmware against the OM's "low-note priority" (owner's decision, Dec 6, 2026); §15.4 keeps a hardware check.
+
+## D-106 UNISON in power-of-two groups (R-A2, AC-A2.3)
+
+FW 1239 sizes UNISON to the smallest power of two covering the keys down (capped at N) and FW 13B6 maps voice i to group i mod g; empty groups are silent and g shrinks only when every key is up. Replaces the i mod k spread.
+
+## D-107 Arpeggio note list from the voice slots (R-A4, AC-A4.1, AC-A4.3)
+
+FW 1606 and 15E4 play the arpeggio pool's voice slots, highest first. The list now has N slots (8 in WHOLE, 4 in SPLIT and DUAL), filled by the assign mode's slot rule; a refill takes the released key's position; under Hold a new key replaces one held note (FW 12E7), not the whole list. Further keys wait (step 02).
+
+Slot rule per assign mode: POLY 2 the highest slot whose key is up, with the chord settle of D-104 over the slots; POLY 1 the release queue of D-103 over the slots (a slot that last held the same note, then the slot whose key went up longest ago). UNISON and SOLO keep the former list: key-down order, a key-up closes the gap, and under Hold the first key-down after all keys are up replaces the list, as R-A3 does for their voices. `kArpMaxNotes` is removed; N is the pool's voice count.
+
+## D-108 Arpeggio steps on the next voice in turn, full-step gate (R-A4, AC-A4.2, AC-A4.3)
+
+FW 150C writes each step to the next voice of the pool, highest first; FW 163E gates the previous step off at the next step. kArpGate (0.5, D) is removed. In DUAL a step plays voices v and v + 4. Earlier steps staying gated under Hold (FW 163E, medium confidence) is not modelled.
+
+## D-109 Arpeggio transposition stays on the keyboard (R-A4, AC-A4.1)
+
+FW 1628 rejects a transposed entry above key 60 (MIDI 96): UP restarts, U&D turns, DOWN and RANDOM skip. The Kn 108 clamp is removed. Notes at octave 0 are never rejected.
+
+## D-110 Free-running arpeggio clock (R-A4, AC-A4.2)
+
+FW 1172 steps on the rising edge of a hardware clock that never restarts on a key-down. The INT phase now runs while the list is empty, and a new list waits for the next tick. The rate law stays D; EXT and RANDOM are unchanged (RANDOM's distribution already matches FW 15A9).
+
+## D-111 VCO-2 RANGE through the firmware table; file format 2 (R-E3, §4.6, §5.2, AC-E4.2)
+
+FW 0418 maps the RANGE pot to 0-36 semitones in 6-count steps with dead zones at the octaves. vco2RangeSemis follows it, the knob snaps to the zone centres, files move to "vjp8": 2 and state to version 2; version-1 files and states map the 37 old snap bytes to the new ones for the same semitone.
+
+## D-112 A changelog, one section per release (docs)
+
+The owner wants a `CHANGELOG.md` covering every release: what 0.1.0 offered and what changed in each release after it. It sits at the repository root, newest release first, and leaves the details to `REPORT.md` and the reasons to `DECISIONS.md`. Unreleased work on `develop` stays in a section at the top, which the release pull request renames to the version and its date. The section is also the GitHub release's notes, which used to read only "VJP8 <version>": `tools/ci/release_notes.sh` prints it, CI's tag job runs it on pull requests into `main` (so a release without a dated section fails before the merge), and the Release workflow passes its output to `gh release create --notes-file`. `CLAUDE.md` and README say so.
+
+## D-113 Version 0.2.0 (§9.3, §15.1)
+
+`VERSION` and the places that repeat it (`core/src/version.cpp`, `plugin/CMakeLists.txt`, SPEC §9.3's plugin block, `ui/package.json` and its lock file, the user guide's footer, now also naming spec v1.6) are raised to 0.2.0 for the firmware pass (tracking issue #82, D-101 to D-111). The firmware pass changes the file and state format to version 2, so it is a minor release rather than a patch. `CHANGELOG.md`'s 0.2.0 section is dated, so it becomes the release notes (D-112). The release pull request from `develop` into `main` is opened on the owner's go (Dec 9, 2026).

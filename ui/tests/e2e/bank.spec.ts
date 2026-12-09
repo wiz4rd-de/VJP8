@@ -18,7 +18,7 @@ function patchFile(name: string, cutoff: number): string {
   const bytes = [128, 0, 0, 0, 0, 0, 85, 128, 0, 0, cutoff, 0, 0, 0, 0, 255, 0, 0, 255, 0, 0, 0, 255, 0];
   const sw = { lfo_wave: 0, mod_dest: 1, pwm_mode: 1, vco1_range: 1, vco1_wave: 1, sync: 0, vco2_mode: 0, vco2_wave: 1,
     vcf_slope: 1, vcf_env_sel: 0, vca_lfo: 0, env1_kf: 0, env1_pol: 0, env2_kf: 0 };
-  return JSON.stringify({ vjp8: 1, name, bytes, switches: sw }, null, 2) + '\n';
+  return JSON.stringify({ vjp8: 2, name, bytes, switches: sw }, null, 2) + '\n';
 }
 
 async function chooseFile(page: Page, open: () => Promise<void>, name: string, text: string | null) {
@@ -196,7 +196,7 @@ test('AC-D4.1 malformed files show Er through the load path', async ({ page }) =
   const cases: [string, string][] = [
     ['empty.vjp8', ''],
     ['big.vjp8', good + ' '.repeat(1 << 20)],
-    ['v2.vjp8', good.replace('"vjp8": 1', '"vjp8": 2')],
+    ['v3.vjp8', good.replace('"vjp8": 2', '"vjp8": 3')],
     ['missing.vjp8', good.replace('"lfo_wave": 0,', '')],
     ['short.vjp8', good.replace('\n    10,', '')],
     ['byte256.vjp8', good.replace('\n    10,', '\n    256,')],

@@ -141,7 +141,7 @@ TEST_CASE("AC-M1.3 all sound off, all notes off, channel change", "[midi][M1]") 
     r.midi({0x90, 72, 100});  // Upper: a held key
     r.seconds(0.2);
     REQUIRE(r.core->assigner.arpListLength() == 2);
-    REQUIRE(r.eng->voices[0].gate);
+    REQUIRE(r.eng->voices[3].gate);  // POLY 2: the Upper pool's highest voice
     if (which == 0) r.midi({0xB0, 120, 0});
     else if (which == 1) r.midi({0xB0, 123, 0});
     else r.cmdPerf(PerfId::MidiChannel, 5);
@@ -151,7 +151,7 @@ TEST_CASE("AC-M1.3 all sound off, all notes off, channel change", "[midi][M1]") 
     if (which == 0) {
       for (const Voice& v : r.eng->voices) CHECK(std::fabs(v.env[1].e) < 1e-15);  // silence at once
     } else {
-      CHECK(r.eng->voices[0].env[1].stage == Env::Release);
+      CHECK(r.eng->voices[3].env[1].stage == Env::Release);
     }
     CHECK(r.core->assigner.arpListLength() == 0);
     CHECK(!r.core->assigner.pedalDown());
