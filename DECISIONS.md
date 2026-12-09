@@ -586,3 +586,7 @@ The owner confirmed these readings of 0.2.0 as implemented (decision E on #158, 
 ## D-118 UNISON under Hold: a full list gives a held key's group to a new or waiting key (R-A3, AC-A3.2)
 
 Owner's decision A on #158 (Dec 9, 2026). With the list full under Hold, a key-down (new, or waiting when a list key goes up) takes the list place and group of the list key that went up longest ago, and that group retriggers from its level, as POLY takes a held voice. It waits only while every list key is down. The first key-down after all keys are up still replaces the list. The firmware review did not trace UNISON under Hold, so R-A3's UNISON and SOLO rules are D, not FW. The arpeggio's UNISON list (D-107) is unchanged. No golden render uses Hold.
+
+## D-119 Under Hold, a re-pressed list key keeps its entry (R-A3, AC-A3.2)
+
+Owner's decision B on #158 (Dec 9, 2026). In UNISON and SOLO, a key of the list pressed again while its key is up and another list key is down is set down again in its place, with its new velocity; no second entry is made. In UNISON its group retriggers from its level (0.2.0 gave the key a second group, and the larger g left groups without a key, so voices went silent); in SOLO the voice is unchanged. When every list key is up, the replace-all rule of R-A3 comes first. D.

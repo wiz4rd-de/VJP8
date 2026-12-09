@@ -794,8 +794,9 @@ TEST_CASE("AC-A3.2 UNISON under Hold with a full list", "[assign][A3]") {
   h.render(1);
   CHECK(play(h, 0, 8) == std::vector<int>(8, 43));
   CHECK(attacks(h, 0, 8) == std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7});
-  // A held key pressed again takes the group of the key that went up longest ago, with a gate-on;
-  // its key-up then counts, so the next key-down after all keys are up replaces the list.
+  // A held key pressed again while another list key is down is set down again in its own place:
+  // only its own group retriggers, even with a full list where 60 went up longer ago; its key-up
+  // then counts, so the next key-down after all keys are up replaces the list.
   Rig d(48000.0);
   d.cmdPerf(PerfId::Assign, AM_UNISON);
   d.setB(B_ENV2_A, 128);
@@ -807,14 +808,68 @@ TEST_CASE("AC-A3.2 UNISON under Hold with a full list", "[assign][A3]") {
   d.keyOff(62);
   d.key(62);
   d.render(1);
-  CHECK(play(d, 0, 8) == std::vector<int>{26, 26, 29, 28, 36, 35, 33, 31});
-  CHECK(attacks(d, 0, 8) == std::vector<int>{0});
+  CHECK(play(d, 0, 8) == std::vector<int>{24, 26, 29, 28, 36, 35, 33, 31});
+  CHECK(attacks(d, 0, 8) == std::vector<int>{1});
   for (int n : {62, 64, 65, 67, 69, 71, 72}) d.keyOff(n);
   settle(d);
   CHECK(d.gated().size() == 8);
   d.key(79);
   settle(d);
   CHECK(play(d, 0, 8) == std::vector<int>(8, 43));
+  // UNISON: 60 and 64 held, 60 released and pressed again. 60 keeps its one entry, so g stays 2:
+  // 60's voices retrigger and 64's sound on; a second entry would make g = 4 and silence voices.
+  Rig u(48000.0);
+  u.cmdPerf(PerfId::Assign, AM_UNISON);
+  u.setB(B_ENV2_A, 128);
+  u.setB(B_ENV2_S, 128);
+  u.cmdPerf(PerfId::HoldLower, 1);
+  u.key(60);
+  u.key(64);
+  settle(u);
+  u.seconds(1.0);
+  CHECK(play(u, 0, 8) == std::vector<int>{24, 28, 24, 28, 24, 28, 24, 28});
+  u.keyOff(60);
+  settle(u);
+  u.seconds(1.0);
+  CHECK(play(u, 0, 8) == std::vector<int>{24, 28, 24, 28, 24, 28, 24, 28});
+  CHECK(attacks(u, 0, 8).empty());
+  u.key(60);
+  u.render(1);
+  CHECK(play(u, 0, 8) == std::vector<int>{24, 28, 24, 28, 24, 28, 24, 28});
+  CHECK(attacks(u, 0, 8) == std::vector<int>{0, 2, 4, 6});
+  // The list still has two keys: 67 is the third, g = 4, and group 3 has no key.
+  u.seconds(1.0);
+  u.key(67);
+  settle(u);
+  CHECK(play(u, 0, 8) == std::vector<int>{24, 28, -1, 31, 24, 28, -1, 31});
+  // SOLO: 60 and 64 held, 64 released and pressed again: the voice plays as before, without a
+  // gate-on, and no second entry is left behind when Hold ends.
+  Rig o(48000.0);
+  o.cmdPerf(PerfId::Assign, AM_SOLO);
+  o.setB(B_ENV2_A, 128);
+  o.setB(B_ENV2_S, 128);
+  o.cmdPerf(PerfId::HoldLower, 1);
+  o.key(60);
+  o.seconds(1.5);
+  o.key(64);
+  o.render(1);
+  CHECK(o.gated() == std::vector<int>{0});
+  CHECK(o.eng->voices[0].kn == 24);  // 60 is the lower key and sounds first
+  o.keyOff(64);
+  o.render(1);
+  o.seconds(1.5);
+  CHECK(o.gated() == std::vector<int>{0});
+  CHECK(o.eng->voices[0].kn == 24);
+  o.key(64);
+  o.render(1);
+  CHECK(o.gated() == std::vector<int>{0});
+  CHECK(o.eng->voices[0].kn == 24);
+  CHECK(o.eng->voices[0].env[1].stage != Env::Attack);
+  o.cmdPerf(PerfId::HoldLower, 0);
+  o.keyOff(64);
+  o.keyOff(60);
+  o.render(1);
+  CHECK(o.gated().empty());
 }
 
 TEST_CASE("AC-A4.1 arpeggio orders", "[assign][A4]") {
