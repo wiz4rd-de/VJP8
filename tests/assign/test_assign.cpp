@@ -468,20 +468,25 @@ TEST_CASE("AC-A2.3 UNISON", "[assign][A2]") {
     u.key(60);
     u.key(62);
     u.seconds(1.0);
-    const double lvl1 = u.eng->voices[1].env[1].e;
+    double lvl1[4];  // 62's group (voices 1, 3, 5, 7): unchanged by 60's key-up
+    for (int j = 0; j < 4; ++j) lvl1[j] = u.eng->voices[2 * j + 1].env[1].e;
     u.keyOff(60);
     u.render(1);
     CHECK(play(u, 0, 8) == std::vector<int>{-1, B, -1, B, -1, B, -1, B});
     CHECK(attacks(u, 0, 8).empty());
-    CHECK(u.eng->voices[1].env[1].e == Catch::Approx(lvl1).margin(1e-3));
+    for (int j = 0; j < 4; ++j) CHECK(u.eng->voices[2 * j + 1].env[1].e == Catch::Approx(lvl1[j]).margin(1e-3));
     u.seconds(0.05);
-    const double lvl0 = u.eng->voices[0].env[1].e;  // the freed voice, still releasing
-    REQUIRE(lvl0 > 0.1);
+    double lvl0[4];  // the freed group (voices 0, 2, 4, 6), still releasing
+    for (int j = 0; j < 4; ++j) {
+      lvl0[j] = u.eng->voices[2 * j].env[1].e;
+      REQUIRE(lvl0[j] > 0.1);
+    }
     u.key(64);  // g stays 2: the free group is group 0
     u.render(1);
     CHECK(play(u, 0, 8) == std::vector<int>{C, B, C, B, C, B, C, B});
     CHECK(attacks(u, 0, 8) == std::vector<int>{0, 2, 4, 6});
-    CHECK(u.eng->voices[0].env[1].e == Catch::Approx(lvl0).margin(1e-2));  // from its current level
+    for (int j = 0; j < 4; ++j)  // each from its current level
+      CHECK(u.eng->voices[2 * j].env[1].e == Catch::Approx(lvl0[j]).margin(1e-2));
   }
   // A 4-voice pool: 4; 2 + 2; 1 + 1 + 1 with 1 voice silent.
   Rig s(48000.0);
