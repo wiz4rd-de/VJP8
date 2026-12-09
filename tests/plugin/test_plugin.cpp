@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <random>
+#include <string>
 #include <thread>
 
 #include "Editor.h"
@@ -330,7 +331,14 @@ TEST_CASE("AC-PL3 state during playback into a new instance; setCurrentProgram w
   std::this_thread::sleep_for(std::chrono::milliseconds(100));
   run = false;
   audio.join();
-  CHECK(a.p.worstRenderLoad() < 0.5);  // every render() under 50 % of its block's real-time duration
+  // every render() under 50 % of its block's real-time duration; reported only on CI's macOS
+  // runner, whose virtual CPU inflates even thread time 3-14x (#142, D-122)
+  const double worstLoad = a.p.worstRenderLoad();
+  const char* reportOnly = std::getenv("VJP8_RENDER_LOAD_REPORT_ONLY");
+  if (reportOnly != nullptr && std::string(reportOnly) == "1")
+    WARN("AC-PL3 worst render load " << worstLoad << " (report only on this runner)");
+  else
+    CHECK(worstLoad < 0.5);
   Prepared b;
   b.p.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
   play(b.p, 4);

@@ -28,11 +28,14 @@ class StateStore {
   juce::File directory() const { return dir_; }
 
  private:
+  // The current model generation counts as saved: called on creation and after load(), so every
+  // later change is saved (F-15), even one made before the first tick.
+  void takeBaseline();
+
   vjp8::Instrument& inst_;
   juce::File dir_;
   juce::String status_;
   uint32_t lastGen_ = 0, savedGen_ = 0;
-  bool haveGen_ = false;
   double lastChange_ = 0.0, firstUnsaved_ = 0.0;
 };
 

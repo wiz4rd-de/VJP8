@@ -7,7 +7,14 @@
 
 namespace vjp8plugin {
 
-StateStore::StateStore(vjp8::Instrument& inst, juce::File dir) : inst_(inst), dir_(std::move(dir)) {}
+StateStore::StateStore(vjp8::Instrument& inst, juce::File dir) : inst_(inst), dir_(std::move(dir)) { takeBaseline(); }
+
+void StateStore::takeBaseline() {
+  vjp8::Snapshot s;
+  inst_.snapshot(s);
+  lastGen_ = savedGen_ = s.modelGen;
+  lastChange_ = firstUnsaved_ = 0.0;
+}
 
 juce::File StateStore::defaultDirectory() {
   const juce::String overrideDir = juce::SystemStats::getEnvironmentVariable("VJP8_STATE_DIR", {});
@@ -28,6 +35,7 @@ void StateStore::load() {
   blob.size = 0;
   if (!file.existsAsFile()) {
     inst_.loadState(blob);  // first run
+    takeBaseline();
     return;
   }
   juce::MemoryBlock data;
@@ -44,16 +52,12 @@ void StateStore::load() {
     bad.deleteFile();
     file.moveFileTo(bad);
   }
+  takeBaseline();
 }
 
 void StateStore::tick(double nowMs) {
   vjp8::Snapshot s;
   inst_.snapshot(s);
-  if (!haveGen_) {
-    haveGen_ = true;
-    lastGen_ = savedGen_ = s.modelGen;
-    return;
-  }
   if (s.modelGen != lastGen_) {
     lastGen_ = s.modelGen;
     lastChange_ = nowMs;
