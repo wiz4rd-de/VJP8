@@ -602,3 +602,7 @@ Owner's decision G on #158 (Dec 9, 2026). StateStore took its baseline model gen
 ## D-122 AC-PL3's render load is reported, not asserted, on CI's macOS runner (AC-PL3, #142)
 
 Owner's decision F on #158 (Dec 9, 2026). On the virtual macOS runner the worst render load exceeded 0.5 in 20 to 26 of 30 isolated runs while the median block load was 0.09: a fixed workload's thread CPU time inflates 3 to 14 times there, so thread time does not filter out the machine (contrary to D-042's assumption). CI's macOS job sets VJP8_RENDER_LOAD_REPORT_ONLY=1, and the test then prints the worst load instead of failing. Because ctest hides a passing test's output, a CI step right after the test step prints the reported line from ctest's LastTest.log into the job log. The check stays a hard assertion on Linux, Windows and every local machine, Macs included, and its limit is unchanged.
+
+## D-123 Version 0.2.1 (§9.3, §15.1)
+
+`VERSION` and the places that repeat it are raised to 0.2.1 for the open points of the firmware pass (tracking issue #158), and the user guide's footer names spec v1.7. Files and state stay at version 2, so this is a patch release. `CHANGELOG.md`'s 0.2.1 section is dated, so it becomes the release notes (D-112). The release pull request from `develop` into `main` is opened on the owner's go.

@@ -1,6 +1,6 @@
 # VJP8 build report
 
-**Update (2026-12-07, 0.1.2):** 0.1.1 is released as `v0.1.1` (release pull request #116). With this pull request merged, `develop` is ready for 0.1.2; see the section "0.1.2: performance pass" at the end. The pull request into `main` waits for the owner's go and comes from a release branch cut from `main` (D-087). The reports below are kept as written.
+**Update (2026-12-09, 0.2.1):** 0.2.0 is released as `v0.2.0` (release pull request #160). With this pull request merged, `develop` is ready for 0.2.1; see the section "0.2.1: open points of the firmware pass" at the end. The release pull request from `develop` into `main` waits for the owner's go (D-100). The reports below are kept as written.
 
 **Status (2026-12-05, `develop` at 387ae8e plus this report):** every slice is merged into `develop`, the full local suite passes, step 5 (manual testing) is complete, and pull request #11 (`develop` → `main`, "VJP8 0.1.0") is open and unmerged. Its CI run 47503861755 passed every job on macOS, Windows, Ubuntu and WASM, so every CI-only criterion below passed in CI. No criterion is reported as passed unless it ran.
 
@@ -669,3 +669,86 @@ Only step 06 changed golden hashes: every UNISON render plays the chord 48-60-67
 | slot6_unison | ea0db677d2e24d13 | 62800eb5acd8da77 |
 | slot7_unison | eaf2b2d9f9ac90e3 | 28df69e2b23669c3 |
 | slot8_unison | 06a0a3b173887103 | 52c7a836da9cd9cb |
+
+## 0.2.1: open points of the firmware pass
+
+The 0.2.0 firmware pass left 32 open points, collected from its step reports and spec reviews (https://github.com/wiz4rd-de/VJP8/issues/82#issuecomment-7536329512). 0.2.1 (tracking issue #158) settles them: the spec goes to v1.7 with its stale texts and references corrected, FW joins the precedence rules, the VCO range term is recorded as a simplification, and the readings of the firmware pass are confirmed in DECISIONS.md. Three behaviours change: UNISON under Hold with a full list, a re-pressed list key under Hold, and SOLO, which is low-note priority again. The standalone's state store takes its baseline at creation, and AC-PL3 only reports on CI's macOS runner (#142). Decisions D-114 to D-123.
+
+### The owner's decisions
+
+The owner answered #158's questions on Dec 9, 2026 (https://github.com/wiz4rd-de/VJP8/issues/158#issuecomment-7548849005):
+
+| # | Decision |
+| --- | --- |
+| A | In UNISON under Hold with a full list, a key that goes up gives its group to a new or waiting key, as POLY gives a held voice. UNISON's other Hold rules are tagged D, not FW, because the firmware review did not trace them. |
+| B | A re-pressed key that is still in the list keeps its entry and retriggers its group; no second entry. |
+| C | The VCO range term stays outside the DAC, recorded as a simplification with its cost stated (see the corrections below). |
+| D | FW is an established source like SN, OM and SCH. For what the CPU decides (assignment, Hold, arpeggio) FW ranks above OM; for the analog circuit SN and SCH stay first. An observation of the owner on the original instrument ranks above an FW reading. |
+| E | The readings of the firmware pass are confirmed as implemented; [21] (UNISON and SOLO keep the key-down arpeggio list) is tagged D, and [14] says SOLO takes the new key's velocity whenever its voice changes key without a gate-on. |
+| F | AC-PL3's render load only reports on CI's macOS job; it stays a hard check on Linux, Windows and local Macs. |
+| G | The state store takes its baseline when it is created or loaded. |
+
+**SOLO:** on the original instrument, with a key held, a lower key takes over and a higher key does nothing, legato both ways; releasing the lower key returns the voice to the held key without a new attack. That is the owner's manual's low-note priority, so D-105 (0.2.0, #149) had read the firmware wrongly. Step 06b restores it (D-120, supersedes D-105), and the §15.4 SOLO-priority check is answered.
+
+### Merged pull requests (tracking issue #158)
+
+| Step | Issue | PR | What changed |
+| --- | --- | --- | --- |
+| 01 | #161 | #172 | Spec v1.7; stale texts and wrong references of the firmware pass corrected (docs only, D-114) |
+| 02 | #162 | #173 | FW in the precedence rules, the established column and R-L2; the owner's observation ranks above FW (docs only, D-115) |
+| 03 | #163 | #174 | The VCO range term recorded as a simplification of correction 2 (docs only, D-116) |
+| 04 | #164 | #175 | The confirmed readings of the firmware pass recorded; R-A2's UNISON retrigger sentence sharpened (docs only, D-117) |
+| 05 | #165 | #176 | UNISON under Hold: a full list gives a held key's group to a new or waiting key (D-118) |
+| 06 | #166 | #177 | Under Hold, a re-pressed list key keeps its one entry (D-119) |
+| 06b | #167 | #178 | SOLO is low-note priority again, as on the original instrument (D-120, supersedes D-105) |
+| 07 | #168 | #179 | AC-A2.3 checks the level of every retriggered and every untouched voice (test only) |
+| 07b | #169 | #180 | The state store takes its baseline at creation; AC-PL3 reports only on CI's macOS runner (D-121, D-122; also closed #142) |
+| 08 | #170 | #181 | The user guide's arpeggio order per assign mode; perf-profile's `v.damped` note (docs only) |
+| 09 | #171 | #182 | Version 0.2.1, the changelog section dated, this section (D-123) |
+
+### Corrections the spec reviews made beyond the issue texts
+
+- Step 03: the issue gave the range-term simplification's cost as ±1.2 cents at 2′. Computune's fitted slope also carries a τh share that does not reach the range term, so the worst case is ±2.0 cents at 2′ and ±1.0 cent at 16′ at 50 % voice variation (±1.2 and ±0.6 of it from S). Decision C stands; the owner still has to confirm the figure.
+- Step 04: D-117's wording: the end of Hold spares an arpeggio pool only while a key of it is down, and RANDOM draws at most 256 times, the first draw included.
+- Step 05: AC-A3.2 also checks that the takeover's gate-on starts from the voice's level; the test order was adjusted and AC-A2.1's UNISON+Hold block updated.
+- Step 06: step 05's re-press check was updated and a dead duplicate-entry guard removed. A randomized event harness found no path that creates a duplicate list entry.
+- Step 07b: a CI step prints AC-PL3's reported load into the macOS job log (ctest hides a passing test's output), and a new test posts a change straight after start.
+- Step 08: the guide's HOLD and arpeggio sentence per assign mode, UNISON's full-list sentence (8 keys in WHOLE, 4 in SPLIT and DUAL) and the SOLO row (one voice in WHOLE).
+
+### Golden hashes (AC-E1.3)
+
+No golden hash changed in the series: no golden render uses Hold or SOLO. `tests/golden/e13_renders.txt` is the same as in 0.2.0 (`git diff v0.2.0 -- tests/golden` is empty).
+
+### Gate
+
+`tools/dev/docker.sh tools/gate.sh` on `release/0.2.1-readiness` (`develop` at bddcd55 plus the version change), the full gate without filters:
+
+```
+gate: Linux x86_64, release/0.2.1-readiness @ d36881e, jobs 8, shards 4
+ui             PASS              2s
+configure      PASS              1s
+build          PASS            416s
+ctest          PASS            220s  100% tests passed, 0 tests failed out of 6
+pluginval      PASS              5s  100% tests passed, 0 tests failed out of 1
+wasm-tests     PASS            329s  All tests passed (37897 assertions in 117 test cases, 4 shards)
+web-build      PASS              4s
+vitest         PASS              2s  Tests  18 passed (18)
+svelte-check   PASS              6s  svelte-check found 0 errors and 0 warnings
+e2e            PASS            275s  6 skipped 106 passed (4.6m)
+gate: PASS in 706s
+```
+
+### Open points that need no action
+
+- [8] POLY 2 used the release order in 0.2.0's step 03; its step 04 replaced it.
+- [29] The factory recreation bank is not in the repository. It is migrated when it is loaded.
+- [30] XMOD BELL's VCO-2 RANGE byte 206 → 207 is the same pitch.
+- [31] The user guide's footer was fixed in the 0.2.0 version bump; this step raises it to 0.2.1 and spec v1.7.
+
+### What only the other machine checks
+
+This series ran on the Linux machine. Only macOS checks:
+
+- AU pluginval: the Mac's gate and CI's macOS job on the release pull request into `main`.
+- The `darwin` Playwright screenshots: only the Mac's gate. No UI look changed in the series (the only changes under `ui/` are the version in `ui/package.json` and `ui/package-lock.json`), so the `linux` and `darwin` baselines are untouched.
+- AC-PL3's report-only path (D-122) and AC-F15.1's timing on the virtual runner (D-121): only CI's macOS job on the release pull request into `main` can confirm them, since every local machine asserts AC-PL3.
