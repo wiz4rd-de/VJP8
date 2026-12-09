@@ -183,7 +183,7 @@ The full rules are in SPEC §15.1.
 
 - **`develop`** is the integration branch. Work happens on short-lived branches cut from it, and every pull request targets `develop`. A pull request is opened only when the full local test suite is green on its branch: `tools/gate.sh` runs all of it (on Linux in the image above: `tools/dev/docker.sh tools/gate.sh`) and writes one log per step to `build-gate-logs/`. CI does not run on these branches or pull requests.
 - **`main`** holds releases. It receives only release pull requests, opened once everything has passed locally on `develop`. Every pull request, into `develop` or `main`, is squash-merged. A release is a pull request from `develop` into `main`; after it is merged, the Release workflow cuts `develop` again from the released commit, so the next release pull request does not conflict. In a local clone, follow with `git fetch --prune && git checkout -B develop origin/develop`. The release pull request runs the whole CI matrix (macOS, Windows, Ubuntu, WASM): every acceptance criterion, the licence check and the benchmarks. It also builds the release packages.
-- **Merging into `main`** publishes the packages that pull request built as a GitHub Release tagged `v<VERSION>`, then smoke-tests them. Nothing is rebuilt or re-tested after the merge, and each release needs a new `VERSION`.
+- **Merging into `main`** publishes the packages that pull request built as a GitHub Release tagged `v<VERSION>`, with `CHANGELOG.md`'s section for that version as its notes, then smoke-tests them. Nothing is rebuilt or re-tested after the merge, and each release needs a new `VERSION`.
 
 ## Licensing
 
