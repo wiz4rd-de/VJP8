@@ -8,6 +8,7 @@ What each VJP8 release offers and what changed from one release to the next. Eve
 
 ### Changed
 
+- **SOLO is low-note priority again:** a lower key takes over at once and a higher key does nothing, legato both ways, as on the original instrument. 0.2.0 kept the sounding key instead, from a misreading of the firmware. (#178, D-120)
 - **UNISON with HOLD:** when every group has a key, a key you press takes the group of the held key you lifted first, as POLY takes a held voice. In 0.2.0 it stayed silent until every key was up. (#176, D-118)
 
 ### Fixed
