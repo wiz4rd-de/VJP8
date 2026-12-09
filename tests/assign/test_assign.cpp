@@ -257,20 +257,22 @@ TEST_CASE("AC-A2.1 waiting keys: lowest first, released while waiting, duplicate
     CHECK(r.gated().empty());
   }
   {
-    // UNISON with Hold: the list stays full while held; at the hold end the waiting key joins.
+    // UNISON with Hold: the list stays full while held; when a list key goes up the waiting key
+    // takes its group (R-A3, AC-A3.2), and the hold end leaves the list as it is.
     Rig r(48000.0);
     r.cmdPerf(PerfId::Assign, AM_UNISON);
     r.cmdPerf(PerfId::HoldLower, 1);
     for (int n = 60; n < 69; ++n) r.key(n);
     settle(r);
+    CHECK(voiceOfNote(r, 68) == -1);
     r.keyOff(60);
     settle(r);
-    CHECK(voiceOfNote(r, 68) == -1);
-    CHECK(voiceOfNote(r, 60) == 0);
+    CHECK(voiceOfNote(r, 68) == 0);
+    CHECK(voiceOfNote(r, 60) == -1);
     r.cmdPerf(PerfId::HoldLower, 0);
     settle(r);
     CHECK(voiceOfNote(r, 60) == -1);
-    CHECK(voiceOfNote(r, 68) >= 0);
+    CHECK(voiceOfNote(r, 68) == 0);
     CHECK(r.gated().size() == 8);
   }
 }
@@ -716,6 +718,103 @@ TEST_CASE("AC-A3.1 Hold and the hold pedal", "[assign][A3]") {
   CHECK(s.core->model.perf.holdLower == 0);  // the pedal controls the Lower pool only
   CHECK(s.core->model.perf.holdUpper == 1);
   CHECK(s.gated().empty());
+}
+
+TEST_CASE("AC-A3.2 UNISON under Hold with a full list", "[assign][A3]") {
+  // Voice by voice: the key number of a voice whose gate is on, -1 for a silent voice.
+  auto play = [](Rig& x, int from, int to) {
+    std::vector<int> k;
+    for (int v = from; v < to; ++v) k.push_back(x.eng->voices[v].gate ? x.eng->voices[v].kn : -1);
+    return k;
+  };
+  // Voices in their attack stage: those that retriggered.
+  auto attacks = [](Rig& x, int from, int to) {
+    std::vector<int> a;
+    for (int v = from; v < to; ++v)
+      if (x.eng->voices[v].gate && x.eng->voices[v].env[1].stage == Env::Attack) a.push_back(v);
+    return a;
+  };
+  Rig h(48000.0);
+  h.cmdPerf(PerfId::Assign, AM_UNISON);
+  h.setB(B_ENV2_A, 128);  // a 355 ms attack and sustain 0.5 make a retrigger visible
+  h.setB(B_ENV2_S, 128);
+  h.cmdPerf(PerfId::HoldLower, 1);
+  for (int n : {60, 62, 64, 65, 67, 69, 71, 72}) h.key(n);
+  settle(h);
+  // 1. AC-A2.3's layout: g = 8, voice i plays group i; groups taken 0, 1, 3, 2, 7, 6, 5, 4.
+  const std::vector<int> full = {24, 26, 29, 28, 36, 35, 33, 31};
+  CHECK(play(h, 0, 8) == full);
+  // 2. Every list key is down: a new key waits.
+  h.key(74);
+  settle(h);
+  CHECK(play(h, 0, 8) == full);
+  CHECK(voiceOfNote(h, 74) == -1);
+  // 3. A list key goes up: the waiting key takes its group at once; only that voice retriggers.
+  h.seconds(1.0);
+  const double lvl = h.eng->voices[1].env[1].e;
+  h.keyOff(62);
+  h.render(1);
+  CHECK(play(h, 0, 8) == std::vector<int>{24, 38, 29, 28, 36, 35, 33, 31});
+  CHECK(attacks(h, 0, 8) == std::vector<int>{1});
+  CHECK(h.eng->voices[1].env[1].e == Catch::Approx(lvl).margin(1e-2));  // from its current level
+  // 4. Held keys going up change nothing.
+  h.seconds(1.0);
+  h.keyOff(67);
+  h.keyOff(65);
+  settle(h);
+  CHECK(play(h, 0, 8) == std::vector<int>{24, 38, 29, 28, 36, 35, 33, 31});
+  CHECK(h.gated().size() == 8);
+  CHECK(attacks(h, 0, 8).empty());
+  // 5. A new key takes the group of the key that went up longest ago: 67's (voice 8).
+  h.seconds(1.0);
+  h.key(76);
+  h.render(1);
+  CHECK(play(h, 0, 8) == std::vector<int>{24, 38, 29, 28, 36, 35, 33, 40});
+  CHECK(attacks(h, 0, 8) == std::vector<int>{7});
+  // 6. The next takes 65's (voice 3).
+  h.seconds(1.0);
+  h.key(77);
+  h.render(1);
+  CHECK(play(h, 0, 8) == std::vector<int>{24, 38, 41, 28, 36, 35, 33, 40});
+  CHECK(attacks(h, 0, 8) == std::vector<int>{2});
+  // 7. Every list key is down again: the next key waits.
+  h.key(78);
+  settle(h);
+  CHECK(play(h, 0, 8) == std::vector<int>{24, 38, 41, 28, 36, 35, 33, 40});
+  CHECK(voiceOfNote(h, 78) == -1);
+  // 8. All keys up: the held list sounds on. The waiting 78 goes up first; were it still waiting
+  // when 60 goes up, it would take 60's group.
+  for (int n : {78, 60, 64, 69, 71, 72, 74, 76, 77}) h.keyOff(n);
+  settle(h);
+  CHECK(play(h, 0, 8) == std::vector<int>{24, 38, 41, 28, 36, 35, 33, 40});
+  CHECK(h.gated().size() == 8);
+  // 9. The first key-down after all keys are up replaces the list: all voices gate on.
+  h.seconds(1.0);
+  h.key(79);
+  h.render(1);
+  CHECK(play(h, 0, 8) == std::vector<int>(8, 43));
+  CHECK(attacks(h, 0, 8) == std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7});
+  // A held key pressed again takes the group of the key that went up longest ago, with a gate-on;
+  // its key-up then counts, so the next key-down after all keys are up replaces the list.
+  Rig d(48000.0);
+  d.cmdPerf(PerfId::Assign, AM_UNISON);
+  d.setB(B_ENV2_A, 128);
+  d.setB(B_ENV2_S, 128);
+  d.cmdPerf(PerfId::HoldLower, 1);
+  for (int n : {60, 62, 64, 65, 67, 69, 71, 72}) d.key(n);
+  d.seconds(1.0);
+  d.keyOff(60);
+  d.keyOff(62);
+  d.key(62);
+  d.render(1);
+  CHECK(play(d, 0, 8) == std::vector<int>{26, 26, 29, 28, 36, 35, 33, 31});
+  CHECK(attacks(d, 0, 8) == std::vector<int>{0});
+  for (int n : {62, 64, 65, 67, 69, 71, 72}) d.keyOff(n);
+  settle(d);
+  CHECK(d.gated().size() == 8);
+  d.key(79);
+  settle(d);
+  CHECK(play(d, 0, 8) == std::vector<int>(8, 43));
 }
 
 TEST_CASE("AC-A4.1 arpeggio orders", "[assign][A4]") {

@@ -348,7 +348,7 @@ The assign mode applies to both halves, is not stored in patches, and changing i
 ### HOLD and the hold pedal
 
 - **HOLD LOWER, HOLD UPPER** are toggles. While a half is held, notes keep sounding after you lift your fingers. In WHOLE and DUAL either button holds everything; in SPLIT each button holds its own half.
-- In POLY 1, new notes take the held voices oldest first, so you can keep layering. In POLY 2, a new note replaces a held one, starting with the first one you played; only keys you hold down together add up. In SOLO and UNISON, the first key you press after lifting all fingers replaces the held notes. With the arpeggio, each new key replaces one note of the held pattern, starting with the first one you played.
+- In POLY 1, new notes take the held voices oldest first, so you can keep layering. In POLY 2, a new note replaces a held one, starting with the first one you played; only keys you hold down together add up. In UNISON, when every group already has a key, a new key takes the group of the held key you lifted first. In SOLO and UNISON, the first key you press after lifting all fingers replaces the held notes. With the arpeggio, each new key replaces one note of the held pattern, starting with the first one you played.
 - Turning HOLD off releases every note whose key is up.
 - **Hold pedal**: `Space` or your sustain pedal (CC64). In WHOLE and DUAL it holds everything; in SPLIT only the Lower half, so the right hand stays dry. Releasing the pedal also switches off the HOLD buttons of the halves it controls.
 

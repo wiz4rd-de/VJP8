@@ -85,6 +85,7 @@ class Assigner {
     uint8_t vel = 0;
     bool down = true;
     int8_t group = 0;  // UNISON: the group of voices the key owns (R-A2)
+    uint64_t upSeq = 0;  // UNISON under Hold: when the key went up; the smallest gives its group first (R-A3)
   };
   // A note slot of the arpeggio pool (R-A4): slot i stands for the pool's voice i, and the note
   // list is the occupied slots, highest slot first (FW 1606, 15E4).
@@ -182,7 +183,7 @@ class Assigner {
   VoiceSlot voices_[kNumVoices];
   KeyEntry keys_[kMaxKeys];
   int numKeys_ = 0;
-  uint64_t seq_ = 0;  // release order (VoiceSlot::upSeq)
+  uint64_t seq_ = 0;  // release order (VoiceSlot::upSeq, ListEntry::upSeq)
   uint64_t keySeq_ = 0;
   uint8_t pedalMask_ = 0;
 
