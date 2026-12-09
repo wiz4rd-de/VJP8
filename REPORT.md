@@ -704,7 +704,7 @@ The owner answered #158's questions on Dec 9, 2026 (https://github.com/wiz4rd-de
 | 07 | #168 | #179 | AC-A2.3 checks the level of every retriggered and every untouched voice (test only) |
 | 07b | #169 | #180 | The state store takes its baseline at creation; AC-PL3 reports only on CI's macOS runner (D-121, D-122; also closed #142) |
 | 08 | #170 | #181 | The user guide's arpeggio order per assign mode; perf-profile's `v.damped` note (docs only) |
-| 09 | #171 | this step | Version 0.2.1, the changelog section dated, this section (D-123) |
+| 09 | #171 | #182 | Version 0.2.1, the changelog section dated, this section (D-123) |
 
 ### Corrections the spec reviews made beyond the issue texts
 
