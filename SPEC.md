@@ -18,7 +18,7 @@ Every engine constant in §7 carries a provenance, and the provenance decides wh
 | **D** | Decided for this spec. Listed again in §15.4 as something a hardware owner can measure and replace. |
 | **FW** | Roland JP-8 firmware v3.2 (ROMs A, B, C), read from a disassembly (`docs/fw-review-2026-12-06.md`); addresses are given as `FW 12E7`. |
 
-| Block | Established (SN, OM, SCH) | Decided (D) |
+| Block | Established (SN, OM, SCH, FW) | Decided (D) |
 | --- | --- | --- |
 | Architecture | 8 voices on 4 boards; two halves (Upper voices 1–4, Lower 5–8), each with its own LFO, noise source and patch control voltages; one key CV per VCO | — |
 | Key CV, tuning | 1 V/octave, lowest key 1 V; auto-tune fits a line through measurements at 3 V and 8 V per VCO; 14-bit DAC over 10 V (12-bit on early units); analog portamento as a one-pole lag per VCO | size of VCO scale, offset and high-frequency errors; portamento time range |
@@ -29,11 +29,13 @@ Every engine constant in §7 carries a provenance, and the provenance decides wh
 | Envelopes | two IR3R01 per voice; A 1 ms–6 s (calibration: ATTACK 10 = 6 s), exponential in the time voltage; key follow shortens A, D, R with pitch, with a duty that is linear in the key voltage | attack shape, key-follow amount, D and R maxima (12 s, scaled with the attack) |
 | LFO | one per half; sine, falling saw, square, random; exponential rate over 9.8 octaves, 30 Hz at slider 10 by calibration (0.034–30 Hz); delay time from a differential-pair exponential converter, 4 s at slider 10, 12.5 octaves, the LFO fading in along the delay ramp | delay converter balance (0.68 ms at slider 0), onset threshold, random distribution |
 | Assign, arpeggio | Solo (low-note priority), Unison, Poly 1, Poly 2; Dual / Split / Whole; arpeggio Up / Down / U&D / Random, 1–4 octaves, 1–20 Hz, notes from the arpeggio pool's voice slots (8 in WHOLE, 4 in SPLIT and DUAL), each step on the next voice in turn; Hold | details neither the manual nor the firmware fixes (the keyboard scan period of the POLY 2 chord settle, UNISON under Hold, the arpeggio list in UNISON and SOLO, the internal clock's rate law) |
-| Panel, memory | complete control inventory and legends; 64 patches (11–88), 8 patch presets, 4-digit display; all pots 10 kΩ linear read at 8 bits; nine of them loaded by resistors; depths and levels set through OTA control stages, each a common-base transistor fed through a resistor, with a soft knee near 0.6 V (R-E16) | no firmware table between pot and voltage except VCO-2 RANGE (FW 0418, R-E4); the position of the knee; colours not named in the manual |
+| Panel, memory | complete control inventory and legends; 64 patches (11–88), 8 patch presets, 4-digit display; all pots 10 kΩ linear read at 8 bits; nine of them loaded by resistors; depths and levels set through OTA control stages, each a common-base transistor fed through a resistor, with a soft knee near 0.6 V (R-E16); no firmware table between pot and DAC except VCO-2 RANGE (FW 032F, 0418; R-E4) | the position of the knee; colours not named in the manual |
 
 The engine is built "exact where Roland is exact, parametric where the record is soft". Every D constant is a single named value in `core/jp/constants.h`, so a later measurement replaces it without touching logic.
 
-**Precedence when numbers collide.** If an acceptance criterion that asserts an SN, OM or SCH value cannot be met with the D constants as written, the D constant is retuned by the smallest change that passes, and the new value and the reason go into `DECISIONS.md` and `constants.h`. SN, OM and SCH values and the formulas of §7 are never changed to make a test pass. Acceptance criteria that assert a D value assert the value in `constants.h`, so they follow a retuned constant.
+**Precedence when numbers collide.** If an acceptance criterion that asserts an SN, OM, SCH or FW value cannot be met with the D constants as written, the D constant is retuned by the smallest change that passes, and the new value and the reason go into `DECISIONS.md` and `constants.h`. SN, OM, SCH and FW values and the formulas of §7 are never changed to make a test pass. Acceptance criteria that assert a D value assert the value in `constants.h`, so they follow a retuned constant.
+
+**Precedence when sources disagree.** For what the CPU decides (§7.2: voice assignment, Hold, the arpeggio), FW ranks above OM: the manual describes the behaviour, the firmware is the code that ran. For the analog circuit, SN and SCH rank first; the firmware only sets the key CV, where it agrees with SN (R-E3). An observation of the owner on the original instrument ranks above an FW reading, because the firmware was read by hand from a disassembly that was never run.
 
 **Corrections to `Jupiter-8 research notes.md`.** Four readings changed while writing this spec. Where the notes and this spec differ, this spec wins.
 
@@ -158,7 +160,7 @@ A patch is 24 bytes plus 14 switch fields, in panel order from left to right. By
 | W12 | ENV-1 polarity | 0 normal, 1 inverted |
 | W13 | ENV-2 key follow | 0 off, 1 on |
 
-A switch field outside its range is read as 0. The hardware's panel pots are linear and are read, stored and sent to the voice at 8 bits. In VJP8 the byte is the slider's travel: byte/255 is the position x of R-E16, which turns it into the control voltage (the pot stage) and, for depths and levels, into a control current (the control stage). No firmware table is assumed between pot and voltage (D), except for VCO-2 RANGE (B6), which follows the firmware table of R-E4 (FW 0418).
+A switch field outside its range is read as 0. The hardware's panel pots are linear and are read, stored and sent to the voice at 8 bits. In VJP8 the byte is the slider's travel: byte/255 is the position x of R-E16, which turns it into the control voltage (the pot stage) and, for depths and levels, into a control current (the control stage). There is no firmware table between pot and voltage (FW 032F: every other pot byte goes to the voice unchanged), except for VCO-2 RANGE (B6), which follows the firmware table of R-E4 (FW 0418).
 
 ### 4.2 Patch preset
 
@@ -492,7 +494,7 @@ Program change 0–63: select slot pc + 1 for the panel half (F-4 steps 2–3). 
 
 ## 7. Rules
 
-The sound-engine rules define what VJP8 sounds like; the engine tests in §13.1 check them numerically. Every constant has a provenance (SN, OM, SCH, D; preface). Units: pitch in cents or octaves, times in seconds, voltages in volts where the hardware's key CV is meant, and signal levels in a normalised unit where **1.0 = 5 V** (the hardware's VCO waveforms are 10 Vp-p). All D constants live in `core/jp/constants.h`, one named value each. A byte written as a letter with the suffix *s* (B10s) is the smoothed byte of R-E1. Everywhere in this spec `round(x) = floor(x + 0.5)`.
+The sound-engine rules define what VJP8 sounds like; the engine tests in §13.1 check them numerically. Every constant has a provenance (SN, OM, SCH, FW, D; preface). Units: pitch in cents or octaves, times in seconds, voltages in volts where the hardware's key CV is meant, and signal levels in a normalised unit where **1.0 = 5 V** (the hardware's VCO waveforms are 10 Vp-p). All D constants live in `core/jp/constants.h`, one named value each. A byte written as a letter with the suffix *s* (B10s) is the smoothed byte of R-E1. Everywhere in this spec `round(x) = floor(x + 0.5)`.
 
 ### 7.1 Sound engine
 
@@ -856,6 +858,7 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 | Barlow Condensed, Oswald | SIL OFL 1.1 | Bundled as woff2 |
 | pluginval | GPL-3 | Downloaded by CI as a separate tool; never in the repo, never linked |
 | Roland service notes and owner's manual | Roland copyright | Numbers only; no scans, images or text in the repo |
+| Roland Jupiter-8 firmware v3.2 and 3.4D | Roland copyright | Read for behaviour only: addresses and numbers in the docs; no ROM image, disassembly listing or code in the repo |
 | Other Jupiter-8 emulations, open or closed | various | Not used: no code, tables or presets from any of them |
 | Factory patch data | Roland | **Not shipped.** VJP8 ships its own default bank (§15.3). |
 
