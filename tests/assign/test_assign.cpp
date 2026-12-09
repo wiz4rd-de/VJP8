@@ -528,6 +528,8 @@ TEST_CASE("AC-A2.3 UNISON", "[assign][A2]") {
 }
 
 TEST_CASE("AC-A2.4 SOLO", "[assign][A2]") {
+  // Low-note priority (R-A2): the voice plays the lowest key of the list; a lower key takes over
+  // and a higher one does nothing, every change legato.
   for (int split = 0; split < 2; ++split) {
     Rig r(48000.0);
     r.cmdPerf(PerfId::Assign, AM_SOLO);
@@ -544,40 +546,22 @@ TEST_CASE("AC-A2.4 SOLO", "[assign][A2]") {
     r.seconds(1.5);
     CHECK(r.gated() == std::vector<int>{v0});
     CHECK(r.eng->voices[v0].kn == 24);
-    r.key(55);
+    r.key(65);  // higher: nothing changes
     r.render(1);
     CHECK(r.gated() == std::vector<int>{v0});
-    CHECK(r.eng->voices[v0].kn == 24);  // the sounding key keeps the voice (FW 128F)
+    CHECK(r.eng->voices[v0].kn == 24);
     CHECK(noAttack());
-    r.keyOff(60);
-    r.render(1);
-    CHECK(r.gated() == std::vector<int>{v0});
-    CHECK(r.eng->voices[v0].kn == 19);  // the lowest key still down takes it (FW 13D0)
-    CHECK(noAttack());                  // without a new attack
-    r.keyOff(55);
-    r.render(1);
-    CHECK(r.gated().empty());
-    // Second run: lower keys pressed while a key sounds wait for that key's key-up.
-    r.seconds(1.5);
-    r.key(55);
-    r.seconds(1.5);
-    CHECK(r.gated() == std::vector<int>{v0});
-    CHECK(r.eng->voices[v0].kn == 19);
-    r.key(60);
-    r.render(1);
-    CHECK(r.eng->voices[v0].kn == 19);
-    CHECK(noAttack());
-    r.key(50);
+    r.key(55);  // lower: it takes over, legato
     r.render(1);
     CHECK(r.gated() == std::vector<int>{v0});
     CHECK(r.eng->voices[v0].kn == 19);
     CHECK(noAttack());
-    r.keyOff(55);
+    r.keyOff(55);  // back to the lowest key left, legato
     r.render(1);
     CHECK(r.gated() == std::vector<int>{v0});
-    CHECK(r.eng->voices[v0].kn == 14);
+    CHECK(r.eng->voices[v0].kn == 24);
     CHECK(noAttack());
-    r.keyOff(50);
+    r.keyOff(65);
     r.render(1);
     CHECK(r.gated() == std::vector<int>{v0});
     CHECK(r.eng->voices[v0].kn == 24);
@@ -586,18 +570,26 @@ TEST_CASE("AC-A2.4 SOLO", "[assign][A2]") {
     r.render(1);
     CHECK(r.gated().empty());
   }
-  SECTION("the key that takes the voice brings its velocity (R-E9)") {
+  SECTION("the key it goes to brings its velocity (R-E9)") {
     Rig r(48000.0);
     r.cmdPerf(PerfId::Assign, AM_SOLO);
     r.core->model.settings.velocityToVca = true;
     r.key(60, 127);
-    r.key(55, 20);
     r.render(1);
+    CHECK(r.eng->voices[0].kn == 24);
     CHECK(r.eng->voices[0].vel == Catch::Approx(Engine::velocityGain(127, true)));
-    r.keyOff(60);
+    r.key(65, 50);
+    r.render(1);
+    CHECK(r.eng->voices[0].kn == 24);
+    CHECK(r.eng->voices[0].vel == Catch::Approx(Engine::velocityGain(127, true)));
+    r.key(55, 20);
     r.render(1);
     CHECK(r.eng->voices[0].kn == 19);
     CHECK(r.eng->voices[0].vel == Catch::Approx(Engine::velocityGain(20, true)));
+    r.keyOff(55);
+    r.render(1);
+    CHECK(r.eng->voices[0].kn == 24);
+    CHECK(r.eng->voices[0].vel == Catch::Approx(Engine::velocityGain(127, true)));
   }
   SECTION("Hold (R-A3)") {
     Rig r(48000.0);
@@ -605,29 +597,52 @@ TEST_CASE("AC-A2.4 SOLO", "[assign][A2]") {
     r.setB(B_ENV2_A, 128);
     r.setB(B_ENV2_S, 128);
     r.cmdPerf(PerfId::HoldLower, 1);
+    const auto noAttack = [&] { return r.eng->voices[0].env[1].stage != Env::Attack; };
     r.key(60);
     r.seconds(1.5);
-    r.key(55);
-    r.keyOff(60);  // under Hold the sounding key keeps the voice after its key-up
-    r.render(1);
     CHECK(r.gated() == std::vector<int>{0});
     CHECK(r.eng->voices[0].kn == 24);
-    r.cmdPerf(PerfId::HoldLower, 0);  // Hold ends with it up: the lowest key down takes the voice
+    r.key(55);
     r.render(1);
     CHECK(r.gated() == std::vector<int>{0});
     CHECK(r.eng->voices[0].kn == 19);
-    CHECK(r.eng->voices[0].env[1].stage != Env::Attack);
+    CHECK(noAttack());
+    r.keyOff(55);  // held: still the lowest key of the list
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{0});
+    CHECK(r.eng->voices[0].kn == 19);
+    CHECK(noAttack());
+    r.cmdPerf(PerfId::HoldLower, 0);  // Hold ends: 55 leaves the list, the voice goes to 60
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{0});
+    CHECK(r.eng->voices[0].kn == 24);
+    CHECK(noAttack());
     r.cmdPerf(PerfId::HoldLower, 1);
-    r.keyOff(55);
+    r.keyOff(60);
     r.seconds(1.5);
     CHECK(r.gated() == std::vector<int>{0});  // held after every key is up
+    CHECK(r.eng->voices[0].kn == 24);
     r.key(67);  // the first key-down after all keys are up replaces the list, with a gate-on
     r.render(1);
+    CHECK(r.gated() == std::vector<int>{0});
     CHECK(r.eng->voices[0].kn == 31);
     CHECK(r.eng->voices[0].env[1].stage == Env::Attack);
-    r.cmdPerf(PerfId::HoldLower, 0);
+    r.seconds(1.5);
+    r.key(62);  // lower: it takes over, legato
     r.render(1);
-    CHECK(r.eng->voices[0].kn == 31);  // its key is still down
+    CHECK(r.gated() == std::vector<int>{0});
+    CHECK(r.eng->voices[0].kn == 26);
+    CHECK(noAttack());
+    r.cmdPerf(PerfId::HoldLower, 0);  // both keys are down: nothing changes
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{0});
+    CHECK(r.eng->voices[0].kn == 26);
+    CHECK(noAttack());
+    r.keyOff(62);
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{0});
+    CHECK(r.eng->voices[0].kn == 31);
+    CHECK(noAttack());
     r.keyOff(67);
     r.render(1);
     CHECK(r.gated().empty());

@@ -108,7 +108,6 @@ class Assigner {
     // UNISON (R-A2, FW 1239): the number of voice groups g, 1, 2, 4 or 8; voice i belongs to
     // group i mod g. It grows with the list and returns to 1 only when the list is empty.
     int groups = 1;
-    KeyRef soloKey;  // SOLO: the key the voice plays (R-A2); it sounds while it is in the list
     // POLY 2 chord settle (R-A2, FW 110D): whether a burst has begun, the sample position of its
     // first key-down, and the voices taken in it whose key may still be down (bit = voice index).
     bool burstOpen = false;
@@ -149,7 +148,6 @@ class Assigner {
   void unisonRecompute(Pool& p, bool retriggerAll);
   int unisonOwner(const Pool& p, int group) const;  // list index of the group's key, -1 when free
   int soloLowest(const Pool& p) const;
-  int soloSounding(const Pool& p) const;
   void soloFallback(Pool& p);
   void holdEnd(Pool& p);
   void slotUp(VoiceSlot& s);  // the slot's key goes up: it joins the end of the release queue

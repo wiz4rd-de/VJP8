@@ -521,7 +521,7 @@ Whether a key joins a burst depends only on the time since the burst's first key
 
 ## D-105 SOLO from the firmware: the sounding key keeps the voice (R-A2, AC-A2.4)
 
-FW 128F gives SOLO's single slot to a new key only when the slot is free; on the sounding key's key-up the lowest key still down takes it without a retrigger (FW 13D0). R-A2 follows the firmware against the OM's "low-note priority" (owner's decision, Dec 6, 2026); §15.4 keeps a hardware check.
+FW 128F gives SOLO's single slot to a new key only when the slot is free; on the sounding key's key-up the lowest key still down takes it without a retrigger (FW 13D0). R-A2 follows the firmware against the OM's "low-note priority" (owner's decision, Dec 6, 2026); §15.4 keeps a hardware check. *Superseded by D-120 (0.2.1): the owner observed low-note priority on the original instrument.*
 
 ## D-106 UNISON in power-of-two groups (R-A2, AC-A2.3)
 
@@ -590,3 +590,7 @@ Owner's decision A on #158 (Dec 9, 2026). With the list full under Hold, a key-d
 ## D-119 Under Hold, a re-pressed list key keeps its entry (R-A3, AC-A3.2)
 
 Owner's decision B on #158 (Dec 9, 2026). In UNISON and SOLO, a key of the list pressed again while its key is up and another list key is down is set down again in its place, with its new velocity; no second entry is made. In UNISON its group retriggers from its level (0.2.0 gave the key a second group, and the larger g left groups without a key, so voices went silent); in SOLO the voice is unchanged. When every list key is up, the replace-all rule of R-A3 comes first. D.
+
+## D-120 SOLO is low-note priority (R-A2, AC-A2.4; supersedes D-105)
+
+The owner, on the original instrument (Dec 9, 2026): with a note held, a lower key takes over and a higher key does nothing; the change is legato, and releasing the lower key returns to the held one without a new attack. That is the OM's low-note priority and the rule of spec v1.5; D-105 read FW 128F and 13D0 wrongly here. The voice plays the lowest key of the list, its gate follows the list being non-empty, and every key change in between takes the new key's velocity without a gate-on (R-E9). The R-A3 Hold rules and step 06's re-press rule are unchanged. The §15.4 SOLO-priority check is answered and removed. No golden render uses SOLO.
