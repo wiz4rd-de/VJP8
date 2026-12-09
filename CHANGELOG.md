@@ -2,7 +2,7 @@
 
 What each VJP8 release offers and what changed from one release to the next. Every release is a pull request from `develop` into `main`, a `v<version>` tag and a GitHub release with the desktop and web packages. `REPORT.md` has the details of every step, and `DECISIONS.md` gives the reasons (the D-numbers below).
 
-## 0.2.1 (unreleased)
+## 0.2.1 (December 9, 2026)
 
 **Open points of the firmware pass.** Fixes and clarifications left over from 0.2.0. Spec v1.7 (tracking issue #158).
 
@@ -26,6 +26,10 @@ What each VJP8 release offers and what changed from one release to the next. Eve
 - Spec v1.7: values read from the firmware (FW) rank with the service notes and the manual, and an observation on the original instrument ranks above a firmware reading. (#173, D-115)
 - Spec v1.7: the VCO range is recorded as a separate analog term, a deliberate simplification of the firmware's key CV (at most ±2 cents at 2′ with the default voice variation). (#174, D-116)
 - The user guide explains how the arpeggio orders its notes after a change of assign mode. (#181)
+
+### Golden renders
+
+No golden hash changed: no golden render uses Hold or SOLO.
 
 ## 0.2.0 (December 9, 2026)
 
