@@ -225,7 +225,7 @@ A slow wave that does nothing by itself; you hear it through the LFO MOD control
 | --- | --- | --- |
 | **SYNC** | OFF, ON | ON: VCO-1 restarts VCO-2 on each of its cycles. VCO-2 then plays at VCO-1's pitch, and changing VCO-2's own pitch changes its tone instead, from hollow to tearing and vocal. You hear it only with SOURCE MIX towards VCO-2. |
 | **NORMAL / LOW FREQ** | switch | LOW FREQ: VCO-2 ignores the keyboard and runs at about 1 to 8 Hz, a second LFO for CROSS MOD. If it is in the mix you hear it as ticking (see the [recipe](#5-vco-2-low-freq-as-a-modulator-and-why-it-ticks)). |
-| **RANGE** | −12 to +24 semitones | Transposes VCO-2 in semitone steps: −12 is 16′, 0 is 8′, +12 is 4′, +24 is 2′. +7 is a fifth up, +12 an octave. The semitone positions sit closer together on the slider than the four octave positions, so the octaves are easy to find. In LOW FREQ it sets the speed: about 1 Hz at −12, 2 Hz at 0, 4 Hz at +12, 8 Hz at +24. |
+| **RANGE** | −12 to +24 semitones | Transposes VCO-2 in semitone steps: −12 is 16′, 0 is 8′, +12 is 4′, +24 is 2′. +7 is a fifth up, +12 an octave. On the knob, the semitone positions sit closer together than the four octave positions. In LOW FREQ it sets the speed: about 1 Hz at −12, 2 Hz at 0, 4 Hz at +12, 8 Hz at +24. |
 | **FINE TUNE** | ±50 cents | Detunes VCO-2 against VCO-1. A few cents give a slow beating and a thick, chorused sound; 10 to 20 cents sound wider and more sour. |
 | **WAVEFORM** | sine, saw, pulse, NOISE | Sine: pure, good for adding a clean octave or sub. NOISE: hiss for wind, breath and percussion; the four voices of a half share one noise source. NOISE is noise in LOW FREQ too. |
 
@@ -341,14 +341,14 @@ Shift+click SPLIT again, or touch any other control, to stop without a change. Y
 | **POLY 1** | Normal polyphony (the default). A new note takes the voice you released longest ago and lets other release tails ring; a repeated key reuses its own voice. | Pads, chords with long releases. |
 | **POLY 2** | New notes always start from the highest voice that is free. A repeated note or chord reuses the same voices and cuts only their own release; other tails keep ringing. The notes of a chord land on the voices in pitch order. | Fast chord changes, the arpeggio. |
 
-In POLY 1 and POLY 2, a key you press while every voice is held down does not steal a note: it sounds as soon as you release another key, if you are still holding it.
+In POLY 1, POLY 2 and UNISON, a key you press while every voice already has a key held down does not steal a note: it sounds as soon as you release another key, if you are still holding it.
 
 The assign mode applies to both halves, is not stored in patches, and changing it releases what is sounding.
 
 ### HOLD and the hold pedal
 
 - **HOLD LOWER, HOLD UPPER** are toggles. While a half is held, notes keep sounding after you lift your fingers. In WHOLE and DUAL either button holds everything; in SPLIT each button holds its own half.
-- In POLY modes, new notes take the held voices oldest first, so you can keep layering. In SOLO and UNISON, the first key you press after lifting all fingers replaces the held notes. With the arpeggio, each new key replaces one note of the held pattern, starting with the first one you played.
+- In POLY 1, new notes take the held voices oldest first, so you can keep layering. In POLY 2, a new note replaces a held one, starting with the first one you played; only keys you hold down together add up. In SOLO and UNISON, the first key you press after lifting all fingers replaces the held notes. With the arpeggio, each new key replaces one note of the held pattern, starting with the first one you played.
 - Turning HOLD off releases every note whose key is up.
 - **Hold pedal**: `Space` or your sustain pedal (CC64). In WHOLE and DUAL it holds everything; in SPLIT only the Lower half, so the right hand stays dry. Releasing the pedal also switches off the HOLD buttons of the halves it controls.
 
@@ -523,7 +523,7 @@ INIT is VCO-1 alone, a saw at 8′, with the filter wide open, no modulation and
 4. **ENV-1** A 0, D 2.3, S 0, R 2.3.
 5. **ENV-2** A 0, D 3.3, S 0, R 2.7: every note dies away even while held, which is what makes it pluck.
 6. **ARPEGGIO** RANGE 2, MODE UP (the assign mode switches to POLY 2). **ARPEGGIO RATE** 6.0, about 6 steps per second, INT.
-7. Hold a chord, for example `A` `D` `G` (C, E, G). Press **HOLD** UPPER to let it run on its own; a new chord replaces it.
+7. Hold a chord, for example `A` `D` `G` (C, E, G). Press **HOLD** UPPER to let it run on its own; a new chord of as many notes replaces it.
 
 **You hear:** a bright, bouncing pattern over two octaves. Try U&D and RANDOM, or **VCF LFO MOD** 2.5 with LFO RATE 3.5 for a slow filter sweep across the pattern. Click the lit UP button to stop.
 
@@ -578,7 +578,7 @@ Work down this list:
 5. **The arpeggio:** if an ARPEGGIO MODE LED is lit with INT/EXT on EXT and no MIDI clock arriving, nothing plays. Click the lit mode button to turn it off.
 6. **MIDI:** omni is on by default; if you turned it off, the keyboard's channel must match the receive channel. In the web page, tick the input in Settings and use a browser with Web MIDI. In the standalone, check *Audio/MIDI devices…* for both the output and the MIDI input. Notes below MIDI 24 are ignored.
 7. **Held keys after a mode change:** changing key mode, assign mode or arpeggio silences keys you are holding; lift and press them again.
-8. **Full polyphony:** with 8 keys held in WHOLE (4 per half in SPLIT or DUAL) in a POLY mode, a further key stays silent until you release another key, and sounds then only if you are still holding it.
+8. **Full polyphony:** with 8 keys held in WHOLE (4 per half in SPLIT or DUAL) in a POLY mode or UNISON, a further key stays silent until you release another key, and sounds then only if you are still holding it.
 
 ### Rhythmic ticking when I switch VCO-2 to LOW FREQ
 
