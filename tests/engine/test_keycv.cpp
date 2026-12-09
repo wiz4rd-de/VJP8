@@ -3,6 +3,7 @@
 
 #include <cmath>
 
+#include "jp/laws.h"
 #include "jp/mathfn.h"
 #include "support/dsp.h"
 #include "support/rig.h"
@@ -244,12 +245,43 @@ TEST_CASE("AC-E4.2 VCO-2 range and fine tune", "[engine][E4]") {
     r.seconds(1.0);
     return cents(crossingFrequency(mix, 0, mix.size(), r.osRate(), false), refPitch(24));
   };
-  const int ranges[5] = {0, 85, 88, 170, 255};
-  const double semis[5] = {-12, 0, 0, 12, 24};
-  for (int i = 0; i < 5; ++i) CHECK(std::fabs(pitchCents(ranges[i], 128) - 100.0 * semis[i]) <= 0.5);
+  // The firmware table (FW 0418): dead zones at the octaves, one semitone per 6 counts between them.
+  const int ranges[10] = {0, 7, 8, 85, 92, 94, 170, 180, 245, 255};
+  const double semis[10] = {-12, -12, -11, 0, 0, 1, 12, 13, 23, 24};
+  for (int i = 0; i < 10; ++i) {
+    INFO("B6 " << ranges[i]);
+    CHECK(std::fabs(pitchCents(ranges[i], 128) - 100.0 * semis[i]) <= 0.5);
+  }
   const int fines[4] = {0, 1, 128, 255};
   const double fc[4] = {-50, -50, 0, 50};
   for (int i = 0; i < 4; ++i) CHECK(std::fabs(pitchCents(85, fines[i]) - fc[i]) <= 0.5);
+}
+
+TEST_CASE("AC-E4.2 VCO-2 RANGE firmware table and snap bytes", "[engine][E4]") {
+  // R-E3 (FW 0418): the table and its spot checks.
+  auto table = [](int b) {
+    if (b <= 7) return 0;
+    if (b <= 73) return (b - 2) / 6;
+    if (b <= 93) return 12;
+    if (b <= 159) return (b - 16) / 6;
+    if (b <= 179) return 24;
+    if (b <= 245) return (b - 30) / 6;
+    return 36;
+  };
+  for (int b = 0; b < 256; ++b) {
+    INFO("B6 " << b);
+    CHECK(law::vco2RangeStep(b) == table(b));
+    CHECK(law::vco2RangeSemis(b) == table(b) - 12.0);
+  }
+  const int at[8][2] = {{8, 1}, {13, 1}, {14, 2}, {73, 11}, {94, 13}, {159, 23}, {180, 25}, {245, 35}};
+  for (const auto& p : at) CHECK(law::vco2RangeStep(p[0]) == p[1]);
+  // §5.2: the knob's snap bytes, the zone centres with the footage bytes kept.
+  const int snap[37] = {0,   11,  17,  23,  29,  35,  41,  47,  53,  59,  65,  71,  85,  97,  103, 109, 115, 121, 127,
+                        133, 139, 145, 151, 157, 170, 183, 189, 195, 201, 207, 213, 219, 225, 231, 237, 243, 255};
+  for (int s = 0; s <= 36; ++s) {
+    CHECK(law::vco2RangeSnap(s) == snap[s]);
+    CHECK(law::vco2RangeStep(snap[s]) == s);
+  }
 }
 
 TEST_CASE("AC-E4.3 pitch modulation, bend and master tune", "[engine][E4]") {

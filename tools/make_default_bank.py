@@ -44,7 +44,7 @@ def main():
         patches[d["slot"] - 1] = patch(d["name"], d.get("bytes"), d.get("switches"))
     presets = json.loads((src / "presets.json").read_text())["presets"]
     assert len(presets) == 8
-    o = '{\n  "vjp8": 1,\n  "patches": [\n'
+    o = '{\n  "vjp8": 2,\n  "patches": [\n'
     o += "".join("    {\n" + canonical_patch(p, "      ") + ("    },\n" if i < 63 else "    }\n")
                  for i, p in enumerate(patches))
     o += '  ],\n  "presets": [\n'

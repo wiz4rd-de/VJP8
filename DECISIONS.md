@@ -544,3 +544,7 @@ FW 1628 rejects a transposed entry above key 60 (MIDI 96): UP restarts, U&D turn
 ## D-110 Free-running arpeggio clock (R-A4, AC-A4.2)
 
 FW 1172 steps on the rising edge of a hardware clock that never restarts on a key-down. The INT phase now runs while the list is empty, and a new list waits for the next tick. The rate law stays D; EXT and RANDOM are unchanged (RANDOM's distribution already matches FW 15A9).
+
+## D-111 VCO-2 RANGE through the firmware table; file format 2 (R-E3, §4.6, §5.2, AC-E4.2)
+
+FW 0418 maps the RANGE pot to 0-36 semitones in 6-count steps with dead zones at the octaves. vco2RangeSemis follows it, the knob snaps to the zone centres, files move to "vjp8": 2 and state to version 2; version-1 files and states map the 37 old snap bytes to the new ones for the same semitone.
