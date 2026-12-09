@@ -9,7 +9,7 @@ What each VJP8 release offers and what changed from one release to the next. Eve
 ### Changed
 
 - **SOLO is low-note priority again:** a lower key takes over at once and a higher key does nothing, legato both ways, as on the original instrument. 0.2.0 kept the sounding key instead, from a misreading of the firmware. (#178, D-120)
-- **UNISON with HOLD:** when every group has a key, a key you press takes the group of the held key you lifted first, as POLY takes a held voice. In 0.2.0 it stayed silent until every key was up. (#176, D-118)
+- **UNISON with HOLD:** when every voice already has its own key (8 keys in WHOLE, 4 in SPLIT and DUAL), a key you press takes the group of the held key you lifted first, as POLY takes a held voice. In 0.2.0 it stayed silent until every key was up. (#176, D-118)
 
 ### Fixed
 
@@ -25,6 +25,7 @@ What each VJP8 release offers and what changed from one release to the next. Eve
 - Spec v1.7: texts from the firmware pass that no longer matched 0.2.0 are corrected. (#172, D-114)
 - Spec v1.7: values read from the firmware (FW) rank with the service notes and the manual, and an observation on the original instrument ranks above a firmware reading. (#173, D-115)
 - Spec v1.7: the VCO range is recorded as a separate analog term, a deliberate simplification of the firmware's key CV (at most ±2 cents at 2′ with the default voice variation). (#174, D-116)
+- The user guide explains how the arpeggio orders its notes after a change of assign mode. (#181)
 
 ## 0.2.0 (December 9, 2026)
 
