@@ -18,7 +18,14 @@ esac
 if [ ! -x "$exe" ]; then
   mkdir -p "$dir"
   curl -sSfL -o "$dir/pluginval.zip" "https://github.com/Tracktion/pluginval/releases/download/${version}/${asset}"
-  (cd "$dir" && unzip -oq pluginval.zip && rm pluginval.zip)
+  # GitHub's Windows runner image dropped unzip from Git Bash (Dec 2026); Python unpacks there.
+  if command -v unzip >/dev/null 2>&1; then
+    (cd "$dir" && unzip -oq pluginval.zip)
+  else
+    py="$(command -v python3 || command -v python)"
+    (cd "$dir" && "$py" -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(".")' pluginval.zip)
+  fi
+  rm "$dir/pluginval.zip"
 fi
 art="$build/plugin/VJP8_artefacts"
 [ -d "$art/Release" ] && art="$art/Release"
