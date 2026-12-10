@@ -2,6 +2,35 @@
 
 What each VJP8 release offers and what changed from one release to the next. Every release is a pull request from `develop` into `main`, a `v<version>` tag and a GitHub release with the desktop and web packages. `REPORT.md` has the details of every step, and `DECISIONS.md` gives the reasons (the D-numbers below).
 
+## 0.2.1 (December 10, 2026)
+
+**Open points of the firmware pass.** Fixes and clarifications left over from 0.2.0. Spec v1.7 (tracking issue #158).
+
+### Changed
+
+- **SOLO is low-note priority again:** a lower key takes over at once and a higher key does nothing, legato both ways, as on the original instrument. 0.2.0 kept the sounding key instead, from a misreading of the firmware. (#178, D-120)
+- **UNISON with HOLD:** when every voice already has its own key (8 keys in WHOLE, 4 in SPLIT and DUAL), a key you press takes the group of the held key you lifted first, as POLY takes a held voice. In 0.2.0 it stayed silent until every key was up. (#176, D-118)
+
+### Fixed
+
+- **UNISON with HOLD:** pressing a held key again, while another key is down, retriggers that key's own voices. In 0.2.0 it added the key a second time and silenced two voices. (#177, D-119)
+- **Standalone:** a change made in the first moments after start is now saved; it could count as already saved before. (#180, D-121)
+
+### Development
+
+- CI's macOS job reports the AC-PL3 render load instead of failing on it: the virtual runner inflates CPU time 3 to 14 times. Every other machine still asserts it. (#180, D-122, #142)
+
+### Documentation
+
+- Spec v1.7: texts from the firmware pass that no longer matched 0.2.0 are corrected. (#172, D-114)
+- Spec v1.7: values read from the firmware (FW) rank with the service notes and the manual, and an observation on the original instrument ranks above a firmware reading. (#173, D-115)
+- Spec v1.7: the VCO range is recorded as a separate analog term, a deliberate simplification of the firmware's key CV (at most ±2 cents at 2′ with the default voice variation). (#174, D-116)
+- The user guide explains how the arpeggio orders its notes after a change of assign mode. (#181)
+
+### Golden renders
+
+No golden hash changed: no golden render uses Hold or SOLO.
+
 ## 0.2.0 (December 9, 2026)
 
 **The firmware pass.** Voice assignment, the arpeggio and VCO-2 RANGE now behave as the original instrument's v3.2 firmware has them (review: `docs/fw-review-2026-12-06.md`). Patches keep their sound; what changes is how keys get voices and how the arpeggio plays. Spec v1.6 (tracking issue #82, pull requests #145 to #156).

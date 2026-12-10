@@ -48,12 +48,15 @@ jobs:
           - name: macOS
             os: macos-15
             osx_architectures: arm64;x86_64
+            render_load_report_only: "1"
           - name: Windows
             os: windows-2022
             osx_architectures: ""
+            render_load_report_only: ""
           - name: Ubuntu
             os: ubuntu-24.04
             osx_architectures: ""
+            render_load_report_only: ""
     runs-on: ${{ matrix.os }}
     env:
       HAS_APPLE_SIGNING: ${{ secrets.APPLE_DEVELOPER_ID_CERT != '' }}
@@ -86,7 +89,15 @@ jobs:
       # benchmark) is the program the Benchmark step runs with --enforce, so it is left out here.
       - name: Core, plugin and licence tests (§13)
         shell: bash
+        env:
+          VJP8_RENDER_LOAD_REPORT_ONLY: ${{ matrix.render_load_report_only }}  # AC-PL3 on the virtual macOS runner (#142)
         run: tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure -LE "pluginval|benchmark"
+      # --output-on-failure hides a passing test's output, and the next ctest run overwrites
+      # LastTest.log: print AC-PL3's reported load into the job log here (D-122, #142).
+      - name: AC-PL3 render load (reported, not asserted, on this runner)
+        if: always() && matrix.render_load_report_only == '1'
+        shell: bash
+        run: grep -h 'AC-PL3 worst render load' build/Testing/Temporary/LastTest.log || echo "AC-PL3 report line not found"
       - name: pluginval VST3, and AU on macOS (AC-PL1)
         shell: bash
         run: tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure -L pluginval

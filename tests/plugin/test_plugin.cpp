@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <random>
+#include <string>
 #include <thread>
 
 #include "Editor.h"
@@ -330,7 +331,14 @@ TEST_CASE("AC-PL3 state during playback into a new instance; setCurrentProgram w
   std::this_thread::sleep_for(std::chrono::milliseconds(100));
   run = false;
   audio.join();
-  CHECK(a.p.worstRenderLoad() < 0.5);  // every render() under 50 % of its block's real-time duration
+  // every render() under 50 % of its block's real-time duration; reported only on CI's macOS
+  // runner, whose virtual CPU inflates even thread time 3-14x (#142, D-122)
+  const double worstLoad = a.p.worstRenderLoad();
+  const char* reportOnly = std::getenv("VJP8_RENDER_LOAD_REPORT_ONLY");
+  if (reportOnly != nullptr && std::string(reportOnly) == "1")
+    WARN("AC-PL3 worst render load " << worstLoad << " (report only on this runner)");
+  else
+    CHECK(worstLoad < 0.5);
   Prepared b;
   b.p.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
   play(b.p, 4);
@@ -853,6 +861,19 @@ TEST_CASE("AC-F15.1 standalone: saved 1 s after a change, every 5 s, on quit; a 
     CHECK(contents() == before);
   }
   CHECK(contents() == before);  // the final save failed as well
+}
+
+TEST_CASE("AC-F15.1 standalone: a change straight after start is saved", "[plugin][F15]") {
+  // no dispatch before the change: it may reach the engine before the save timer's first tick,
+  // which must not take it as the saved state (D-121)
+  StandaloneEnv env;
+  const juce::File stateFile = env.file("state.bin");
+  Processor p;
+  post(p, field(B_VCF_RES, 77));
+  const double t0 = nowMs();
+  REQUIRE(dispatchUntil([&] { return stateFile.existsAsFile(); }, 3000));  // before the save on quit
+  CHECK(nowMs() - t0 < 1600.0);
+  CHECK(readState(stateFile).half[kUpper].patch.b[B_VCF_RES] == 77);
 }
 
 TEST_CASE("AC-S3.4 standalone: the audio device closed", "[plugin][S3]") {

@@ -85,6 +85,7 @@ class Assigner {
     uint8_t vel = 0;
     bool down = true;
     int8_t group = 0;  // UNISON: the group of voices the key owns (R-A2)
+    uint64_t upSeq = 0;  // UNISON under Hold: when the key went up; the smallest gives its group first (R-A3)
   };
   // A note slot of the arpeggio pool (R-A4): slot i stands for the pool's voice i, and the note
   // list is the occupied slots, highest slot first (FW 1606, 15E4).
@@ -107,7 +108,6 @@ class Assigner {
     // UNISON (R-A2, FW 1239): the number of voice groups g, 1, 2, 4 or 8; voice i belongs to
     // group i mod g. It grows with the list and returns to 1 only when the list is empty.
     int groups = 1;
-    KeyRef soloKey;  // SOLO: the key the voice plays (R-A2); it sounds while it is in the list
     // POLY 2 chord settle (R-A2, FW 110D): whether a burst has begun, the sample position of its
     // first key-down, and the voices taken in it whose key may still be down (bit = voice index).
     bool burstOpen = false;
@@ -148,7 +148,6 @@ class Assigner {
   void unisonRecompute(Pool& p, bool retriggerAll);
   int unisonOwner(const Pool& p, int group) const;  // list index of the group's key, -1 when free
   int soloLowest(const Pool& p) const;
-  int soloSounding(const Pool& p) const;
   void soloFallback(Pool& p);
   void holdEnd(Pool& p);
   void slotUp(VoiceSlot& s);  // the slot's key goes up: it joins the end of the release queue
@@ -182,7 +181,7 @@ class Assigner {
   VoiceSlot voices_[kNumVoices];
   KeyEntry keys_[kMaxKeys];
   int numKeys_ = 0;
-  uint64_t seq_ = 0;  // release order (VoiceSlot::upSeq)
+  uint64_t seq_ = 0;  // release order (VoiceSlot::upSeq, ListEntry::upSeq)
   uint64_t keySeq_ = 0;
   uint8_t pedalMask_ = 0;
 

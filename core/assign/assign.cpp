@@ -314,12 +314,58 @@ bool Assigner::unisonDown(Pool& p, KeyRef key, int kn, int vel) {
       replaced = true;
     }
   }
-  if (p.listLen >= p.count) return false;  // at most N keys; further keys wait (takeWaiting())
+  int held = -1;  // the key's own list entry, its key up (only under Hold)
+  for (int i = 0; i < p.listLen; ++i)
+    if (p.list[i].key == key && !p.list[i].down) held = i;
+  if (held >= 0) {
+    // A list key pressed again under Hold while another list key is down is set down again in its
+    // place, with no second entry: g and the other groups stay, and the voices of its group get
+    // gate-on from their current level (R-A3).
+    ListEntry& e = p.list[held];
+    e.vel = static_cast<uint8_t>(vel);
+    e.down = true;
+    e.upSeq = 0;
+    for (int i = 0; i < p.count; ++i) {
+      if (i % p.groups != e.group) continue;
+      const int vi = p.first + i;
+      VoiceSlot& s = voices_[vi];
+      eng_->noteOn(vi, e.kn, velGain(e.vel));
+      s.used = true;
+      s.kn = e.kn;
+      s.key = e.key;
+      s.keyDown = true;
+    }
+    return true;
+  }
+  if (p.listLen >= p.count) {
+    // A full list under Hold: the key takes the place and group of the list key that went up
+    // longest ago; only that group's voices change key and get gate-on (R-A3). With every list key
+    // down it waits (takeWaiting()).
+    if (!p.held) return false;
+    int take = -1;
+    for (int i = 0; i < p.listLen; ++i)
+      if (!p.list[i].down && (take < 0 || p.list[i].upSeq < p.list[take].upSeq)) take = i;
+    if (take < 0) return false;
+    ListEntry& e = p.list[take];
+    e.key = key;
+    e.kn = static_cast<int8_t>(kn);
+    e.vel = static_cast<uint8_t>(vel);
+    e.down = true;
+    e.upSeq = 0;
+    // The group's voices forget their key, so they get gate-on even when the new key is the same
+    // key pressed again (KeyRef{} is never a key: notes below 24 are ignored).
+    for (int i = 0; i < p.count; ++i)
+      if (i % p.groups == e.group) voices_[p.first + i].key = KeyRef{};
+    triggerIfSilent(p);
+    unisonRecompute(p, false);
+    return true;
+  }
   ListEntry& e = p.list[p.listLen++];
   e.key = key;
   e.kn = static_cast<int8_t>(kn);
   e.vel = static_cast<uint8_t>(vel);
   e.down = true;
+  e.upSeq = 0;
   e.group = -1;
   // g doubles while the list outgrows it; the other keys keep their group numbers.
   while (p.groups < p.listLen && p.groups < p.count) p.groups *= 2;
@@ -333,12 +379,15 @@ bool Assigner::unisonDown(Pool& p, KeyRef key, int kn, int vel) {
 }
 
 void Assigner::unisonUp(Pool& p, KeyRef key) {
+  // A key is in the list at most once: pressed again under Hold, it takes its own entry back
+  // (unisonDown()).
   int idx = -1;
   for (int i = 0; i < p.listLen; ++i)
     if (p.list[i].key == key) idx = i;
   if (idx < 0) return;
   if (p.held) {
     p.list[idx].down = false;  // the group keeps its key until Hold ends (holdEnd())
+    p.list[idx].upSeq = ++seq_;  // or until a key-down takes its group (unisonDown())
     for (int i = 0; i < p.count; ++i)
       if (voices_[p.first + i].key == key) slotUp(voices_[p.first + i]);
     return;
@@ -397,28 +446,22 @@ int Assigner::soloLowest(const Pool& p) const {
   return best;
 }
 
-// The index of the sounding key in the list, -1 when no key sounds.
-int Assigner::soloSounding(const Pool& p) const {
-  for (int i = 0; i < p.listLen; ++i)
-    if (p.list[i].key == p.soloKey) return i;
-  return -1;
-}
-
-// The sounding key went: the lowest key of the list takes the voice, a pitch change without a new
-// gate-on (FW 13D0); the voice takes that key's note-on velocity (R-E9).
+// The voice moves to the lowest key of the list, a pitch change without a new gate-on, and takes
+// that key's note-on velocity (R-A2, R-E9). Nothing changes when it already plays that key.
 void Assigner::soloFallback(Pool& p) {
   const ListEntry& low = p.list[soloLowest(p)];
   VoiceSlot& s = voices_[p.first];
+  if (s.key == low.key) return;
   eng_->setPitch(p.first, low.kn);
   if (s.vel != low.vel) eng_->setVelocity(p.first, velGain(low.vel));
   s.kn = low.kn;
   s.vel = low.vel;
   s.key = low.key;
-  p.soloKey = low.key;
 }
 
-// SOLO (R-A2, FW 128F): the voice plays the key it took until that key goes up; a key-down while
-// it plays only joins the list.
+// SOLO (R-A2, low-note priority): the voice plays the lowest key of the list. Its gate goes on
+// when the list becomes non-empty; a new key lower than all others takes over legato, a higher
+// one only joins the list.
 bool Assigner::soloDown(Pool& p, KeyRef key, int kn, int vel) {
   bool replaced = false;
   if (p.held && p.listLen > 0) {
@@ -429,24 +472,35 @@ bool Assigner::soloDown(Pool& p, KeyRef key, int kn, int vel) {
       replaced = true;
     }
   }
+  for (int i = 0; i < p.listLen; ++i) {
+    if (!(p.list[i].key == key) || p.list[i].down) continue;
+    // A list key pressed again under Hold while another list key is down is set down again in its
+    // place, with no second entry; the voice is unchanged (R-A3).
+    p.list[i].vel = static_cast<uint8_t>(vel);
+    p.list[i].down = true;
+    return true;
+  }
   if (p.listLen >= kMaxList) return false;
   const int vi = p.first;
-  const bool sounding = !replaced && soloSounding(p) >= 0 && eng_->voices[vi].gate;
+  const bool wasEmpty = p.listLen == 0;
   ListEntry& e = p.list[p.listLen++];
   e.key = key;
   e.kn = static_cast<int8_t>(kn);
   e.vel = static_cast<uint8_t>(vel);
   e.down = true;
-  if (sounding) return true;
-  triggerIfSilent(p);
-  eng_->noteOn(vi, kn, velGain(vel));  // gate-on from the current level
-  VoiceSlot& s = voices_[vi];
-  s.used = true;
-  s.kn = kn;
-  s.vel = static_cast<uint8_t>(vel);
-  s.key = key;
-  s.keyDown = true;
-  p.soloKey = key;
+  if (replaced || wasEmpty || !eng_->voices[vi].gate) {
+    const ListEntry& low = p.list[soloLowest(p)];
+    triggerIfSilent(p);
+    eng_->noteOn(vi, low.kn, velGain(low.vel));  // gate-on from the current level
+    VoiceSlot& s = voices_[vi];
+    s.used = true;
+    s.kn = low.kn;
+    s.vel = low.vel;
+    s.key = low.key;
+    s.keyDown = true;
+    return true;
+  }
+  soloFallback(p);  // legato to the new key when it is now the lowest; otherwise nothing changes
   return true;
 }
 
@@ -456,7 +510,7 @@ void Assigner::soloUp(Pool& p, KeyRef key) {
     if (p.list[i].key == key) idx = i;
   if (idx < 0) return;
   if (p.held) {
-    p.list[idx].down = false;  // the voice keeps its key until Hold ends (holdEnd())
+    p.list[idx].down = false;  // the key stays in the list until Hold ends (holdEnd())
     return;
   }
   for (int i = idx; i + 1 < p.listLen; ++i) p.list[i] = p.list[i + 1];
@@ -464,8 +518,8 @@ void Assigner::soloUp(Pool& p, KeyRef key) {
   if (p.listLen == 0) {
     eng_->gateOff(p.first);
     slotUp(voices_[p.first]);
-  } else if (soloSounding(p) < 0) {
-    soloFallback(p);
+  } else {
+    soloFallback(p);  // the lowest key left takes over, legato
   }
 }
 
@@ -485,8 +539,8 @@ void Assigner::holdEnd(Pool& p) {
       } else if (p.listLen == 0) {
         eng_->gateOff(p.first);
         slotUp(voices_[p.first]);
-      } else if (soloSounding(p) < 0) {
-        soloFallback(p);  // Hold ended with the sounding key up
+      } else {
+        soloFallback(p);  // Hold ended: the lowest key still down takes over, legato
       }
       break;
     }

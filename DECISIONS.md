@@ -85,8 +85,8 @@ VCOs run from `prepare()` regardless of gates. Before a voice has played its fir
 
 ## D-019 Voice assignment details (§7.2, F-8, F-10, F-11)
 
-- **Keys and sources.** A key is (source, note). Sources: each MIDI input port and channel (the wrapper's stream through `midi()` is port 16; the web page's Web MIDI inputs are ports 0–15, posted as `Midi` commands), the computer keyboard, and the host. Up to 256 keys can be down at once; a note-on beyond that is ignored. A key that no pool takes (a full POLY or UNISON pool) is still remembered as down, so a second note-on of the same key is ignored as a duplicate and its note-off does nothing.
-- **POLY step 2 ties.** Among the voices whose key is up, never-used voices come first (lowest index), then the voice with the earliest gate-on; gate-on order is counted per event, so two gate-ons at the same control boundary keep their order.
+- **Keys and sources.** A key is (source, note). Sources: each MIDI input port and channel (the wrapper's stream through `midi()` is port 16; the web page's Web MIDI inputs are ports 0–15, posted as `Midi` commands), the computer keyboard, and the host. Up to 256 keys can be down at once; a note-on beyond that is ignored. A key that no pool takes (a full POLY or UNISON pool) is still remembered as down, so a second note-on of the same key is ignored as a duplicate and its note-off does nothing. *(Superseded by D-102: such a key waits and takes the next voice that frees while it is down; its note-off removes it.)*
+- **POLY step 2 ties.** Among the voices whose key is up, never-used voices come first (lowest index), then the voice with the earliest gate-on; gate-on order is counted per event, so two gate-ons at the same control boundary keep their order. *(Superseded by D-103: the voice whose key went up longest ago.)*
 - **UNISON.** Each voice plays its key with that key's velocity; only voices whose key changed, or whose gate was off, are re-gated. **SOLO.** The list holds up to 256 keys; the voice plays the lowest Kn, with the velocity of the key that gated it on.
 - **LFO delay triggers** are checked immediately before a gate-on in a pool that the arpeggio does not play (the WHOLE pool triggers both halves); for the arpeggio pool, when the note list becomes non-empty.
 - **Hold.** A pool's held state is recomputed after every change of the HOLD settings, the pedal or the key mode; a hold end processes the pool as R-A3 says. The pedal's two sources are Space (bit 0) and CC64 (bit 1). CC123 clears both without touching the HOLD settings.
@@ -521,7 +521,7 @@ Whether a key joins a burst depends only on the time since the burst's first key
 
 ## D-105 SOLO from the firmware: the sounding key keeps the voice (R-A2, AC-A2.4)
 
-FW 128F gives SOLO's single slot to a new key only when the slot is free; on the sounding key's key-up the lowest key still down takes it without a retrigger (FW 13D0). R-A2 follows the firmware against the OM's "low-note priority" (owner's decision, Dec 6, 2026); §15.4 keeps a hardware check.
+FW 128F gives SOLO's single slot to a new key only when the slot is free; on the sounding key's key-up the lowest key still down takes it without a retrigger (FW 13D0). R-A2 follows the firmware against the OM's "low-note priority" (owner's decision, Dec 6, 2026); §15.4 keeps a hardware check. *Superseded by D-120 (0.2.1): the owner observed low-note priority on the original instrument.*
 
 ## D-106 UNISON in power-of-two groups (R-A2, AC-A2.3)
 
@@ -556,3 +556,53 @@ The owner wants a `CHANGELOG.md` covering every release: what 0.1.0 offered and 
 ## D-113 Version 0.2.0 (§9.3, §15.1)
 
 `VERSION` and the places that repeat it (`core/src/version.cpp`, `plugin/CMakeLists.txt`, SPEC §9.3's plugin block, `ui/package.json` and its lock file, the user guide's footer, now also naming spec v1.6) are raised to 0.2.0 for the firmware pass (tracking issue #82, D-101 to D-111). The firmware pass changes the file and state format to version 2, so it is a minor release rather than a patch. `CHANGELOG.md`'s 0.2.0 section is dated, so it becomes the release notes (D-112). The release pull request from `develop` into `main` is opened on the owner's go (Dec 9, 2026).
+
+## D-114 Spec v1.7: stale texts of the firmware pass corrected (preface, §4.6, §5.2, §7.2, §8, §15.4)
+
+Open points of the firmware pass (#82, tracking issue #158). The v1.6 paragraph points to correction 2 above it. The preface's assign-and-arpeggio row, the §8 rows on extra arpeggio keys and on transposition, and the §15.4 assignment and arpeggio rows now follow R-A2 and R-A4 as 0.2.0 implements them (D-102, D-107 to D-109). The owner confirmed on the original instrument that SOLO does not retrigger, so that check leaves §15.4. R-A3 states the POLY 2 order of held voices (R-A2: the highest index). §4.6 and §5.2 cite R-E4 for the VCO-2 RANGE table. R-A4 states when the arpeggio's voice turn starts again, as the code already does (D). D-019's bullets on keys without a voice and on POLY ties are marked superseded (D-102, D-103). The v1.7 paragraph names the changes of the whole 0.2.1 series. Docs only; no behaviour change.
+
+## D-115 FW in the precedence rules; the owner's observation ranks above an FW reading (preface, §7, R-L2, KICKOFF.md)
+
+Owner's decision D on #158 (Dec 9, 2026). FW values are established like SN, OM and SCH and are never retuned to make a test pass. For what the CPU decides (§7.2) FW ranks above OM; for the analog circuit SN and SCH rank first. An observation of the owner on the original instrument ranks above an FW reading, since the firmware was read by hand from a disassembly that was never run (the first case is SOLO's priority, 0.2.1). "No firmware table between pot and voltage" moves from D to FW 032F. R-L2 lists the firmware as a source: numbers and addresses only, no image or listing in the repo.
+
+## D-116 The VCO range term stays outside the DAC (preface correction 2, R-E3, R-E4)
+
+Owner's decision C on #158 (Dec 9, 2026). The firmware adds the range offsets to the key number before the DAC (FW 060E); VJP8 keeps R-E4's separate analog term r. Computune's fitted slope W does not reach r, so the pitch differs from the DAC route by S · (1 − 12·W) · r · 1200 cents: at most ±2.0 cents at 2′ and ±1.0 cent at 16′ at the default 50 % voice variation (±1.2 and ±0.6 of it from the scale error S, the rest from the share of τh the two-point fit folds into W), twice that at 100 %, none at 0 beyond one step of DAC rounding. The figures come from a double-precision model of R-E3, R-E4 and R-E14 at the corners of the R-E14 ranges (spec review of #174); the ±1.2 cents of the owner's decision counted S only. The DAC route would clip high keys at short footages and change AC-E3.3. Docs only.
+
+## D-117 Readings of the firmware pass confirmed (R-A2, R-A4, §4.6, §4.7)
+
+The owner confirmed these readings of 0.2.0 as implemented (decision E on #158, Dec 9, 2026):
+
+- **Release order across mode changes.** After a key-mode or assign-mode change the voices keep their release order (R-A2 step 2); only a full reset returns them to index order.
+- **Waiting keys and the POLY 2 settle.** A waiting key that gets a voice inside an open 8 ms window joins that chord but never opens a window of its own (D-104, second paragraph).
+- **SOLO velocity.** Whenever SOLO's voice changes key without a gate-on, it takes that key's note-on velocity (R-E9), as the POLY 2 settle does.
+- **UNISON retrigger.** When g or a group's key changes, only the voices whose key changes, or whose gate is off, retrigger (FW 13B6); R-A2's sentence now says so.
+- **Arpeggio in POLY 1.** Keys played one at a time are listed newest first: the release queue (D-103) gives them slots in index order, and the list reads the highest slot first (FW 1606).
+- **Arpeggio in UNISON and SOLO.** The list keeps the order in which the keys went down (D-107). This is D, not FW: in the firmware SOLO has a single slot.
+- **Hold end and the arpeggio.** The end of Hold does not touch the voices of an arpeggio pool while a key of it is down: they belong to the steps (D-108). If the end of Hold empties the note list, the step in progress ends at once (R-A4).
+- **U&D and RANDOM.** UP & DOWN turns at the top without repeating the top note (FW, R-A4). RANDOM draws at most `kArpRandomDraws` = 256 times per step, then takes octave 0 (D: it bounds `render()`, §9.4).
+- **File format texts.** Step 11 of 0.2.0 (#155) edited the spec beyond its issue's text to keep it consistent with D-111: §4.6 reads version 1 or 2; the malformed example of AC-D4.1 is `"vjp8": 3`; §4.7 has state version 2 with migration from 1; AC-U1.1 typing 7 gives byte 133; §4.1 and the preface make the exception for VCO-2 RANGE; R-D3 writes version 2; AC-D1.2 and AC-D3.1 have their migration rows.
+
+## D-118 UNISON under Hold: a full list gives a held key's group to a new or waiting key (R-A3, AC-A3.2)
+
+Owner's decision A on #158 (Dec 9, 2026). With the list full under Hold, a key-down (new, or waiting when a list key goes up) takes the list place and group of the list key that went up longest ago, and that group retriggers from its level, as POLY takes a held voice. It waits only while every list key is down. The first key-down after all keys are up still replaces the list. The firmware review did not trace UNISON under Hold, so R-A3's UNISON and SOLO rules are D, not FW. The arpeggio's UNISON list (D-107) is unchanged. No golden render uses Hold.
+
+## D-119 Under Hold, a re-pressed list key keeps its entry (R-A3, AC-A3.2)
+
+Owner's decision B on #158 (Dec 9, 2026). In UNISON and SOLO, a key of the list pressed again while its key is up and another list key is down is set down again in its place, with its new velocity; no second entry is made. In UNISON its group retriggers from its level (0.2.0 gave the key a second group, and the larger g left groups without a key, so voices went silent); in SOLO the voice is unchanged. When every list key is up, the replace-all rule of R-A3 comes first. D.
+
+## D-120 SOLO is low-note priority (R-A2, AC-A2.4; supersedes D-105)
+
+The owner, on the original instrument (Dec 9, 2026): with a note held, a lower key takes over and a higher key does nothing; the change is legato, and releasing the lower key returns to the held one without a new attack. That is the OM's low-note priority and the rule of spec v1.5; D-105 read FW 128F and 13D0 wrongly here. The voice plays the lowest key of the list, its gate follows the list being non-empty, and every key change in between takes the new key's velocity without a gate-on (R-E9). The R-A3 Hold rules and step 06's re-press rule are unchanged. The §15.4 SOLO-priority check is answered and removed. No golden render uses SOLO.
+
+## D-121 The standalone's state store takes its baseline when created or loaded (F-15, AC-F15.1)
+
+Owner's decision G on #158 (Dec 9, 2026). StateStore took its baseline model generation at its first timer tick, which on CI's macOS runner can come after a change: the change then counted as saved and never was (#142, 15 of 15 failures measured). The baseline is now taken in the constructor and at the end of load(), so every change after start is saved, as F-15 says. Applying the loaded state does cause one extra save about 1 s after start: Instrument::loadState hands the state to the engine thread, whose Core::loadModel raises the model generation at the first render after load() has returned, so the store sees that as a change; the save is harmless, and a later change moves its 1 s timer as any change does.
+
+## D-122 AC-PL3's render load is reported, not asserted, on CI's macOS runner (AC-PL3, #142)
+
+Owner's decision F on #158 (Dec 9, 2026). On the virtual macOS runner the worst render load exceeded 0.5 in 20 to 26 of 30 isolated runs while the median block load was 0.09: a fixed workload's thread CPU time inflates 3 to 14 times there, so thread time does not filter out the machine (contrary to D-042's assumption). CI's macOS job sets VJP8_RENDER_LOAD_REPORT_ONLY=1, and the test then prints the worst load instead of failing. Because ctest hides a passing test's output, a CI step right after the test step prints the reported line from ctest's LastTest.log into the job log. The check stays a hard assertion on Linux, Windows and every local machine, Macs included, and its limit is unchanged.
+
+## D-123 Version 0.2.1 (§9.3, §15.1)
+
+`VERSION` and the places that repeat it are raised to 0.2.1 for the open points of the firmware pass (tracking issue #158), and the user guide's footer names spec v1.7. Files and state stay at version 2, so this is a patch release. `CHANGELOG.md`'s 0.2.1 section is dated, so it becomes the release notes (D-112). The release pull request from `develop` into `main` is opened on the owner's go.

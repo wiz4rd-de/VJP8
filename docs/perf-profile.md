@@ -76,7 +76,7 @@ In `Engine::updateEnvCoefficients`:
 
 - `law::envAttackSec(s[base])`, `law::envDecaySec(s[base + 1])`, `law::envDecaySec(s[base + 3])`: three `fm::pow` per envelope, six per voice, all half-only;
 - `law::envSustain(s[base + 2])` and the key-follow switches `W_ENV1_KF`, `W_ENV2_KF`.
-- Not half-only: the multiplier `mul` (`kfMul` from the voice's `v.nk`, the voice's `e.timeDev`, `v.damped`), so the six `fm::exp` for `cA`, `cD`, `cR` stay per voice.
+- Not half-only: the multiplier `mul` (`kfMul` from the voice's `v.nk`, the voice's `e.timeDev`, `v.damped`, which 0.2.0 removed with the damped release, D-104), so the six `fm::exp` for `cA`, `cD`, `cR` stay per voice.
 
 Per voice and control step that is 13 half-only `otaX` calls, 2 constant ones, 2 + 6 `fm::pow` and one `fm::tan` that four voices repeat.
 
