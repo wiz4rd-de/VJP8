@@ -2,7 +2,7 @@
 
 What each VJP8 release offers and what changed from one release to the next. Every release is a pull request from `develop` into `main`, a `v<version>` tag and a GitHub release with the desktop and web packages. `REPORT.md` has the details of every step, and `DECISIONS.md` gives the reasons (the D-numbers below).
 
-## 0.2.1 (December 9, 2026)
+## 0.2.1 (December 10, 2026)
 
 **Open points of the firmware pass.** Fixes and clarifications left over from 0.2.0. Spec v1.7 (tracking issue #158).
 
