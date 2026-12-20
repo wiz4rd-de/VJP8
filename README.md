@@ -56,8 +56,8 @@ On a Linux machine that is not Ubuntu 24.04, `tools/dev/Dockerfile` gives the sa
 ### Get the code
 
 ```sh
-git clone --recurse-submodules https://github.com/wiz4rd-de/VJP8.git
-cd VJP8
+git clone --recurse-submodules https://github.com/wiz4rd-de/VSX-8.git
+cd VSX-8
 # or, in an existing clone: git submodule update --init
 ```
 
