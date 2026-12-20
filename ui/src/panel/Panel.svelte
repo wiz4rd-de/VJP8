@@ -1,6 +1,6 @@
 <script lang="ts">
   // The front panel (§5.2): three rows of sections on a 1820 x 650 canvas, drawn after the original
-  // panel (D-124): orange header bars with a guide line down to each control, thin rules between the
+  // panel (D-125): orange header bars with a guide line down to each control, thin rules between the
   // rows and section groups, a vent grille and the wordmark in the top strip, metal end cheeks.
   import { SECTIONS, LED, GEO } from '../layout';
   import { store } from '../store.svelte';

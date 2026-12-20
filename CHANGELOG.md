@@ -6,7 +6,7 @@ What each VJP8 release offers and what changed from one release to the next. Eve
 
 ### Changed
 
-- **A front panel that looks like the original instrument:** orange section headers with guide lines down to each control, thin rules between the sections instead of boxes, a vent grille and the `VSX-8` wordmark in the top strip, black slider caps, knurled knobs, LEDs inside the buttons, metal end cheeks and button colours taken from a photo of the original panel. Every control stays where it was. (D-124)
+- **A front panel that looks like the original instrument:** orange section headers with guide lines down to each control, thin rules between the sections instead of boxes, a vent grille and the `VSX-8` wordmark in the top strip, black slider caps, knurled knobs, LEDs inside the buttons, metal end cheeks and button colours taken from a photo of the original panel. Every control stays where it was. (D-125)
 
 ## 0.2.1 (December 10, 2026)
 
