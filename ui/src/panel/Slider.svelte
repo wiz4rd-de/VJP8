@@ -133,10 +133,12 @@
     text-align: center; white-space: pre; color: var(--legend); }
   .num { position: absolute; font-size: 7px; line-height: 8px; text-align: right; color: var(--legend-dim); }
   .track { position: relative; width: 20px; cursor: ns-resize; touch-action: none; pointer-events: auto; }
-  .groove { position: absolute; left: 8px; top: 0; bottom: 0; width: 4px; background: var(--slider-track); border-radius: 2px; }
+  .groove { position: absolute; left: 8px; top: 0; bottom: 0; width: 4px; background: var(--slider-track); border-radius: 2px;
+    box-shadow: 0 0 0 1px #3b3936; }
+  /* a black cap with a white index line, as on the hardware */
   .cap { position: absolute; left: 0; width: 20px; height: 12px; background: var(--slider-cap); border-radius: 2px;
-    box-shadow: inset 0 -2px 0 rgba(0,0,0,0.35); }
-  .cap::after { content: ''; position: absolute; left: 2px; right: 2px; top: 5px; height: 2px; background: #333; }
+    background-image: linear-gradient(to bottom, #3a3938, #1a1a1a 40%, #0c0c0c); box-shadow: 0 1px 2px #000, inset 0 0 0 1px #444; }
+  .cap::after { content: ''; position: absolute; left: 1px; right: 1px; top: 5px; height: 2px; background: var(--legend); }
   /* the tick scale 0-10: one mark on each side of the groove */
   .tick { position: absolute; left: 2px; width: 16px; height: 1px;
     background: linear-gradient(to right, var(--legend-dim) 0 3px, transparent 3px 13px, var(--legend-dim) 13px); }

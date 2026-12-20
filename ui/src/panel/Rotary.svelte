@@ -51,8 +51,9 @@
     onpointerleave={() => tip.hide()}
   >
     <svg class="dial" width={D} height={D} viewBox="0 0 32 32" style="left:{cx - D / 2}px; top:{cy - D / 2}px" aria-hidden="true">
-      <circle cx="16" cy="16" r="14" fill="#151413" stroke="#55524e" stroke-width="2" />
-      <line x1="16" y1="16" x2="16" y2="4" stroke="var(--legend)" stroke-width="3" stroke-linecap="round"
+      <circle cx="16" cy="16" r="14.5" fill="#0b0b0b" stroke="#4d4a46" stroke-width="2.5" stroke-dasharray="1.4 1.5" />
+      <circle cx="16" cy="16" r="11" fill="#161616" stroke="#2c2b2a" stroke-width="1" />
+      <line x1="16" y1="16" x2="16" y2="3" stroke="var(--legend)" stroke-width="2.5" stroke-linecap="round"
         transform="rotate({angles[pos]} 16 16)" />
     </svg>
     {#each labels as label, i}

@@ -48,8 +48,10 @@
 
 <style>
   .display { position: absolute; width: 130px; display: flex; flex-direction: column; align-items: center; }
-  .window { background: #0a0606; padding: 4px 6px; border-radius: 3px; box-shadow: inset 0 2px 4px #000; display: flex; gap: 2px; }
+  /* a recessed red window in a framed bezel, as on the hardware */
+  .window { background: #0a0606; padding: 4px 6px; border-radius: 2px; display: flex; gap: 2px;
+    box-shadow: inset 0 2px 4px #000, 0 0 0 2px #0c0c0c, 0 0 0 3px #55524d; }
   .digit.gap { margin-left: 8px; }
-  .pairs { display: flex; justify-content: space-around; width: 110px; font-size: 9px; margin-top: 2px; }
+  .pairs { display: flex; justify-content: space-around; width: 110px; font-size: 9px; margin-top: 4px; color: var(--legend-dim); }
   .message { height: 10px; font-size: 9px; color: var(--legend); margin-top: 1px; }
 </style>

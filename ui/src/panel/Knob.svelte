@@ -116,8 +116,9 @@
     onpointerleave={() => tip.hide()}
   >
     <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-      <circle cx="20" cy="20" r="17" fill="#151413" stroke="#55524e" stroke-width="2" />
-      <line x1="20" y1="20" x2="20" y2="5" stroke="var(--legend)" stroke-width="3" stroke-linecap="round"
+      <circle cx="20" cy="20" r="18.5" fill="#0b0b0b" stroke="#4d4a46" stroke-width="2.5" stroke-dasharray="1.4 1.5" />
+      <circle cx="20" cy="20" r="14" fill="#161616" stroke="#2c2b2a" stroke-width="1" />
+      <line x1="20" y1="20" x2="20" y2="4" stroke="var(--legend)" stroke-width="2.5" stroke-linecap="round"
         transform="rotate({angle} 20 20)" />
     </svg>
   </div>
