@@ -2,7 +2,7 @@
 // Half-band decimator FIRs (R-E1, SPEC §14 Half-band decimator).
 #pragma once
 
-namespace vjp8::hb {
+namespace vsx8::hb {
 
 // 143-tap half-band FIR, Kaiser beta 10.1: centre tap 0.5, symmetric taps at offsets 1, 3, 5, ...
 constexpr int kHalfband2xLen = 143;
@@ -59,4 +59,4 @@ constexpr double kHalfband4x[7] = {
     7.908804726201658e-06,
 };
 
-}  // namespace vjp8::hb
+}  // namespace vsx8::hb

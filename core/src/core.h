@@ -8,9 +8,9 @@
 #include "src/model.h"
 #include "src/payload.h"
 #include "src/queue.h"
-#include "vjp8/instrument.h"
+#include "vsx8/instrument.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 constexpr size_t kCommandQueueSize = 4096;
 constexpr size_t kEventQueueSize = 4096;
@@ -23,7 +23,7 @@ constexpr int kNumHostParams = 98;
 // -1 when it is not a host parameter.
 int perfHostIndex(PerfId id);
 
-// The bank VJP8 ships (§15.3).
+// The bank VSX-8 ships (§15.3).
 const Bank& defaultBank();
 
 class Core {
@@ -111,4 +111,4 @@ class Core {
   uint64_t droppedEvents_ = 0;
 };
 
-}  // namespace vjp8
+}  // namespace vsx8

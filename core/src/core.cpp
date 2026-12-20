@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace vjp8 {
+namespace vsx8 {
 
 namespace {
 
@@ -513,4 +513,4 @@ void Core::recallPreset(int index) {
   panel.pendingDigit = 0;  // F-5
 }
 
-}  // namespace vjp8
+}  // namespace vsx8

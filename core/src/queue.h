@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace vjp8 {
+namespace vsx8 {
 
 template <class T, size_t N>
 class MpmcQueue {
@@ -65,4 +65,4 @@ class MpmcQueue {
   alignas(64) std::atomic<size_t> deq_{0};
 };
 
-}  // namespace vjp8
+}  // namespace vsx8

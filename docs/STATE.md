@@ -1,12 +1,12 @@
 # State blob, version 2
 
-The state blob (SPEC §4.7) holds everything VJP8 saves: in a plugin instance it is what the host stores in the project; the standalone writes it to `state.bin`; the web page keeps it in IndexedDB under `vjp8/state/current`. It is written by `serializeState` and read by `deserializeState` in `core/files/state.cpp`.
+The state blob (SPEC §4.7) holds everything VSX-8 saves: in a plugin instance it is what the host stores in the project; the standalone writes it to `state.bin`; the web page keeps it in IndexedDB under `vsx8/state/current`. It is written by `serializeState` and read by `deserializeState` in `core/files/state.cpp`.
 
 All integers are little-endian. Sizes are in bytes. A "slot body" is 51 bytes: the 24 patch bytes B0–B23, the 14 switch fields W0–W13 (stored as written, read through §4.1), and the patch name as 13 bytes (up to 12 ASCII characters 0x20–0x7E, no trailing spaces, NUL-padded).
 
 | Offset | Size | Field |
 | --- | --- | --- |
-| 0 | 4 | Magic `VJP8` |
+| 0 | 4 | Magic `VSX8` (blobs written before the rename carry `VJP8`, which is also read) |
 | 4 | 2 | Version, `2` |
 | 6 | 64 × 51 | Bank: slots 1–64, each a slot body |
 | 3270 | 8 × 3 | Patch presets A–H: key mode (0 DUAL, 1 SPLIT, 2 WHOLE), Lower slot (1–64), Upper slot (1–64) |
@@ -27,4 +27,4 @@ Total: 3441 bytes.
 - Version 1 (the same fields): read as version 2, then B6 of the 64 slots and both edit buffers is migrated as for version-1 files (SPEC §4.6): one of the 37 old VCO-2 RANGE snap bytes round(s × 255/36) becomes the new snap byte of the same s (R-E3); other values are kept.
 - A newer version: versions only append fields to the version-1 prefix. The bank, both edit buffers and the performance settings are read from the prefix; the rest (last preset and settings) keep their current values; no message.
 
-Panel transients (display messages, WRITE armed, split learn, a pending digit, held notes, Hold-sustained notes, the arpeggio note list) are not saved. Audio and MIDI devices are not in the blob: the standalone keeps them in JUCE's standalone properties file, the web page in IndexedDB under `vjp8/state/devices`.
+Panel transients (display messages, WRITE armed, split learn, a pending digit, held notes, Hold-sustained notes, the arpeggio note list) are not saved. Audio and MIDI devices are not in the blob: the standalone keeps them in JUCE's standalone properties file, the web page in IndexedDB under `vsx8/state/devices`.

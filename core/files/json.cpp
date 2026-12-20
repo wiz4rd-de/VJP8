@@ -3,7 +3,7 @@
 #include <cstdlib>
 #include <cstring>
 
-namespace vjp8 {
+namespace vsx8 {
 
 namespace {
 
@@ -248,4 +248,4 @@ std::string jsonQuote(const std::string& s) {
   return out;
 }
 
-}  // namespace vjp8
+}  // namespace vsx8

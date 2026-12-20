@@ -1,6 +1,6 @@
 // The desktop editor's host: the JUCE WebBrowserComponent bridge (plugin and standalone). The
-// native side receives UI messages as the "vjp8" event and sends the view and notices back as
-// "vjp8View" and "vjp8Notice" events.
+// native side receives UI messages as the "vsx8" event and sends the view and notices back as
+// "vsx8View" and "vsx8Notice" events.
 import type { Host } from '../bridge';
 import { store } from '../store.svelte';
 
@@ -28,12 +28,12 @@ export function desktopHost(): Host | null {
   const replies = new Map<number, (r: Record<string, unknown> | null) => void>();
   let noticeCb: (n: { notice: number; req: number }) => void = () => {};
   let status = $state('');  // reactive: the Settings status line updates while open
-  backend.addEventListener('vjp8View', (p) => store.apply(String(p)));
-  backend.addEventListener('vjp8Notice', (p) => {
+  backend.addEventListener('vsx8View', (p) => store.apply(String(p)));
+  backend.addEventListener('vsx8Notice', (p) => {
     for (const n of JSON.parse(String(p)) as { notice: number; req: number }[]) noticeCb(n);
   });
-  backend.addEventListener('vjp8Status', (p) => (status = String(p)));
-  backend.addEventListener('vjp8Reply', (p) => {
+  backend.addEventListener('vsx8Status', (p) => (status = String(p)));
+  backend.addEventListener('vsx8Reply', (p) => {
     const r = JSON.parse(String(p)) as { id: number; reply: Record<string, unknown> | null };
     replies.get(r.id)?.(r.reply);
     replies.delete(r.id);
@@ -42,13 +42,13 @@ export function desktopHost(): Host | null {
     new Promise<Record<string, unknown> | null>((resolve) => {
       const id = ++seq;
       replies.set(id, resolve);
-      backend.emitEvent('vjp8', asciiJson({ id, msg }));
+      backend.emitEvent('vsx8', asciiJson({ id, msg }));
     });
   addEventListener('blur', () => void call({ t: 'uiBlur' }));
   void call({ t: 'connect' });  // the native side answers with the complete state (R-S3)
   return {
     platform: 'desktop',
-    standalone: (juce.initialisationData.vjp8Standalone as unknown[] | undefined)?.[0] === true,
+    standalone: (juce.initialisationData.vsx8Standalone as unknown[] | undefined)?.[0] === true,
     send: call,
     onNotice: (cb) => (noticeCb = cb),
     openFile: async () => (await call({ t: 'openFile' })) as unknown as string | null,

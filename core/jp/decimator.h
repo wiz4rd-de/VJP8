@@ -5,7 +5,7 @@
 
 #include "jp/halfband_coeffs.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 // One half-band stage: two input samples in, one output sample out.
 template <int Len, int Taps>
@@ -64,4 +64,4 @@ class Decimator {
   HalfbandStage<hb::kHalfband4xLen, hb::kHalfband4xTaps> s4_;
 };
 
-}  // namespace vjp8
+}  // namespace vsx8

@@ -5,20 +5,31 @@
 #include "files/files.h"
 #include "src/snapshot.h"
 
-namespace vjp8plugin {
+namespace vsx8plugin {
 
-StateStore::StateStore(vjp8::Instrument& inst, juce::File dir) : inst_(inst), dir_(std::move(dir)) { takeBaseline(); }
+StateStore::StateStore(vsx8::Instrument& inst, juce::File dir) : inst_(inst), dir_(std::move(dir)) { takeBaseline(); }
 
 void StateStore::takeBaseline() {
-  vjp8::Snapshot s;
+  vsx8::Snapshot s;
   inst_.snapshot(s);
   lastGen_ = savedGen_ = s.modelGen;
   lastChange_ = firstUnsaved_ = 0.0;
 }
 
 juce::File StateStore::defaultDirectory() {
-  const juce::String overrideDir = juce::SystemStats::getEnvironmentVariable("VJP8_STATE_DIR", {});
+  const juce::String overrideDir = juce::SystemStats::getEnvironmentVariable("VSX8_STATE_DIR", {});
   if (overrideDir.isNotEmpty()) return juce::File(overrideDir);
+#if JUCE_MAC
+  return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+      .getChildFile("Application Support").getChildFile("VSX-8");
+#elif JUCE_WINDOWS
+  return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("VSX-8");
+#else
+  return juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".config").getChildFile("VSX-8");
+#endif
+}
+
+juce::File StateStore::legacyDirectory() {
 #if JUCE_MAC
   return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
       .getChildFile("Application Support").getChildFile("VJP8");
@@ -30,8 +41,19 @@ juce::File StateStore::defaultDirectory() {
 }
 
 void StateStore::load() {
-  const juce::File file = dir_.getChildFile("state.bin");
-  vjp8::StateBlob blob;
+  juce::File file = dir_.getChildFile("state.bin");
+  // D-124: with no state of its own in the default folder, the standalone takes over the state of
+  // VJP8 (the name before the rename). It reads that file and leaves it where it is; the next save
+  // writes state.bin here.
+  bool legacy = false;
+  if (!file.existsAsFile() && dir_ == defaultDirectory()) {
+    const juce::File old = legacyDirectory().getChildFile("state.bin");
+    if (old.existsAsFile()) {
+      file = old;
+      legacy = true;
+    }
+  }
+  vsx8::StateBlob blob;
   blob.size = 0;
   if (!file.existsAsFile()) {
     inst_.loadState(blob);  // first run
@@ -39,7 +61,7 @@ void StateStore::load() {
     return;
   }
   juce::MemoryBlock data;
-  const bool read = file.loadFileAsData(data) && data.getSize() > 0 && data.getSize() <= vjp8::kStateBlobMax;
+  const bool read = file.loadFileAsData(data) && data.getSize() > 0 && data.getSize() <= vsx8::kStateBlobMax;
   if (read) {
     blob.size = static_cast<uint32_t>(data.getSize());
     std::memcpy(blob.data, data.getData(), data.getSize());
@@ -47,7 +69,7 @@ void StateStore::load() {
     std::memcpy(blob.data, "UNREADABLE", 10);  // fails the magic check: first-run state and rE
     blob.size = 10;
   }
-  if (!inst_.loadState(blob)) {
+  if (!inst_.loadState(blob) && !legacy) {
     const juce::File bad = dir_.getChildFile("state.bad");
     bad.deleteFile();
     file.moveFileTo(bad);
@@ -56,7 +78,7 @@ void StateStore::load() {
 }
 
 void StateStore::tick(double nowMs) {
-  vjp8::Snapshot s;
+  vsx8::Snapshot s;
   inst_.snapshot(s);
   if (s.modelGen != lastGen_) {
     lastGen_ = s.modelGen;
@@ -68,9 +90,9 @@ void StateStore::tick(double nowMs) {
 }
 
 bool StateStore::save() {
-  vjp8::Snapshot s;
+  vsx8::Snapshot s;
   inst_.snapshot(s);
-  vjp8::StateBlob blob;
+  vsx8::StateBlob blob;
   inst_.saveState(blob);
   firstUnsaved_ = 0.0;
   auto fail = [this](const juce::String& why) {
@@ -87,14 +109,14 @@ bool StateStore::save() {
     tmp.deleteFile();
     return fail("cannot replace " + dir_.getChildFile("state.bin").getFullPathName());
   }
-  // bank.vjp8bank: the canonical bank, a copy for the user, never read back (F-15)
-  const std::string bankText = vjp8::writeBankFile(s.model.bank);
-  if (!dir_.getChildFile("bank.vjp8bank").replaceWithText(juce::String::fromUTF8(bankText.data(), static_cast<int>(bankText.size())),
+  // bank.vsx8bank: the canonical bank, a copy for the user, never read back (F-15)
+  const std::string bankText = vsx8::writeBankFile(s.model.bank);
+  if (!dir_.getChildFile("bank.vsx8bank").replaceWithText(juce::String::fromUTF8(bankText.data(), static_cast<int>(bankText.size())),
                                                           false, false, "\n"))
-    return fail("cannot write " + dir_.getChildFile("bank.vjp8bank").getFullPathName());
+    return fail("cannot write " + dir_.getChildFile("bank.vsx8bank").getFullPathName());
   status_ = {};
   savedGen_ = s.modelGen;
   return true;
 }
 
-}  // namespace vjp8plugin
+}  // namespace vsx8plugin

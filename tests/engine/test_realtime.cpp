@@ -12,7 +12,7 @@
 #include "panel/panel.h"
 #include "support/rig.h"
 
-namespace vjp8 {
+namespace vsx8 {
 extern std::atomic<long> gTestLockCount;
 }
 
@@ -40,7 +40,7 @@ void operator delete[](void* p) noexcept { untrack(p); }
 void operator delete(void* p, size_t) noexcept { untrack(p); }
 void operator delete[](void* p, size_t) noexcept { untrack(p); }
 
-using namespace vjp8;
+using namespace vsx8;
 using namespace tst;
 
 namespace {

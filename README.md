@@ -1,6 +1,6 @@
-# VJP8
+# VSX-8
 
-VJP8 is an eight-voice virtual-analog polysynth that reproduces the sound and the front-panel workflow of the Roland Jupiter-8. One engine and one UI run in three builds: a standalone desktop app, a VST3/AU instrument plugin and a locally hosted web page.
+VSX-8 is an eight-voice virtual-analog polysynth that reproduces the sound and the front-panel workflow of the Roland Jupiter-8. One engine and one UI run in three builds: a standalone desktop app, a VST3/AU instrument plugin and a locally hosted web page.
 
 How to play and program it: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 
@@ -9,7 +9,7 @@ How to play and program it: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 - **Two halves, eight voices.** Upper (voices 1–4) and Lower (voices 5–8) each have their own LFO, noise source and patch, which gives the WHOLE, SPLIT and DUAL key modes.
 - **One voice:** two VCOs with hard sync and cross-modulation → mixer → high-pass filter → four-stage resonant low-pass (−24 dB and −12 dB outputs) → VCA, with two envelopes. As on the original, the filter does not self-oscillate.
 - **Playing:** SOLO, UNISON, POLY 1 and POLY 2 assign modes; Hold; an arpeggio (UP, DOWN, U&D, RANDOM over 1–4 octaves, with MIDI clock sync).
-- **Memory:** 64 patch memories (`11`–`88`) and 8 patch presets (A–H), a bank manager, and JSON patch and bank files (`.vjp8`, `.vjp8bank`).
+- **Memory:** 64 patch memories (`11`–`88`) and 8 patch presets (A–H), a bank manager, and JSON patch and bank files (`.vsx8`, `.vsx8bank`).
 - **Tuning:** a modelled auto-tune (computune) corrects the modelled VCO errors, with adjustable per-voice variation.
 - **Input:** MIDI, the computer keyboard, or a DAW.
 - **Deterministic:** the same input renders bit-identically on every platform and in WebAssembly.
@@ -17,7 +17,7 @@ How to play and program it: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 
 The engine is a circuit model, not a clone of one particular unit or a bit-exact emulation. It is "exact where Roland is exact, parametric where the record is soft": every engine constant is tagged with its provenance (service notes, owner's manual, schematics, or decided). Every decided constant is one named value in `core/jp/constants.h`, so a later measurement on hardware can replace it without touching logic (SPEC §15.4).
 
-VJP8 ships its own default bank of seven original patches. It does not ship Roland's factory patches.
+VSX-8 ships its own default bank of seven original patches. It does not ship Roland's factory patches.
 
 ## Builds and platforms
 
@@ -30,7 +30,7 @@ VJP8 ships its own default bank of seven original patches. It does not ship Rola
 
 ## Tech stack
 
-- **`vjp8_core`:** a C++17 static library with no JUCE dependency that owns all synth and panel state. The plugin and the web build use it unchanged.
+- **`vsx8_core`:** a C++17 static library with no JUCE dependency that owns all synth and panel state. The plugin and the web build use it unchanged.
 - **Plugin and standalone:** JUCE 9 `AudioProcessor` with a `WebBrowserComponent` editor.
 - **UI:** Svelte 5 and TypeScript, one bundle for all builds.
 - **Web:** the core compiled with Emscripten and run in a Wasm Audio Worklet.
@@ -51,13 +51,13 @@ VJP8 ships its own default bank of seven original patches. It does not ship Rola
 
 On Windows, run the commands below in Git Bash.
 
-On a Linux machine that is not Ubuntu 24.04, `tools/dev/Dockerfile` gives the same toolchain as CI's Ubuntu jobs: the packages of `tools/ci/linux_deps.sh`, Node.js 22, Emscripten 6.0.13 and Playwright's Chromium and WebKit. `tools/dev/docker.sh build` builds the image (`vjp8-u24`). After that, `tools/dev/docker.sh <command>` runs any command below in the checkout as your user, and `tools/dev/docker.sh` alone opens a shell. The container starts Xvfb, so the plugin tests, pluginval and Playwright need no display wrapper. Run the JUCE submodule step below on the host. The script's header lists its options: worktrees, host networking for `npm run web`, and the plugin copy in `~/.vst3`.
+On a Linux machine that is not Ubuntu 24.04, `tools/dev/Dockerfile` gives the same toolchain as CI's Ubuntu jobs: the packages of `tools/ci/linux_deps.sh`, Node.js 22, Emscripten 6.0.13 and Playwright's Chromium and WebKit. `tools/dev/docker.sh build` builds the image (`vsx8-u24`). After that, `tools/dev/docker.sh <command>` runs any command below in the checkout as your user, and `tools/dev/docker.sh` alone opens a shell. The container starts Xvfb, so the plugin tests, pluginval and Playwright need no display wrapper. Run the JUCE submodule step below on the host. The script's header lists its options: worktrees, host networking for `npm run web`, and the plugin copy in `~/.vst3`.
 
 ### Get the code
 
 ```sh
-git clone --recurse-submodules https://github.com/wiz4rd-de/VJP8.git
-cd VJP8
+git clone --recurse-submodules https://github.com/wiz4rd-de/VSX-8.git
+cd VSX-8
 # or, in an existing clone: git submodule update --init
 ```
 
@@ -68,7 +68,7 @@ These are the commands CI runs on macOS, Windows and Ubuntu (SPEC §15.1, AC-B1)
 ```sh
 npm ci --prefix ui
 npm run build --prefix ui
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVJP8_BUILD_PLUGIN=ON -DVJP8_BUILD_TESTS=ON
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVSX8_BUILD_PLUGIN=ON -DVSX8_BUILD_TESTS=ON
 cmake --build build --config Release --parallel 4
 tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure -LE "pluginval|benchmark"
 tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure -L pluginval
@@ -78,15 +78,15 @@ tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failu
 - **macOS universal binary.** CI's macOS job sets the environment variable `CMAKE_OSX_ARCHITECTURES="arm64;x86_64"` for the configure step, which makes every target universal; the configure line itself is the same on every OS. Without it the build is for the Mac's own architecture only. To build the universal binary locally, configure a fresh build directory with the variable set (CMake reads it only on the first configure):
 
   ```
-  CMAKE_OSX_ARCHITECTURES="arm64;x86_64" cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVJP8_BUILD_PLUGIN=ON -DVJP8_BUILD_TESTS=ON
+  CMAKE_OSX_ARCHITECTURES="arm64;x86_64" cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVSX8_BUILD_PLUGIN=ON -DVSX8_BUILD_TESTS=ON
   ```
 
-  Check the result with `lipo -archs build/plugin/VJP8_artefacts/Release/Standalone/VJP8.app/Contents/MacOS/VJP8`.
+  Check the result with `lipo -archs build/plugin/VSX8_artefacts/Release/Standalone/VSX-8.app/Contents/MacOS/VSX-8`.
 - `ctest` runs the Catch2 suite (`core`: every engine, assignment, panel and file criterion and the golden renders; a few minutes), the plugin criteria that need the real `AudioProcessor` (`plugin`), the Python licence, branding and README checks (`licence`), pluginval on the VST3 and, on macOS, the AU (`AC-PL1_pluginval_VST3`, `AC-PL1_pluginval_AU`; label `pluginval`) and the native benchmark (`AC-N1.1_benchmark`; label `benchmark`, report only). CI runs them in the two steps above and the benchmark with its limit (see [Benchmarks](#benchmarks)); a plain `ctest --test-dir build -C Release` runs all of them, `-LE pluginval` leaves out the pluginval runs and their download.
 - `tools/ci/run_with_display.sh` runs its command under `xvfb-run` on Linux when there is no display (a headless Ubuntu machine or CI), and directly everywhere else.
 - `tools/pluginval.sh` (run by the `pluginval` tests) downloads pluginval 1.0.4 with `curl` and unpacks it with `unzip` into `tools/pluginval/` (not committed), so its first run needs network access; it then validates at strictness 5.
-- The bundles are in `build/plugin/VJP8_artefacts/Release/` (`Standalone/`, `VST3/`, `AU/`); JUCE also copies the plugins into the user's plug-in folders.
-- To build only the core library and its tests (no JUCE submodule, no Node), leave out `-DVJP8_BUILD_PLUGIN=ON` and the two `npm` lines. Adding `-G Ninja` to the configure line gives faster builds where Ninja and the compiler are on the path.
+- The bundles are in `build/plugin/VSX8_artefacts/Release/` (`Standalone/`, `VST3/`, `AU/`); JUCE also copies the plugins into the user's plug-in folders.
+- To build only the core library and its tests (no JUCE submodule, no Node), leave out `-DVSX8_BUILD_PLUGIN=ON` and the two `npm` lines. Adding `-G Ninja` to the configure line gives faster builds where Ninja and the compiler are on the path.
 
 The same Catch2 suite compiled with Emscripten and run in Node (the emcc build):
 
@@ -94,16 +94,16 @@ The same Catch2 suite compiled with Emscripten and run in Node (the emcc build):
 tools/wasm_tests.sh
 ```
 
-It configures `build-wasm` with `emcmake` and CMake's default generator; to use Ninja instead, set `CMAKE_GENERATOR=Ninja` before `build-wasm` is first configured. `VJP8_JOBS` sets its parallel build level (default 4). Arguments are passed to the Catch2 test binary.
+It configures `build-wasm` with `emcmake` and CMake's default generator; to use Ninja instead, set `CMAKE_GENERATOR=Ninja` before `build-wasm` is first configured. `VSX8_JOBS` sets its parallel build level (default 4). Arguments are passed to the Catch2 test binary.
 
 #### Build order and the UI bundle
 
-The desktop build embeds every file in `ui/dist` except the web core (`vjp8.wasm`, `vjp8.js`), so build the UI bundle before the plugin. Whenever `ui/dist` changes afterwards (for example when the web page section below rebuilds it with the WASM core), the next `cmake --build` prints `GLOB mismatch!` and re-runs the configure step once before it builds: this is expected, and the plugin then embeds the new bundle.
+The desktop build embeds every file in `ui/dist` except the web core (`vsx8.wasm`, `vsx8.js`), so build the UI bundle before the plugin. Whenever `ui/dist` changes afterwards (for example when the web page section below rebuilds it with the WASM core), the next `cmake --build` prints `GLOB mismatch!` and re-runs the configure step once before it builds: this is expected, and the plugin then embeds the new bundle.
 
 ### Web page
 
 ```sh
-web/build.sh                  # the core with Emscripten: ui/public/vjp8.wasm and its loader vjp8.js
+web/build.sh                  # the core with Emscripten: ui/public/vsx8.wasm and its loader vsx8.js
 npm ci --prefix ui
 npm run build --prefix ui     # the production bundle in ui/dist, with the WASM core
 npm run web                   # Vite dev server on http://localhost:5173
@@ -111,7 +111,7 @@ npm run web                   # Vite dev server on http://localhost:5173
 
 `npm run web` uses port 5173 and stops if it is taken; for another port pass it through to Vite, for example `npm --prefix ui run web -- --port 5180` (the cross-origin isolation headers are set on any port).
 
-The page needs cross-origin isolation (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`). The dev server sets both headers, and so does `npm run preview`, which serves `ui/dist`. `-DVJP8_BUILD_WEB=ON` makes the CMake build run `web/build.sh` and the bundle build.
+The page needs cross-origin isolation (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`). The dev server sets both headers, and so does `npm run preview`, which serves `ui/dist`. `-DVSX8_BUILD_WEB=ON` makes the CMake build run `web/build.sh` and the bundle build.
 
 UI tests (CI runs them on Ubuntu; `--with-deps` installs the browsers' system libraries on Linux):
 
@@ -122,7 +122,7 @@ npx --prefix ui playwright install --with-deps chromium webkit
 tools/ci/run_with_display.sh npm run e2e --prefix ui                   # Playwright, Chromium and WebKit
 ```
 
-Playwright starts its own test servers on ports 5173 and 5174; `VJP8_PW_PORT=<port>` moves them to `<port>` and `<port> + 1`.
+Playwright starts its own test servers on ports 5173 and 5174; `VSX8_PW_PORT=<port>` moves them to `<port>` and `<port> + 1`.
 
 ### Benchmarks
 
@@ -140,14 +140,14 @@ Each prints the five runs, the median as a percentage of real time and the micro
 `tools/capture/` turns the measurement protocol of SPEC §15.4 into MIDI files and a results table, and compares a hardware unit's recordings with the model using the analysis code of the engine tests:
 
 ```sh
-cmake --build build --config Release --target vjp8_capture
+cmake --build build --config Release --target vsx8_capture
 python3 tools/capture/protocol.py                     # build/capture: midi/, protocol.mid, results.csv template
 python3 tools/capture/analyze.py --recordings <dir>   # <dir>/NN-<step>.wav, 96 kHz / 24 bit, Upper output
 ```
 
 ### Release packages
 
-CI (SPEC §15.1) packages the builds with `tools/ci/package_desktop.sh <build dir> <macOS|Windows|Ubuntu>` and `tools/ci/package_web.sh` into `dist/vjp8-<VERSION>-<platform>.zip`; `tools/ci/smoke_linux.sh <dir>` and `tools/ci/smoke_web.sh <dir>` smoke-test the published Linux and web packages, where `<dir>` is a directory holding `vjp8-<VERSION>-Ubuntu.zip` or `vjp8-<VERSION>-Web.zip` (for example `dist`). `smoke_linux.sh` needs Linux with Xvfb and the network access of `tools/pluginval.sh`; `smoke_web.sh` uses Playwright's Chromium from the UI's dev dependencies.
+CI (SPEC §15.1) packages the builds with `tools/ci/package_desktop.sh <build dir> <macOS|Windows|Ubuntu>` and `tools/ci/package_web.sh` into `dist/vsx8-<VERSION>-<platform>.zip`; `tools/ci/smoke_linux.sh <dir>` and `tools/ci/smoke_web.sh <dir>` smoke-test the published Linux and web packages, where `<dir>` is a directory holding `vsx8-<VERSION>-Ubuntu.zip` or `vsx8-<VERSION>-Web.zip` (for example `dist`). `smoke_linux.sh` needs Linux with Xvfb and the network access of `tools/pluginval.sh`; `smoke_web.sh` uses Playwright's Chromium from the UI's dev dependencies.
 
 ## Repository
 
@@ -187,7 +187,7 @@ The full rules are in SPEC §15.1.
 
 ## Licensing
 
-VJP8's own code is released under the MIT licence ([LICENSE](LICENSE)). Third-party components keep their own licences, listed in [docs/LICENSES.md](docs/LICENSES.md); in particular JUCE is not covered by the MIT licence, and anyone building VJP8 from source needs their own JUCE licence. The spec's rules for third-party code (SPEC §7.9):
+VSX-8's own code is released under the MIT licence ([LICENSE](LICENSE)). Third-party components keep their own licences, listed in [docs/LICENSES.md](docs/LICENSES.md); in particular JUCE is not covered by the MIT licence, and anyone building VSX-8 from source needs their own JUCE licence. The spec's rules for third-party code (SPEC §7.9):
 
 - JUCE 9 is used under its free Starter licence, as an unmodified git submodule.
 - Nothing under a copyleft licence is linked or shipped. pluginval (GPL-3) is downloaded by CI as a separate tool and never enters the repository.
@@ -196,4 +196,4 @@ VJP8's own code is released under the MIT licence ([LICENSE](LICENSE)). Third-pa
 
 ## Trademarks
 
-Roland, JUPITER and Jupiter-8 are trademarks of Roland Corporation. VJP8 is an independent project, not affiliated with or endorsed by Roland. It contains no Roland code, images, text or factory patches; the engine's constants are numbers taken from Roland's published service notes and owner's manual. The product, the plugin metadata and the UI carry only the name VJP8.
+Roland, JUPITER and Jupiter-8 are trademarks of Roland Corporation. VSX-8 is an independent project, not affiliated with or endorsed by Roland. It contains no Roland code, images, text or factory patches; the engine's constants are numbers taken from Roland's published service notes and owner's manual. The product, the plugin metadata and the UI carry only the name VSX-8. The project was called VJP8 up to 0.2.1 (D-124).

@@ -1,10 +1,10 @@
-// VJP8 data model (SPEC §4).
+// VSX-8 data model (SPEC §4).
 #pragma once
 
 #include <cstdint>
 #include <cstring>
 
-namespace vjp8 {
+namespace vsx8 {
 
 constexpr int kNumBytes = 24;
 constexpr int kNumSwitches = 14;
@@ -119,4 +119,4 @@ struct Settings {
   int oversample = 2;
 };
 
-}  // namespace vjp8
+}  // namespace vsx8

@@ -66,13 +66,13 @@ test('AC-F15.1 web: a slider edit and a WRITE, reloaded at once', async ({ page 
   expect(before.upper.b[11]).toBe(10);
   expect(before.upper.slot).toBe(45);
   await page.reload();                                       // no wait: only the final save can land it
-  await expect(page.getByText('Click or press any key to start VJP8')).toBeVisible();
+  await expect(page.getByText('Click or press any key to start VSX-8')).toBeVisible();
   await expect.poll(async () => (await view(page)).upper.slot).toBe(45);  // loaded before the gesture
   const after = await view(page);
   for (const k of ['upper', 'lower', 'perf', 'settings', 'names', 'presets'] as const) expect(after[k], k).toEqual(before[k]);
 });
 
-test('AC-F15.1 web: without IndexedDB VJP8 keeps running and shows the banner', async ({ page }) => {
+test('AC-F15.1 web: without IndexedDB VSX-8 keeps running and shows the banner', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'indexedDB', { get: () => undefined, configurable: true });
   });

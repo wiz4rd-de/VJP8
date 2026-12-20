@@ -12,7 +12,7 @@
 #include "src/snapshot.h"
 #include "support/rig.h"
 
-using namespace vjp8;
+using namespace vsx8;
 using namespace tst;
 
 namespace {
@@ -87,6 +87,22 @@ TEST_CASE("AC-D1.1 every state field round-trips", "[state][D1]") {
   CHECK(same(loadedModel(r), m));
   r.inst->saveState(again);  // after the render applied it
   CHECK(std::memcmp(again.data, blob.data, blob.size) == 0);
+}
+
+TEST_CASE("D-124 a blob written before the rename (magic VJP8) loads", "[state][D1]") {
+  const Model m = nonDefault();
+  StateBlob blob;
+  serializeState(m, blob);
+  CHECK(std::memcmp(blob.data, "VSX8", 4) == 0);
+  std::memcpy(blob.data, "VJP8", 4);
+  const uint32_t c = crc32(blob.data, blob.size - 4);
+  for (int i = 0; i < 4; ++i) blob.data[blob.size - 4 + i] = static_cast<uint8_t>(c >> (8 * i));
+  Rig r(48000.0);
+  REQUIRE(r.inst->loadState(blob));
+  CHECK(same(loadedModel(r), m));
+  StateBlob again;
+  r.inst->saveState(again);
+  CHECK(std::memcmp(again.data, "VSX8", 4) == 0);
 }
 
 TEST_CASE("AC-D1.2 corrupt, newer and empty blobs", "[state][D1]") {
@@ -221,7 +237,7 @@ TEST_CASE("AC-D3.1 canonical files round-trip", "[files][D3]") {
   CHECK(writePatchFile(s2) == patchText);
   CHECK(patchText.back() == '\n');
   CHECK(patchText.find('\r') == std::string::npos);
-  CHECK(patchText.substr(0, 18) == "{\n  \"vjp8\": 2,\n  \"");
+  CHECK(patchText.substr(0, 18) == "{\n  \"vsx8\": 2,\n  \"");
   // A hand-written bank with reordered keys at every level: identical values in canonical form.
   std::unique_ptr<Bank> want(new Bank(defaultBank()));
   want->slots[9] = slotOf("HAND", 42);
@@ -243,17 +259,30 @@ TEST_CASE("AC-D3.1 canonical files round-trip", "[files][D3]") {
     for (int k = 0; k < kNumBytes; ++k) hand += std::string(k ? "," : "") + std::to_string(sl.patch.b[k]);
     hand += std::string("],\"name\":\"") + sl.name.c + "\"}";
   }
-  hand += "],\"vjp8\":2}";
+  hand += "],\"vsx8\":2}";
   std::unique_ptr<Bank> got(new Bank);
   REQUIRE(readBankFile(hand, *got));
   CHECK(writeBankFile(*got) == writeBankFile(*want));
+}
+
+TEST_CASE("D-124 files written before the rename (key vjp8) are read", "[files][D3]") {
+  const std::string bankText = writeBankFile(defaultBank());
+  const Slot s = slotOf("BRASS 1", 77);
+  const std::string patchText = writePatchFile(s);
+  auto legacy = [](std::string t) { return t.replace(t.find("\"vsx8\""), 6, "\"vjp8\""); };
+  std::unique_ptr<Bank> b(new Bank);
+  REQUIRE(readBankFile(legacy(bankText), *b));
+  CHECK(writeBankFile(*b) == bankText);
+  Slot s2;
+  REQUIRE(readPatchFile(legacy(patchText), s2));
+  CHECK(writePatchFile(s2) == patchText);
 }
 
 TEST_CASE("AC-D3.1 version-1 files migrate VCO-2 RANGE", "[files][D3]") {
   // §4.6: B6 on one of the 37 old snap bytes round(s x 255/36) takes the new snap byte of the same s.
   auto v1 = [](const std::string& v2text) {
     std::string t = v2text;
-    t.replace(t.find("\"vjp8\": 2"), 9, "\"vjp8\": 1");
+    t.replace(t.find("\"vsx8\": 2"), 9, "\"vsx8\": 1");
     return t;
   };
   Slot s = slotOf("OLD", 10);
@@ -263,7 +292,7 @@ TEST_CASE("AC-D3.1 version-1 files migrate VCO-2 RANGE", "[files][D3]") {
   CHECK(got.patch.b[B_VCO2_RANGE] == 97);
   CHECK(law::vco2RangeStep(97) == 13);
   const std::string out = writePatchFile(got);
-  CHECK(out.substr(0, 18) == "{\n  \"vjp8\": 2,\n  \"");
+  CHECK(out.substr(0, 18) == "{\n  \"vsx8\": 2,\n  \"");
   Slot again;
   REQUIRE(readPatchFile(out, again));
   CHECK(again.patch.b[B_VCO2_RANGE] == 97);
@@ -291,7 +320,7 @@ TEST_CASE("AC-D3.1 version-1 files migrate VCO-2 RANGE", "[files][D3]") {
   CHECK(gb->slots[20].patch.b[B_VCO2_RANGE] == 97);
   CHECK(gb->slots[21].patch.b[B_VCO2_RANGE] == 90);
   CHECK(gb->slots[22].patch.b[B_VCO2_RANGE] == 207);
-  CHECK(writeBankFile(*gb).substr(0, 18) == "{\n  \"vjp8\": 2,\n  \"");
+  CHECK(writeBankFile(*gb).substr(0, 18) == "{\n  \"vsx8\": 2,\n  \"");
 }
 
 TEST_CASE("AC-D1.2 a version-1 state migrates VCO-2 RANGE", "[state][D1]") {
@@ -328,8 +357,8 @@ TEST_CASE("AC-D4.1 malformed files and the reading rules", "[files][D4]") {
   };
   CHECK(bad(""));                                                           // 0 bytes
   CHECK(bad(good + std::string((1u << 20) + 1 - good.size(), ' ')));         // 1 MiB + 1
-  CHECK(bad(std::string(good).replace(good.find("\"vjp8\": 2"), 9, "\"vjp8\": 3")));
-  CHECK(bad(std::string(good).replace(good.find("\"vjp8\": 2"), 9, "\"vjp8\": 0")));
+  CHECK(bad(std::string(good).replace(good.find("\"vsx8\": 2"), 9, "\"vsx8\": 3")));
+  CHECK(bad(std::string(good).replace(good.find("\"vsx8\": 2"), 9, "\"vsx8\": 0")));
   {
     std::string t = good;
     const auto a = t.find("    \"lfo_wave\": 0,\n");
@@ -362,10 +391,10 @@ TEST_CASE("AC-D4.1 malformed files and the reading rules", "[files][D4]") {
 }
 
 TEST_CASE("AC-D4.2 patch export names", "[files][D4]") {
-  CHECK(patchExportName(makeName("BRASS 1")) + ".vjp8" == "BRASS 1.vjp8");
-  CHECK(patchExportName(makeName("")) + ".vjp8" == "patch.vjp8");
-  CHECK(patchExportName(makeName("___")) + ".vjp8" == "patch.vjp8");
-  CHECK(patchExportName(makeName("con")) + ".vjp8" == "con_.vjp8");
+  CHECK(patchExportName(makeName("BRASS 1")) + ".vsx8" == "BRASS 1.vsx8");
+  CHECK(patchExportName(makeName("")) + ".vsx8" == "patch.vsx8");
+  CHECK(patchExportName(makeName("___")) + ".vsx8" == "patch.vsx8");
+  CHECK(patchExportName(makeName("con")) + ".vsx8" == "con_.vsx8");
   CHECK(patchExportName(makeName("A/B:C")) == "A_B_C");
   CHECK(patchExportName(makeName("LPT9")) == "LPT9_");
 }
@@ -381,7 +410,7 @@ TEST_CASE("AC-F13.1 names and bank-manager commands (core)", "[files][F13]") {
   Rig r(48000.0);
   r.core->model = r.core->firstRun();
   r.cmdPerf(PerfId::MemProtect, 0);
-  // .vjp8: the panel half's edit buffer, Manual, CLEAN, DATA CHECK.
+  // .vsx8: the panel half's edit buffer, Manual, CLEAN, DATA CHECK.
   REQUIRE(r.inst->postPatchLoad(slotOf("LOADED", 3), 7));
   r.render(64);
   CHECK(r.core->model.half[kUpper].patch.b[B_VCF_FREQ] == 3);
@@ -394,7 +423,7 @@ TEST_CASE("AC-F13.1 names and bank-manager commands (core)", "[files][F13]") {
   while (r.inst->pollEvent(e))
     if (e.type == EvType::Notice && e.c == 7 && e.a == static_cast<uint8_t>(Notice::Done)) sawNotice = true;
   CHECK(sawNotice);
-  // .vjp8bank protected / not.
+  // .vsx8bank protected / not.
   std::unique_ptr<Bank> nb(new Bank(defaultBank()));
   nb->slots[3].name = makeName("NEW");
   r.cmdPerf(PerfId::MemProtect, 1);

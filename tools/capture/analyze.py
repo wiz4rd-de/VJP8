@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Compares hardware recordings with the model (SPEC §15.4, §14 tools/capture).
 
-For every step of tools/capture/protocol.py, renders the model (vjp8_capture render) and measures the
+For every step of tools/capture/protocol.py, renders the model (vsx8_capture render) and measures the
 render and, where it exists, the hardware recording <recordings>/<NN-step>.wav with the same analysis
-code (vjp8_capture measure, built on the engine tests' tests/support/dsp.cpp). Writes the results
+code (vsx8_capture measure, built on the engine tests' tests/support/dsp.cpp). Writes the results
 table with the model value, the hardware value and their difference (cents for frequencies, the plain
 difference otherwise). Levels in dBFS depend on the recording gain: compare the level steps with
 each other (one voice against unison, noise against a voice), not with the model's absolute values.
@@ -11,7 +11,7 @@ each other (one voice against unison, noise against a voice), not with the model
 Usage: tools/capture/analyze.py [--protocol DIR] [--recordings DIR] [--capture BIN] [--only TEXT]
   --protocol    the directory written by protocol.py (default build/capture; written if missing)
   --recordings  the hardware WAV files (default <protocol>/recordings); missing files are left blank
-  --capture     the vjp8_capture executable (default build/tools/capture/vjp8_capture)
+  --capture     the vsx8_capture executable (default build/tools/capture/vsx8_capture)
   --only        only the steps whose name contains TEXT
 """
 import argparse
@@ -43,7 +43,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--protocol", default=str(root / "build" / "capture"))
     ap.add_argument("--recordings")
-    ap.add_argument("--capture", default=str(root / "build" / "tools" / "capture" / "vjp8_capture"))
+    ap.add_argument("--capture", default=str(root / "build" / "tools" / "capture" / "vsx8_capture"))
     ap.add_argument("--only", default="")
     a = ap.parse_args()
     pdir = Path(a.protocol)
@@ -52,7 +52,7 @@ def main():
     rec = Path(a.recordings) if a.recordings else pdir / "recordings"
     capture = Path(a.capture)
     if not capture.exists():
-        sys.exit(f"{capture} not found: build it with cmake --build build --target vjp8_capture")
+        sys.exit(f"{capture} not found: build it with cmake --build build --target vsx8_capture")
     (pdir / "model").mkdir(exist_ok=True)
     all_steps = protocol.steps()
     rows = protocol.template_rows(all_steps)

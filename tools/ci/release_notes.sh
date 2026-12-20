@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 version="${1:-$(tr -d '[:space:]' < VERSION)}"
-changelog="${VJP8_CHANGELOG:-CHANGELOG.md}"
+changelog="${VSX8_CHANGELOG:-CHANGELOG.md}"
 
 heading="$(grep -m1 "^## ${version//./\\.} (" "$changelog" || true)"
 if [ -z "$heading" ]; then

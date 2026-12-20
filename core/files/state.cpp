@@ -5,7 +5,7 @@
 
 #include "files/files.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 namespace {
 
@@ -133,7 +133,7 @@ uint32_t crc32(const uint8_t* data, size_t n) {
 
 void serializeState(const Model& m, StateBlob& out) {
   Writer w(out);
-  w.bytes("VJP8", 4);
+  w.bytes("VSX8", 4);
   w.u16(kStateVersion);
   for (const Slot& s : m.bank.slots) writeSlotBody(w, s.patch, s.name);
   for (const Preset& p : m.bank.presets) {
@@ -168,7 +168,8 @@ StateLoad deserializeState(const StateBlob& blob, const Model& current, const Mo
     return StateLoad::Empty;
   }
   const size_t n = blob.size > kStateBlobMax ? kStateBlobMax : blob.size;
-  if (n < 10 || std::memcmp(blob.data, "VJP8", 4) != 0) {
+  // "VJP8": blobs written before the product was renamed VSX-8 (D-124) have the same layout.
+  if (n < 10 || (std::memcmp(blob.data, "VSX8", 4) != 0 && std::memcmp(blob.data, "VJP8", 4) != 0)) {
     out = firstRun;
     return StateLoad::Reset;
   }
@@ -237,4 +238,4 @@ StateLoad deserializeState(const StateBlob& blob, const Model& current, const Mo
   return StateLoad::Ok;
 }
 
-}  // namespace vjp8
+}  // namespace vsx8

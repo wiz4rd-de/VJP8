@@ -24,8 +24,8 @@
 #include "panel/panel.h"
 #include "src/snapshot.h"
 
-using namespace vjp8;
-using namespace vjp8plugin;
+using namespace vsx8;
+using namespace vsx8plugin;
 
 namespace {
 Snapshot snap(Processor& p) {
@@ -130,25 +130,25 @@ void setEnv(const char* name, const char* value) {
 #endif
 }
 // Processors created while this lives are the standalone app's, with their state files in a fresh
-// temporary folder (VJP8_STATE_DIR).
+// temporary folder (VSX8_STATE_DIR).
 struct StandaloneEnv {
   juce::File dir;
-  StandaloneEnv() : dir(juce::File::createTempFile("vjp8-state")) {
+  StandaloneEnv() : dir(juce::File::createTempFile("vsx8-state")) {
     dir.createDirectory();
-    setEnv("VJP8_STATE_DIR", dir.getFullPathName().toRawUTF8());
+    setEnv("VSX8_STATE_DIR", dir.getFullPathName().toRawUTF8());
     juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
   }
   ~StandaloneEnv() {
     juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
-    setEnv("VJP8_STATE_DIR", nullptr);
+    setEnv("VSX8_STATE_DIR", nullptr);
     dir.deleteRecursively();
   }
   juce::File file(const char* name) const { return dir.getChildFile(name); }
 };
 // Editors created while this lives show the fallback label instead of the web view (§5.7).
 struct NoWebView {
-  NoWebView() { setEnv("VJP8_NO_WEBVIEW", "1"); }
-  ~NoWebView() { setEnv("VJP8_NO_WEBVIEW", nullptr); }
+  NoWebView() { setEnv("VSX8_NO_WEBVIEW", "1"); }
+  ~NoWebView() { setEnv("VSX8_NO_WEBVIEW", nullptr); }
 };
 std::unique_ptr<Editor> openEditor(Processor& p) {
   std::unique_ptr<Editor> e(dynamic_cast<Editor*>(p.createEditor()));
@@ -334,7 +334,7 @@ TEST_CASE("AC-PL3 state during playback into a new instance; setCurrentProgram w
   // every render() under 50 % of its block's real-time duration; reported only on CI's macOS
   // runner, whose virtual CPU inflates even thread time 3-14x (#142, D-122)
   const double worstLoad = a.p.worstRenderLoad();
-  const char* reportOnly = std::getenv("VJP8_RENDER_LOAD_REPORT_ONLY");
+  const char* reportOnly = std::getenv("VSX8_RENDER_LOAD_REPORT_ONLY");
   if (reportOnly != nullptr && std::string(reportOnly) == "1")
     WARN("AC-PL3 worst render load " << worstLoad << " (report only on this runner)");
   else
@@ -820,7 +820,7 @@ TEST_CASE("AC-F15.1 standalone: saved 1 s after a change, every 5 s, on quit; a 
     CHECK(m.half[kUpper].patch.b[B_VCF_RES] == 88);    // the slider edit
     CHECK(m.bank.slots[19].patch.b[B_VCF_RES] == 88);  // the WRITE to 34
     CHECK(m.half[kUpper].slot == 19);
-    CHECK(env.file("bank.vjp8bank").loadFileAsString().toStdString() == writeBankFile(m.bank));
+    CHECK(env.file("bank.vsx8bank").loadFileAsString().toStdString() == writeBankFile(m.bank));
     // continuous changes (every 100 ms): saved at least every 5 s
     juce::MemoryBlock last = contents();
     const double first = nowMs();
@@ -847,7 +847,7 @@ TEST_CASE("AC-F15.1 standalone: saved 1 s after a change, every 5 s, on quit; a 
   CHECK(m.bank.slots[20].patch.b[B_VCF_RES] == 99);  // the WRITE to 35
   CHECK(m.half[kUpper].slot == 20);
   CHECK(m.bank.slots[19].patch.b[B_VCF_RES] == 88);
-  CHECK(env.file("bank.vjp8bank").loadFileAsString().toStdString() == writeBankFile(m.bank));
+  CHECK(env.file("bank.vsx8bank").loadFileAsString().toStdString() == writeBankFile(m.bank));
   // a failed write leaves the previous state.bin intact and shows the status line
   const juce::MemoryBlock before = contents();
   // the temporary file cannot be written: a directory of that name, not empty (JUCE's Linux file
@@ -991,7 +991,7 @@ TEST_CASE("§5.7 desktop without a web view: the fallback label; the engine keep
   juce::String text;
   for (auto* c : e->getChildren())
     if (auto* label = dynamic_cast<juce::Label*>(c)) text = label->getText();
-  CHECK(text == "VJP8 needs Microsoft Edge WebView2 / WebKitGTK to show its panel.");
+  CHECK(text == "VSX-8 needs Microsoft Edge WebView2 / WebKitGTK to show its panel.");
   juce::MidiBuffer on;
   on.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
   CHECK(peakOf(p, 20, &on) > 0.001f);
@@ -1000,7 +1000,7 @@ TEST_CASE("§5.7 desktop without a web view: the fallback label; the engine keep
 TEST_CASE("§14 standalone window: JUCE's Options menu is not shown (KICKOFF: no extra controls)", "[plugin][standalone]") {
   StandaloneEnv env;
   NoWebView noWeb;
-  juce::StandaloneFilterWindow window("VJP8", juce::Colours::black, nullptr, false);
+  juce::StandaloneFilterWindow window("VSX-8", juce::Colours::black, nullptr, false);
   REQUIRE(dynamic_cast<Processor*>(window.getAudioProcessor()));
   int buttons = 0;
   for (auto* c : window.getChildren())
@@ -1050,18 +1050,18 @@ TEST_CASE("§5.5 / AC-F13.1 a rename with non-ASCII text through the editor brid
 }
 
 TEST_CASE("§5.5 export: the reply names the file chosen; the dialog's start folder", "[plugin][F13]") {
-  const juce::File dir = juce::File::createTempFile("vjp8-export");
+  const juce::File dir = juce::File::createTempFile("vsx8-export");
   REQUIRE(dir.createDirectory());
   // a chosen name other than the suggested one, with non-ASCII characters
-  const juce::File chosen = dir.getChildFile(juce::String::fromUTF8("qa-b\xC3\xA4nk.vjp8bank"));
+  const juce::File chosen = dir.getChildFile(juce::String::fromUTF8("qa-b\xC3\xA4nk.vsx8bank"));
   const juce::String r = Editor::writeExport(chosen, "{\"bank\":1}");
   const juce::var reply = juce::JSON::parse(r);
   CHECK(static_cast<bool>(reply["ok"]));
-  CHECK(reply["name"].toString() == juce::String::fromUTF8("qa-b\xC3\xA4nk.vjp8bank"));
+  CHECK(reply["name"].toString() == juce::String::fromUTF8("qa-b\xC3\xA4nk.vsx8bank"));
   CHECK(chosen.loadFileAsString() == "{\"bank\":1}");
   // Cancel; a file that cannot be written (its folder is missing): the path
   CHECK(Editor::writeExport(juce::File(), "x") == "{\"ok\":false}");
-  const juce::File bad = dir.getChildFile("missing").getChildFile("x.vjp8");
+  const juce::File bad = dir.getChildFile("missing").getChildFile("x.vsx8");
   CHECK(juce::JSON::parse(Editor::writeExport(bad, "x"))["error"].toString() == bad.getFullPathName());
   // Documents when it exists, otherwise the home folder
   CHECK(Editor::exportFolder(dir, juce::File("/")) == dir);

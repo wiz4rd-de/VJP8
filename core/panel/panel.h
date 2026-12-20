@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-namespace vjp8 {
+namespace vsx8 {
 
 enum class Msg : uint8_t { None = 0, Pr, Er, Ok, RE };
 
@@ -68,4 +68,4 @@ struct PanelView {
   Msg msg = Msg::None;
 };
 
-}  // namespace vjp8
+}  // namespace vsx8

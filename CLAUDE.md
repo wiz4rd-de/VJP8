@@ -1,4 +1,4 @@
-# VJP8: notes for Claude sessions
+# VSX-8: notes for Claude sessions
 
 README.md covers building and testing. This file holds the working rules that README does not.
 
@@ -6,7 +6,7 @@ README.md covers building and testing. This file holds the working rules that RE
 
 Work happens on either of two machines; neither is the only build machine.
 
-- **Linux (primary):** a Manjaro host. Everything builds and runs in the Ubuntu 24.04 image `vjp8-u24` (`tools/dev/Dockerfile`), never with the host's own toolchain. Build the image once with `tools/dev/docker.sh build`, and rebuild it after a change to `tools/dev/` or `tools/ci/linux_deps.sh`. Prefix any command with `tools/dev/docker.sh`. The image runs as the host user and starts Xvfb, so no display wrapper is needed.
+- **Linux (primary):** a Manjaro host. Everything builds and runs in the Ubuntu 24.04 image `vsx8-u24` (`tools/dev/Dockerfile`), never with the host's own toolchain. Build the image once with `tools/dev/docker.sh build`, and rebuild it after a change to `tools/dev/` or `tools/ci/linux_deps.sh`. Prefix any command with `tools/dev/docker.sh`. The image runs as the host user and starts Xvfb, so no display wrapper is needed.
 - **macOS (arm64):** native toolchain, as in README "Prerequisites".
 
 Switch machines only through pushed branches: commit and push before leaving one machine, then pull on the other. `build*/` directories, `ui/node_modules` and `tools/pluginval/` are per machine and never committed.
@@ -18,7 +18,7 @@ Before a pull request into `develop`, the whole local gate must pass:
 - macOS: `tools/gate.sh`
 - Linux: `tools/dev/docker.sh tools/gate.sh`
 
-It prints a summary and writes one log per step to `build-gate-logs/`. It takes about 10 minutes on the Linux machine (D-072). Single tests while editing: `build/tests/vjp8_tests "<name pattern>"` (on Linux, through `tools/dev/docker.sh`).
+It prints a summary and writes one log per step to `build-gate-logs/`. It takes about 10 minutes on the Linux machine (D-072). Single tests while editing: `build/tests/vsx8_tests "<name pattern>"` (on Linux, through `tools/dev/docker.sh`).
 
 What only one machine checks:
 

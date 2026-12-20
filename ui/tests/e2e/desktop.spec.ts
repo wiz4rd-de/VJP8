@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 import { start } from './helpers';
 
 // The stand-in: records what the page sends, answers every message, and lets the test emit the
-// native events (`vjp8View`, ...).
+// native events (`vsx8View`, ...).
 const juceStandIn = () => {
   const listeners: Record<string, ((p: unknown) => void)[]> = {};
   const w = window as any;
@@ -15,13 +15,13 @@ const juceStandIn = () => {
   // bytes into a String through `juce::var (const char*)`, i.e. as Latin-1 characters.
   const linuxTransport = (s: string) => String.fromCharCode(...new TextEncoder().encode(s));
   w.__JUCE__ = {
-    initialisationData: { vjp8Standalone: [false] },
+    initialisationData: { vsx8Standalone: [false] },
     backend: {
       emitEvent: (_id: string, payload: string) => {
         w.__sent.push(linuxTransport(payload));
         const m = JSON.parse(payload);
         const reply = w.__replies[m.msg?.t] ?? {};
-        setTimeout(() => w.__emitNative('vjp8Reply', JSON.stringify({ id: m.id, reply })), 0);
+        setTimeout(() => w.__emitNative('vsx8Reply', JSON.stringify({ id: m.id, reply })), 0);
       },
       addEventListener: (id: string, fn: (p: unknown) => void) => {
         (listeners[id] = listeners[id] || []).push(fn);
@@ -33,7 +33,7 @@ const juceStandIn = () => {
 test('R-S3 desktop: the panel shows values only from the first complete view', async ({ page }) => {
   // a complete view from the core (the web build runs the same encoder as the editor)
   await start(page);
-  const view = await page.evaluate(() => (window as any).__vjp8Test.view());
+  const view = await page.evaluate(() => (window as any).__vsx8Test.view());
   const half = view.perf.panelMode === 1 ? view.upper : view.lower;
   const full = JSON.stringify({ t: 'view', full: true, ...view });
   const changeOnly = JSON.stringify({ t: 'view', full: false, leds: view.leds });
@@ -47,12 +47,12 @@ test('R-S3 desktop: the panel shows values only from the first complete view', a
   await page.waitForTimeout(200);
   await expect(sliders).toHaveCount(0);  // no panel, and so no values, before a complete view
   // a change-only view first: ignored, without an error
-  await page.evaluate((p) => (window as any).__emitNative('vjp8View', p), changeOnly);
+  await page.evaluate((p) => (window as any).__emitNative('vsx8View', p), changeOnly);
   await page.waitForTimeout(200);
   await expect(sliders).toHaveCount(0);
   expect(errors).toEqual([]);
   // then the complete view: the panel shows its values
-  await page.evaluate((p) => (window as any).__emitNative('vjp8View', p), full);
+  await page.evaluate((p) => (window as any).__emitNative('vsx8View', p), full);
   await expect.poll(() => sliders.count()).toBeGreaterThan(0);
   const cutoff = page.locator('[role=slider][aria-label*="VCF CUTOFF" i]').first();
   await expect(cutoff).toHaveAttribute('aria-valuenow', String(half.b[10]));
@@ -63,11 +63,11 @@ test('R-S3 desktop: the panel shows values only from the first complete view', a
 // Opens the desktop page with the stand-in and a complete view, so the panel is there.
 async function desktopPage(page: import('@playwright/test').Page) {
   await start(page);
-  const view = await page.evaluate(() => (window as any).__vjp8Test.view());
+  const view = await page.evaluate(() => (window as any).__vsx8Test.view());
   await page.addInitScript(juceStandIn);
   await page.goto('/');
   await expect.poll(() => page.evaluate(() => (window as any).__sent.length)).toBeGreaterThan(0);
-  await page.evaluate((p) => (window as any).__emitNative('vjp8View', p), JSON.stringify({ t: 'view', full: true, ...view }));
+  await page.evaluate((p) => (window as any).__emitNative('vsx8View', p), JSON.stringify({ t: 'view', full: true, ...view }));
   await expect(page.locator('[data-control="bank"]')).toBeVisible();
   return view;
 }
@@ -93,18 +93,18 @@ test('§5.5 desktop: the export notice names the file chosen in the save dialog'
   await desktopPage(page);
   await page.evaluate(() => {
     const r = (window as any).__replies;
-    r.exportBank = { t: 'export', name: 'VJP8 bank.vjp8bank', text: '{}' };
-    r.saveExport = { ok: true, name: 'qa-bank.vjp8bank' };  // the user chose another name
+    r.exportBank = { t: 'export', name: 'VSX-8 bank.vsx8bank', text: '{}' };
+    r.saveExport = { ok: true, name: 'qa-bank.vsx8bank' };  // the user chose another name
   });
   await page.locator('[data-control="bank"]').click();
   const bank = page.getByRole('dialog', { name: 'Bank manager' });
   await bank.getByRole('button', { name: 'Export bank' }).click();
-  await expect(bank.getByRole('status')).toHaveText('Exported qa-bank.vjp8bank');
+  await expect(bank.getByRole('status')).toHaveText('Exported qa-bank.vsx8bank');
   const sent = await page.evaluate(() => ((window as any).__sent as string[]).map((s) => JSON.parse(s).msg));
-  expect(sent.find((m) => m.t === 'saveExport')).toMatchObject({ name: 'VJP8 bank.vjp8bank', text: '{}' });
+  expect(sent.find((m) => m.t === 'saveExport')).toMatchObject({ name: 'VSX-8 bank.vsx8bank', text: '{}' });
   expect(sent.some((m) => m.t === 'exportDone')).toBe(true);
   // a write error names the path; Cancel shows nothing
-  await page.evaluate(() => ((window as any).__replies.saveExport = { error: '/nope/qa-bank.vjp8bank' }));
+  await page.evaluate(() => ((window as any).__replies.saveExport = { error: '/nope/qa-bank.vsx8bank' }));
   await bank.getByRole('button', { name: 'Export bank' }).click();
-  await expect(bank.getByRole('status')).toHaveText('Could not write /nope/qa-bank.vjp8bank');
+  await expect(bank.getByRole('status')).toHaveText('Could not write /nope/qa-bank.vsx8bank');
 });

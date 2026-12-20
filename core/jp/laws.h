@@ -8,9 +8,9 @@
 
 #include "jp/constants.h"
 #include "jp/mathfn.h"
-#include "vjp8/types.h"
+#include "vsx8/types.h"
 
-namespace vjp8::law {
+namespace vsx8::law {
 
 inline double clamp(double x, double lo, double hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
@@ -166,4 +166,4 @@ inline double padRiseSec(double b) { return 3.0 * padTauSec(b); }  // tooltip: t
 inline bool portaBypassed(double b) { return b == 0.0; }
 inline double portaTauSec(double b) { return k::kPortaTauMin * fm::pow(k::kPortaTauRatio, b / 255.0); }
 
-}  // namespace vjp8::law
+}  // namespace vsx8::law

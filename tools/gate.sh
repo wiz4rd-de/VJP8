@@ -9,21 +9,21 @@
 # (VST3; AU on macOS), the core tests under WASM, the web build, Vitest, svelte-check, Playwright.
 # Each step's full output goes to build-gate-logs/<step>.log; the summary at the end names each
 # step's result and the counts. Exit status 0 only when every step passed. A failed setup or build
-# step skips the steps that depend on it. VJP8_JOBS sets the build parallelism (default: all cores).
+# step skips the steps that depend on it. VSX8_JOBS sets the build parallelism (default: all cores).
 #
 # Three tracks run side by side once their inputs exist: the WASM core tests (from the start), the
 # native tests (ctest -j, then pluginval) and the web steps (web build, Vitest, svelte-check,
 # Playwright). The web track waits for the native build, because the web build rewrites ui/dist,
-# which the plugin build embeds. The core Catch2 suite runs as VJP8_TEST_SHARDS shards natively and
+# which the plugin build embeds. The core Catch2 suite runs as VSX8_TEST_SHARDS shards natively and
 # under WASM (default: half the cores); every test case still runs exactly once.
 # Benchmarks are not part of the gate (tools/bench/, report only).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 logs=build-gate-logs
-jobs="${VJP8_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
-export VJP8_JOBS="$jobs"
-shards="${VJP8_TEST_SHARDS:-$(( jobs / 2 > 1 ? jobs / 2 : 1 ))}"
+jobs="${VSX8_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
+export VSX8_JOBS="$jobs"
+shards="${VSX8_TEST_SHARDS:-$(( jobs / 2 > 1 ? jobs / 2 : 1 ))}"
 display=tools/ci/run_with_display.sh
 
 # ---------------------------------------------------------------- preflight
@@ -91,9 +91,9 @@ echo "$header"
 t_start=$SECONDS
 
 run ui          -           'npm ci --prefix ui && npm run build --prefix ui'
-( run wasm-tests - "VJP8_WASM_SHARDS=$shards tools/wasm_tests.sh" ) &
+( run wasm-tests - "VSX8_WASM_SHARDS=$shards tools/wasm_tests.sh" ) &
 track_wasm=$!
-run configure   ui          "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVJP8_BUILD_PLUGIN=ON -DVJP8_BUILD_TESTS=ON -DVJP8_TEST_SHARDS=$shards"
+run configure   ui          "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVSX8_BUILD_PLUGIN=ON -DVSX8_BUILD_TESTS=ON -DVSX8_TEST_SHARDS=$shards"
 run build       configure   "cmake --build build --config Release --parallel $jobs"
 (
   run ctest     build       "$display ctest --test-dir build -C Release --output-on-failure -j $jobs -LE 'pluginval|benchmark'"

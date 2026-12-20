@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-namespace vjp8 {
+namespace vsx8 {
 
 struct JVal {
   enum Type { Null, Bool, Int, Num, Str, Arr, Obj } type = Null;
@@ -30,4 +30,4 @@ bool parseJson(const std::string& text, JVal& out);
 // A JSON string literal; bytes 0x00-0x1F, '"' and '\\' are escaped, other bytes copied (UTF-8).
 std::string jsonQuote(const std::string& s);
 
-}  // namespace vjp8
+}  // namespace vsx8

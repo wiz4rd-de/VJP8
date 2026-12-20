@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <cstring>
 
-namespace vjp8::fm {
+namespace vsx8::fm {
 
 constexpr double kLn2 = 0.69314718055994530942;
 constexpr double kLog2e = 1.44269504088896340736;
@@ -174,4 +174,4 @@ struct XorShift32 {
   double unit() { return static_cast<double>(next() >> 8) / 16777216.0; }
 };
 
-}  // namespace vjp8::fm
+}  // namespace vsx8::fm

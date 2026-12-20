@@ -1,6 +1,6 @@
 // AC-E1.3: 18 renders, bit-identical to the committed goldens on every platform and in WASM.
 // The goldens are 64-bit FNV-1a hashes of the rendered float samples (left, right interleaved,
-// little-endian) in tests/golden/e13_renders.txt. Set VJP8_UPDATE_GOLDENS=1 to rewrite them, and
+// little-endian) in tests/golden/e13_renders.txt. Set VSX8_UPDATE_GOLDENS=1 to rewrite them, and
 // only together with an intended change of the sound.
 #include <catch_amalgamated.hpp>
 
@@ -13,9 +13,9 @@
 #include <sstream>
 
 #include "panel/panel.h"
-#include "vjp8/instrument.h"
+#include "vsx8/instrument.h"
 
-using namespace vjp8;
+using namespace vsx8;
 
 namespace {
 uint64_t fnv1a(const std::vector<float>& v) {
@@ -87,8 +87,8 @@ TEST_CASE("AC-E1.3 golden renders", "[golden][E1]") {
     got[key] = hex;
   }
   REQUIRE(got.size() == 18);
-  const std::string path = std::string(VJP8_SOURCE_DIR) + "/tests/golden/e13_renders.txt";
-  if (std::getenv("VJP8_UPDATE_GOLDENS")) {
+  const std::string path = std::string(VSX8_SOURCE_DIR) + "/tests/golden/e13_renders.txt";
+  if (std::getenv("VSX8_UPDATE_GOLDENS")) {
     std::ofstream o(path);
     o << "# AC-E1.3 goldens: FNV-1a 64 of the float output (L, R interleaved), 48 kHz, 2 s per render.\n";
     for (const auto& kv : got) o << kv.first << " " << kv.second << "\n";

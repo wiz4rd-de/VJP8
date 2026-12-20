@@ -1,6 +1,6 @@
-# VJP8 user guide
+# VSX-8 user guide
 
-How to play and program VJP8, the eight-voice virtual-analog synthesizer, in the web page, the standalone app and the plugin: from the first note to your own patches.
+How to play and program VSX-8, the eight-voice virtual-analog synthesizer, in the web page, the standalone app and the plugin: from the first note to your own patches.
 
 > **Is rhythmic ticking in LOW FREQ normal?**
 > Yes. In LOW FREQ, VCO-2 runs at about 1 to 8 Hz, far too slow to hear as a pitch. What you hear of it is its sudden jumps: the saw drops once per cycle and the pulse jumps twice, and each jump is a tick. LOW FREQ is meant for modulation: turn **SOURCE MIX** fully to VCO-1 and bring in VCO-2 with **CROSS MOD**. See the [LOW FREQ recipe](#5-vco-2-low-freq-as-a-modulator-and-why-it-ticks).
@@ -30,7 +30,7 @@ How to play and program VJP8, the eight-voice virtual-analog synthesizer, in the
 |             |          |        |      |      |       | (disp.)| 1-8, MANUAL  | MEMORY PROTECT |        |
 +-------------+----------+--------+------+------+-------+--------+--------------+----------------+--------+
 | performance box: bend and LFO-pad switches and sliders,    |                       | BANK  SETTINGS     |
-| LFO MOD RISE TIME, LFO MODULATION pad, PORTAMENTO, BENDER   |                       |              VJP8  |
+| LFO MOD RISE TIME, LFO MODULATION pad, PORTAMENTO, BENDER   |                       |             VSX-8  |
 +-------------------------------------------------------------+                       +--------------------+
 ```
 
@@ -54,7 +54,7 @@ The web page, the standalone app and the plugin share one sound engine and one p
    ```
 
 2. Open `http://localhost:5173`. If the port is taken: `npm --prefix ui run web -- --port 5180`.
-3. The panel appears dark with a card: *Click or press any key to start VJP8*. That click or key does nothing else. Then audio starts, the browser asks for MIDI access, and the panel lights.
+3. The panel appears dark with a card: *Click or press any key to start VSX-8*. That click or key does nothing else. Then audio starts, the browser asks for MIDI access, and the panel lights.
 
 Open the page only from that server (or `npm run preview`): it needs special browser headers. Opened any other way, the panel is replaced by a message saying what is wrong.
 
@@ -64,16 +64,16 @@ Your work is saved in the browser automatically, about 1 s after each change and
 
 ### Standalone app
 
-Built by the desktop CMake build into `build/plugin/VJP8_artefacts/Release/Standalone/`.
+Built by the desktop CMake build into `build/plugin/VSX8_artefacts/Release/Standalone/`.
 
 - Choose audio output, sample rate, buffer size and MIDI inputs with **SETTINGS** → *Audio/MIDI devices…*. By default it uses the system output and every MIDI input.
 - MIDI plays from the moment it starts. Without an audio device it stays silent, but everything else works.
-- Everything is saved automatically: 1 s after the last change, at least every 5 s while you keep changing things, and on quit. The file is `state.bin` in `~/Library/Application Support/VJP8/` (Windows `%APPDATA%\VJP8\`, Linux `~/.config/VJP8/`). A copy of the bank, `bank.vjp8bank`, is written beside it for you; VJP8 never reads it back.
+- Everything is saved automatically: 1 s after the last change, at least every 5 s while you keep changing things, and on quit. The file is `state.bin` in `~/Library/Application Support/VSX-8/` (Windows `%APPDATA%\VSX-8\`, Linux `~/.config/VSX-8/`). A copy of the bank, `bank.vsx8bank`, is written beside it for you; VSX-8 never reads it back.
 - The window reopens at its last size. Resize it freely, or set a zoom in Settings.
 
 ### Plugin in a DAW
 
-VST3 on macOS, Windows and Linux; AU on macOS. The build copies them into your plug-in folders. Load VJP8 as an instrument on a MIDI track.
+VST3 on macOS, Windows and Linux; AU on macOS. The build copies them into your plug-in folders. Load VSX-8 as an instrument on a MIDI track.
 
 - **The computer keyboard is off in the plugin.** Click the panel and press `M` (or `F9`) to play from it.
 - Each instance saves its complete state (bank, sounds, settings) inside the DAW project.
@@ -102,24 +102,24 @@ C4   D    E    F    G    A    B    C5   D    E    F
 | `M` or `F9` | Keyboard play on / off |
 
 - **Octaves:** `Z` and `X` move the whole map by an octave, from C1 up to C8. A note you are holding is still released correctly after an octave change.
-- **Velocity** (`C`/`V`, default 100) matters only when *Velocity → VCA* is on in Settings. VJP8 otherwise ignores how hard you play, like the original circuit.
+- **Velocity** (`C`/`V`, default 100) matters only when *Velocity → VCA* is on in Settings. VSX-8 otherwise ignores how hard you play, like the original circuit.
 - **Hold pedal:** hold `Space` as you would a sustain pedal. While keyboard play is on, Space is the pedal, so press `Enter` to activate a focused button.
 - **Bender and pad:** `1` and `2` push the bender fully left or right while held; `3` holds the LFO pad (vibrato or wah, see [performance box](#performance-box-bottom-left)). Keys 4 to 8 do nothing.
 - **Keyboard play on/off:** `M` or `F9`. On by default in the web page and the standalone, off in the plugin.
-- Notes do not play while Ctrl, Cmd, Alt or Option is held, while a text field has focus, or when the VJP8 window does not have focus. Holding a key down never repeats the note. Switching windows releases every key.
+- Notes do not play while Ctrl, Cmd, Alt or Option is held, while a text field has focus, or when the VSX-8 window does not have focus. Holding a key down never repeats the note. Switching windows releases every key.
 
 ### Playing with a MIDI keyboard
 
 - **Connect:** standalone, every MIDI input is on by default (change it in *Audio/MIDI devices…*); web page, tick the inputs in **SETTINGS**; plugin, the DAW sends the track's MIDI.
 - **Channel:** omni is on by default, so any channel plays. To listen to one channel only, turn omni off and set the receive channel in Settings.
-- **What it understands:** notes from MIDI 24 up (lower notes are ignored), pitch bend (the bender), the modulation wheel (pressed past halfway, it holds the LFO pad; it is an on/off switch, not a gradual control), the sustain pedal (the hold pedal), program changes and the control changes in the [MIDI table](#midi-control-changes). VJP8 sends no MIDI.
+- **What it understands:** notes from MIDI 24 up (lower notes are ignored), pitch bend (the bender), the modulation wheel (pressed past halfway, it holds the LFO pad; it is an on/off switch, not a gradual control), the sustain pedal (the hold pedal), program changes and the control changes in the [MIDI table](#midi-control-changes). VSX-8 sends no MIDI.
 - Control changes edit the half shown on the panel, like your mouse does.
 
 ---
 
 ## How a sound is made: start bright, take away, shape over time
 
-VJP8 is a subtractive synthesizer. Two oscillators make a buzzy tone full of harmonics; a filter takes some of them away; an amplifier opens and closes with each note. Everything else on the panel either picks the raw tone or moves one of those three stages automatically.
+VSX-8 is a subtractive synthesizer. Two oscillators make a buzzy tone full of harmonics; a filter takes some of them away; an amplifier opens and closes with each note. Everything else on the panel either picks the raw tone or moves one of those three stages automatically.
 
 ```
  VCO-1  (triangle, saw, pulse, square) ---\
@@ -299,7 +299,7 @@ Playing aids, not part of a patch. The defaults give a bender of ±2 semitones o
 
 ## Upper and Lower: two four-voice synths in one case
 
-VJP8's eight voices are two halves. **Upper** is voices 1 to 4, **Lower** voices 5 to 8. Each half has its own patch (its edit buffer), its own LFO and its own noise source. The key mode decides how the keyboard reaches them.
+VSX-8's eight voices are two halves. **Upper** is voices 1 to 4, **Lower** voices 5 to 8. Each half has its own patch (its edit buffer), its own LFO and its own noise source. The key mode decides how the keyboard reaches them.
 
 ### KEY MODE: WHOLE, SPLIT, DUAL
 
@@ -369,7 +369,7 @@ Notes slide into each other instead of jumping. Set the time with the **PORTAMEN
 
 ## Patches and the bank: 64 memories, 8 presets
 
-A **patch** is one sound: the 24 sliders and knobs and 14 switches of the top row (without the master box), plus a name of up to 12 characters. Assign mode, key mode, hold, arpeggio, portamento, bender, pad, balance, volume and tuning are not in a patch; they stay as you set them and are saved with VJP8's state. If a sound needs UNISON, you set UNISON.
+A **patch** is one sound: the 24 sliders and knobs and 14 switches of the top row (without the master box), plus a name of up to 12 characters. Assign mode, key mode, hold, arpeggio, portamento, bender, pad, balance, volume and tuning are not in a patch; they stay as you set them and are saved with VSX-8's state. If a sound needs UNISON, you set UNISON.
 
 Each half plays its **edit buffer**: a working copy of a patch. Editing changes only the copy until you WRITE it to a memory.
 
@@ -442,12 +442,12 @@ Open it with **BANK** or `Alt`+`B`; the three TAPE MEMORY buttons open it too (S
 - **Copy a memory:** drag a row by its number onto another row. It overwrites the target and its name without asking (memory protect permitting). What is playing does not change.
 - **Try a memory without selecting it:** drag a row onto the box *EDIT BUFFER (UPPER)* (or LOWER); the half then plays it in Manual.
 - **Preset list:** A to H with their key mode and both patches; double-click to recall.
-- **Files:** *Load file…* opens a `.vjp8` patch (into the edit buffer of the half you are editing, in Manual) or a `.vjp8bank` (replaces all 64 memories, names and presets; needs memory protect off; what is playing is not changed). You can also drop a file anywhere on the window. *Export bank* writes `VJP8 bank.vjp8bank`; *Export patch* writes the current half's sound, named after it. In the web page exports are downloads. The DATA CHECK LED lights for 2 s after a successful load or export.
-- Notices under the lists say what happened: *Loaded …*, *Exported …*, *Not a VJP8 file: …*, *Could not read …*, *Memory is protected.*
+- **Files:** *Load file…* opens a `.vsx8` patch (into the edit buffer of the half you are editing, in Manual) or a `.vsx8bank` (replaces all 64 memories, names and presets; needs memory protect off; what is playing is not changed). You can also drop a file anywhere on the window. *Export bank* writes `VSX-8 bank.vsx8bank`; *Export patch* writes the current half's sound, named after it. In the web page exports are downloads. The DATA CHECK LED lights for 2 s after a successful load or export.
+- Notices under the lists say what happened: *Loaded …*, *Exported …*, *Not a VSX-8 file: …*, *Could not read …*, *Memory is protected.*
 
 ### TUNE
 
-Like analog hardware, VJP8's oscillators are modelled with small errors that differ from voice to voice (how much is the *Voice variation* setting). An automatic tuning routine measures and corrects most of them each time VJP8 starts. Press TUNE to run it again: its LED lights for 1 s and notes keep sounding while the pitches settle. Small differences of up to about 2 cents remain on purpose. MASTER TUNE shifts everything by up to ±50 cents.
+Like analog hardware, VSX-8's oscillators are modelled with small errors that differ from voice to voice (how much is the *Voice variation* setting). An automatic tuning routine measures and corrects most of them each time VSX-8 starts. Press TUNE to run it again: its LED lights for 1 s and notes keep sounding while the pitches settle. Small differences of up to about 2 cents remain on purpose. MASTER TUNE shifts everything by up to ±50 cents.
 
 ### The display and its messages
 
@@ -463,8 +463,8 @@ Four red digits: the LOWER pair and the UPPER pair. Hover the display for the fu
 | `SP` | Split learn: play the new split note. |
 | `Pr` | Memory protected: the write, rename or load was blocked. |
 | `ok` | Write completed. |
-| `Er` | File error: not a valid VJP8 file (or over 1 MiB). |
-| `rE` | State reset: the saved state could not be read, so VJP8 started fresh. |
+| `Er` | File error: not a valid VSX-8 file (or over 1 MiB). |
+| `rE` | State reset: the saved state could not be read, so VSX-8 started fresh. |
 
 The last four are messages: they show on the UPPER pair for 2 s, with their meaning in a tooltip under the display, and any touch on the panel dismisses them.
 
@@ -572,7 +572,7 @@ Half a second of VCO-2 in LOW FREQ. Too slow to be a pitch, the wave itself is i
 Work down this list:
 
 1. **Web page:** is the start card still there? Click it. Does the page show a message instead of the panel (wrong address, or *No audio output available*)? Open `http://localhost:5173` from `npm run web`.
-2. **Computer keyboard:** press `M` (keyboard play is off in the plugin, and M toggles it everywhere). Click the panel so VJP8 has focus; make sure no text field is being edited and no Ctrl, Alt or Cmd key is held.
+2. **Computer keyboard:** press `M` (keyboard play is off in the plugin, and M toggles it everywhere). Click the panel so VSX-8 has focus; make sure no text field is being edited and no Ctrl, Alt or Cmd key is held.
 3. **Levels:** **VOLUME** up, **VCA LEVEL** above 0. In SPLIT or DUAL, **BALANCE** not turned fully away from the half you play.
 4. **The patch:** ENV-2 with A, D and S all at 0 gives only a click. A very low VCF CUTOFF with no ENV MOD is nearly silent, more so with the HPF high. SOURCE MIX at VCO-2 with VCO-2 in LOW FREQ gives only ticks. Select memory 11 (INIT) to check that sound comes out at all.
 5. **The arpeggio:** if an ARPEGGIO MODE LED is lit with INT/EXT on EXT and no MIDI clock arriving, nothing plays. Click the lit mode button to turn it off.
@@ -615,7 +615,7 @@ Usually another control is holding it at zero. The common cases:
 
 ### Resonance never whistles or oscillates on its own
 
-By design. VCF RES at 10 rings strongly but stays below self-oscillation, as the circuit VJP8 models does. With no input the filter is silent.
+By design. VCF RES at 10 rings strongly but stays below self-oscillation, as the circuit VSX-8 models does. With no input the filter is silent.
 
 ### Every note sounds slightly different, or the voices are a little out of tune
 
@@ -631,21 +631,21 @@ Memory protect is on (the default). Turn it off in the bank manager or Settings 
 
 ### Er when loading a file
 
-The file is not a valid VJP8 patch or bank, or it is larger than 1 MiB. The bank manager's notice names the file.
+The file is not a valid VSX-8 patch or bank, or it is larger than 1 MiB. The bank manager's notice names the file.
 
 ### rE at start, or a message that changes cannot be saved
 
-`rE` means the saved state could not be read and VJP8 started with defaults; the standalone keeps the unreadable file as `state.bad` beside `state.bin`. *Could not save state: …* in Settings (standalone) or the banner *Changes will not be saved in this browser* (web) means VJP8 keeps running, but your changes are not stored.
+`rE` means the saved state could not be read and VSX-8 started with defaults; the standalone keeps the unreadable file as `state.bad` beside `state.bin`. *Could not save state: …* in Settings (standalone) or the banner *Changes will not be saved in this browser* (web) means VSX-8 keeps running, but your changes are not stored.
 
 ### Where is everything saved, and how do I start over?
 
-VJP8 saves automatically; there is no save button for the state.
+VSX-8 saves automatically; there is no save button for the state.
 
-- **Standalone:** `state.bin` in `~/Library/Application Support/VJP8/` (Windows `%APPDATA%\VJP8\`, Linux `~/.config/VJP8/`).
-- **Web page:** the browser's storage for the page (an IndexedDB database named `vjp8`). Two tabs save separately; the last one wins.
+- **Standalone:** `state.bin` in `~/Library/Application Support/VSX-8/` (Windows `%APPDATA%\VSX-8\`, Linux `~/.config/VSX-8/`).
+- **Web page:** the browser's storage for the page (an IndexedDB database named `vsx8`). Two tabs save separately; the last one wins.
 - **Plugin:** inside each DAW project.
 
-To get the factory sounds back but keep your settings, load [`banks/vjp8-default.vjp8bank`](../banks/vjp8-default.vjp8bank) in the bank manager (memory protect off). To start completely fresh: in the standalone, quit and move `state.bin` out of that folder; in the web page, clear the site data for `localhost:5173` in the browser and reload; in a DAW, insert a new instance. VJP8 has no reset button.
+To get the factory sounds back but keep your settings, load [`banks/vsx8-default.vsx8bank`](../banks/vsx8-default.vsx8bank) in the bank manager (memory protect off). To start completely fresh: in the standalone, quit and move `state.bin` out of that folder; in the web page, clear the site data for `localhost:5173` in the browser and reload; in a DAW, insert a new instance. VSX-8 has no reset button.
 
 ---
 
@@ -728,9 +728,9 @@ Open with **SETTINGS** or `Alt`+`,`. Changes apply at once and are saved.
 
 | File | Holds |
 | --- | --- |
-| `.vjp8` | One patch and its name (JSON). Loads into the edit buffer of the panel half. |
-| `.vjp8bank` | All 64 memories with names and the 8 presets (JSON). Loading replaces the whole bank. |
+| `.vsx8` | One patch and its name (JSON). Loads into the edit buffer of the panel half. |
+| `.vsx8bank` | All 64 memories with names and the 8 presets (JSON). Loading replaces the whole bank. |
 | `state.bin` | Standalone: everything (bank, both sounds, settings). Written automatically. |
-| `bank.vjp8bank` | Standalone: a copy of the bank written beside `state.bin`, for you to keep or share. |
+| `bank.vsx8bank` | Standalone: a copy of the bank written beside `state.bin`, for you to keep or share. |
 
-*Written for VJP8 0.2.1, from its [specification](../SPEC.md) (v1.7). Slider-to-value figures are calculated from the specified engine laws; the recipe settings are suggestions to start from.*
+*Written for VSX-8 0.2.1, from its [specification](../SPEC.md) (v1.7). Slider-to-value figures are calculated from the specified engine laws; the recipe settings are suggestions to start from.*

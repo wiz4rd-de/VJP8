@@ -9,7 +9,7 @@
 #include "files/names.h"
 #include "panel/format.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 namespace {
 
@@ -162,13 +162,13 @@ std::string loadFileText(Instrument& inst, const std::string& fileName, const st
   err.type = CmdType::FileError;
   bool ok = false;
   if (text.size() <= kMaxFileBytes) {
-    if (endsWith(".vjp8bank")) {
+    if (endsWith(".vsx8bank") || endsWith(".vjp8bank")) {  // .vjp8*: files from before the rename (D-124)
       std::unique_ptr<Bank> b(new Bank);
       if (readBankFile(text, *b)) {
         if (!inst.postBankLoad(*b, requestId)) return "busy";
         ok = true;
       }
-    } else if (endsWith(".vjp8")) {
+    } else if (endsWith(".vsx8") || endsWith(".vjp8")) {
       Slot s;
       if (readPatchFile(text, s)) {
         if (!inst.postPatchLoad(s, requestId)) return "busy";
@@ -356,4 +356,4 @@ UiRequest handleUiMessage(Instrument& inst, const std::string& json) {
   return r;
 }
 
-}  // namespace vjp8
+}  // namespace vsx8

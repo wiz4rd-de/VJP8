@@ -1,9 +1,9 @@
 // The instrument's saved state (SPEC §4.7) and the patch defaults (R-P6).
 #pragma once
 
-#include "vjp8/types.h"
+#include "vsx8/types.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 struct HalfBuffer {
   Patch patch;
@@ -30,4 +30,4 @@ Model firstRunModel(const Bank& bank, bool keyboardPlayDefault);
 // A bank with INIT in every slot and every preset WHOLE 1/1 (used before the default bank exists).
 Bank initBank();
 
-}  // namespace vjp8
+}  // namespace vsx8

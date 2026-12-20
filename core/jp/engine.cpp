@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace vjp8 {
+namespace vsx8 {
 
 namespace {
 
@@ -58,7 +58,7 @@ inline double lfoRandomValue(fm::XorShift32& g) {
   return clampd(k::kLfoRandomScale * acc, -1.0, 1.0);
 }
 
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
 // A test-build signal point (SPEC §9.4): replaces sig by the injected signal there, and captures it.
 inline void tapAt(VoiceTaps& tp, int point, double& sig) {
   if (tp.injectPoint == point && tp.inject) {
@@ -482,7 +482,7 @@ void Engine::updateVoiceControl(int vi, double stepSec) {
   v.fcEnvCur = L.vcfEnvOct;
 
   double kk = L.resK * v.kdev;
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
   if (v.resSwitch) kk = v.resSwitchK;
 #endif
   v.kPrev = v.kCur;
@@ -531,7 +531,7 @@ void Engine::advanceEnvelope(Env& e) {
     case Env::Release: e.e += (0.0 - e.e) * e.cR + dcOff_; break;
     case Env::Idle: break;
   }
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
   if (e.force) e.e = e.forced;
 #endif
 }
@@ -557,7 +557,7 @@ void Engine::renderSamples(float* left, float* right, int n) {
       Voice& v = voices[vi];
       const int h = vi < kVoicesPerHalf ? kUpper : kLower;
       const Patch& p = halves[h].ctl;
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
       if (v.forceGate && v.forcedGate != v.gate) {
         if (v.forcedGate) noteOn(vi, v.kn, v.vel);
         else gateOff(vi);
@@ -617,7 +617,7 @@ void Engine::renderSamples(float* left, float* right, int n) {
     }
     l = clampd(l * vol, -1.0, 1.0);
     r = clampd(r * vol, -1.0, 1.0);
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
     preVolume[0] = k::kOutputFactor * (in_->settings->routing == Routing::Split ? gL * L : gU * U + gL * L);
     preVolume[1] = k::kOutputFactor * (in_->settings->routing == Routing::Split ? gU * U : gU * U + gL * L);
 #endif
@@ -654,14 +654,14 @@ void Engine::vcoStep(Voice& v, const Patch& p, double ca, double e1s, double dut
     (fi / (D2::splat(1.0) + D2::set(a.tauH, b.tauH) * fi)).store(fr);
   }
   double f1 = clampd(fr[0], 0.01, fMax), f2 = clampd(fr[1], 0.01, fMax);
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
   if (a.forceFreq) f1 = a.forcedFreq;
   if (b.forceFreq) f2 = b.forcedFreq;
 #endif
   a.freq = f1;
   b.freq = f2;
   const double dt1 = f1 / fsOs, dt2 = f2 / fsOs;
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
   a.cycles += dt1;
   b.cycles += dt2;
 #endif
@@ -790,7 +790,7 @@ double Engine::voiceFront(Voice& v, int half, const Patch& p, double ca, double 
 
   // Mixer (R-E6).
   double x = lerp(v.mix1Prev, v.mix1Cur, ca) * v.vco[0].lv * w1 + lerp(v.mix2Prev, v.mix2Cur, ca) * v.vco[1].lv * w2;
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
   tapAt(v.taps, TAP_MIXER, x);
 #endif
   // DC blocker (R-E6).
@@ -800,7 +800,7 @@ double Engine::voiceFront(Voice& v, int half, const Patch& p, double ca, double 
     v.dcS = lp + v1 + dcOff_;
     x = x - lp;
   }
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
   tapAt(v.taps, TAP_HPF_IN, x);
 #endif
   // HPF (R-E7).
@@ -812,7 +812,7 @@ double Engine::voiceFront(Voice& v, int half, const Patch& p, double ca, double 
     v.hpfS = lp + v1 + dcOff_;
     x = x - lp;
   }
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
   tapAt(v.taps, TAP_VCF_IN, x);
 #endif
   return x;
@@ -889,7 +889,7 @@ void Engine::vcfPair(Voice& v0, Voice& v1, double x0, double x1, double ca, doub
 
 // One voice from the VCF outputs to the voice output: the slope switch and the VCA.
 double Engine::voiceBack(Voice& v, const Patch& p, double ca, double ha, double y4, double y2) {
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
   tapAt(v.taps, TAP_VCF_OUT24, y4);
   tapAt(v.taps, TAP_VCF_OUT12, y2);
 #endif
@@ -897,14 +897,14 @@ double Engine::voiceBack(Voice& v, const Patch& p, double ca, double ha, double 
   const double e2 = lerp(v.env[1].ePrev, v.env[1].e, ha);
   // VCA (R-E9).
   double out = y * lerp(v.vcaPrev, v.vcaCur, ca) * law::vcaEnvGain(e2);
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
   tapAt(v.taps, TAP_VOICE_OUT, out);
 #endif
   v.out = out;
   return out;
 }
 
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
 const char* Engine::findSubnormal() const {
   auto sub = [](double x) { return std::fpclassify(x) == FP_SUBNORMAL; };
   for (const Voice& v : voices) {
@@ -933,4 +933,4 @@ const char* Engine::findSubnormal() const {
 }
 #endif
 
-}  // namespace vjp8
+}  // namespace vsx8

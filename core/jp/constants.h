@@ -1,4 +1,4 @@
-// VJP8 engine constants.
+// VSX-8 engine constants.
 //
 // Every constant decided by the spec (provenance D, SPEC preface) is one named
 // value in this file, tagged in its comment. Values with SN, OM or SCH provenance
@@ -10,7 +10,7 @@
 
 #include <cstdint>
 
-namespace vjp8::k {
+namespace vsx8::k {
 
 // ---------------------------------------------------------------- rates (R-E1)
 constexpr int kControlStep = 32;                 // host samples per control step (spec, R-E1 / glossary)
@@ -151,4 +151,4 @@ constexpr uint32_t kSeedLfoUpper = 0x52414E55u;
 constexpr uint32_t kSeedLfoLower = 0x52414E4Cu;
 constexpr uint32_t kSeedArp = 0x41525047u;
 
-}  // namespace vjp8::k
+}  // namespace vsx8::k

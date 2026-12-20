@@ -5,7 +5,7 @@
 // m ? a : b, by bits), neg (unary minus: the sign bit flipped), abs
 // (std::fabs: the sign bit cleared), copysign (std::copysign: the sign bit copied), floor (std::floor) and pow2i
 // (fm::pow2i). There is no FMA, no reciprocal or square-root estimate, no min/max instruction and no
-// reassociation; with -ffp-contract=off (vjp8_flags) the compiler cannot fuse a vector multiply and
+// reassociation; with -ffp-contract=off (vsx8_flags) the compiler cannot fuse a vector multiply and
 // add either. So a function written below with these operations, in the same order as its scalar
 // original in mathfn.h, returns per lane the same bits as the original (tests/engine/test_simd2.cpp).
 //
@@ -22,16 +22,16 @@
 
 #if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
 #include <emmintrin.h>
-#define VJP8_SIMD2_SSE2 1
+#define VSX8_SIMD2_SSE2 1
 #elif defined(__aarch64__) || defined(_M_ARM64)
 #include <arm_neon.h>
-#define VJP8_SIMD2_NEON 1
+#define VSX8_SIMD2_NEON 1
 #elif defined(__wasm_simd128__)
 #include <wasm_simd128.h>
-#define VJP8_SIMD2_WASM 1
+#define VSX8_SIMD2_WASM 1
 #endif
 
-namespace vjp8::simd {
+namespace vsx8::simd {
 
 // ---------------------------------------------------------------- plain doubles (fallback, reference)
 struct D2s {
@@ -66,7 +66,7 @@ inline D2s pow2i(D2s n) {
 }
 
 // ---------------------------------------------------------------- the native type
-#if defined(VJP8_SIMD2_SSE2)
+#if defined(VSX8_SIMD2_SSE2)
 constexpr const char* kBackend = "sse2";
 struct D2 {
   __m128d r;
@@ -113,7 +113,7 @@ inline D2 pow2i(D2 n) {
   const __m128i b = _mm_castpd_si128(_mm_add_pd(n.r, _mm_set1_pd(4503599627371519.0)));
   return {_mm_castsi128_pd(_mm_slli_epi64(b, 52))};
 }
-#elif defined(VJP8_SIMD2_NEON)
+#elif defined(VSX8_SIMD2_NEON)
 constexpr const char* kBackend = "neon";
 struct D2 {
   float64x2_t r;
@@ -147,7 +147,7 @@ inline D2 pow2i(D2 n) {  // as for SSE2 above
   const uint64x2_t b = vreinterpretq_u64_f64(vaddq_f64(n.r, vdupq_n_f64(4503599627371519.0)));
   return {vreinterpretq_f64_u64(vshlq_n_u64(b, 52))};
 }
-#elif defined(VJP8_SIMD2_WASM)
+#elif defined(VSX8_SIMD2_WASM)
 constexpr const char* kBackend = "wasm-simd128";
 struct D2 {
   v128_t r;
@@ -270,4 +270,4 @@ V tan(V x) {
   return sin2pi(p) / cos2pi(p);
 }
 
-}  // namespace vjp8::simd
+}  // namespace vsx8::simd

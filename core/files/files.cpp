@@ -10,7 +10,7 @@
 #include "files/names.h"
 #include "jp/laws.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 const char* const kSwitchKeys[kNumSwitches] = {"lfo_wave", "mod_dest",  "pwm_mode",  "vco1_range", "vco1_wave",
                                                "sync",     "vco2_mode", "vco2_wave", "vcf_slope",  "vcf_env_sel",
@@ -51,7 +51,9 @@ bool readPatchObject(const JVal& o, Slot& out) {
 bool parseTop(const std::string& text, JVal& root, int& version) {
   if (text.empty() || text.size() > kMaxFileBytes) return false;
   if (!parseJson(text, root) || root.type != JVal::Obj) return false;
-  return intIn(root.get("vjp8"), 1, kFileVersion, version);
+  const JVal* v = root.get("vsx8");
+  if (!v) v = root.get("vjp8");  // the version key of files written before the rename (D-124)
+  return intIn(v, 1, kFileVersion, version);
 }
 
 // ------------------------------------------------------------------ writer
@@ -138,14 +140,14 @@ bool readBankFile(const std::string& text, Bank& out) {
 }
 
 std::string writePatchFile(const Slot& slot) {
-  std::string o = "{\n  \"vjp8\": " + std::to_string(kFileVersion) + ",\n";
+  std::string o = "{\n  \"vsx8\": " + std::to_string(kFileVersion) + ",\n";
   writePatchBody(o, slot, "  ");
   o += "}\n";
   return o;
 }
 
 std::string writeBankFile(const Bank& bank) {
-  std::string o = "{\n  \"vjp8\": " + std::to_string(kFileVersion) + ",\n  \"patches\": [\n";
+  std::string o = "{\n  \"vsx8\": " + std::to_string(kFileVersion) + ",\n  \"patches\": [\n";
   for (int i = 0; i < kNumSlots; ++i) {
     o += "    {\n";
     writePatchBody(o, bank.slots[i], "      ");
@@ -162,4 +164,4 @@ std::string writeBankFile(const Bank& bank) {
   return o;
 }
 
-}  // namespace vjp8
+}  // namespace vsx8

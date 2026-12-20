@@ -1,11 +1,12 @@
 # Changelog
 
-What each VJP8 release offers and what changed from one release to the next. Every release is a pull request from `develop` into `main`, a `v<version>` tag and a GitHub release with the desktop and web packages. `REPORT.md` has the details of every step, and `DECISIONS.md` gives the reasons (the D-numbers below).
+What each VSX-8 release (called VJP8 up to 0.2.1) offers and what changed from one release to the next. Every release is a pull request from `develop` into `main`, a `v<version>` tag and a GitHub release with the desktop and web packages. `REPORT.md` has the details of every step, and `DECISIONS.md` gives the reasons (the D-numbers below).
 
 ## Unreleased
 
 ### Changed
 
+- **New name: VSX-8.** The synth is now called VSX-8 everywhere: the plugin, the standalone app, the web page, the files and the release packages. Your DAW lists VSX-8 as a new plugin, so projects saved with VJP8 do not find it; insert VSX-8 and load your sounds again. Patches and banks are now `.vsx8` and `.vsx8bank`; old `.vjp8` and `.vjp8bank` files still open. The standalone saves into a new `VSX-8` folder and takes over VJP8's saved state on its first start, as does the web page; pick your audio and MIDI devices once more in the standalone. (D-124)
 - **A front panel that looks like the original instrument:** orange section headers with guide lines down to each control, thin rules between the sections instead of boxes, a vent grille and the `VSX-8` wordmark in the top strip, black slider caps, knurled knobs, LEDs inside the buttons, metal end cheeks and button colours taken from a photo of the original panel. Every control stays where it was. (D-125)
 
 ## 0.2.1 (December 10, 2026)

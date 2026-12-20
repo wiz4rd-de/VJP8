@@ -8,9 +8,9 @@
 #include "jp/constants.h"
 #include "jp/decimator.h"
 #include "jp/mathfn.h"
-#include "vjp8/types.h"
+#include "vsx8/types.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 // What the engine reads from the model at every control step.
 struct EngineInputs {
@@ -19,7 +19,7 @@ struct EngineInputs {
   const Settings* settings = nullptr;
 };
 
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
 // Test-build signal points (SPEC §9.4 Test builds).
 enum TapPoint : int {
   TAP_MIXER = 0,   // mixer output, before the DC blocker
@@ -55,7 +55,7 @@ struct Vco {
   // Control-rate pitch components, previous and current control step.
   double xPrev = 0.0, xCur = 0.0;          // octaves: key voltage, range, fine, tune, bend, LFO, pad
   double envPrev = 0.0, envCur = 0.0;      // octaves per unit e1s (VCO ENV MOD, destination-gated)
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
   bool forceFreq = false;
   double forcedFreq = 0.0;
   double cycles = 0.0;   // accumulated phase increments (mean frequency over any interval)
@@ -70,7 +70,7 @@ struct Env {
   double cA = 1.0, cD = 1.0, cR = 1.0;  // per-sample coefficients, set per control step
   double sus = 0.0;
   double timeDev = 1.0;  // R-E14 multiplier of TA, TD, TR
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
   bool force = false;
   double forced = 0.0;
 #endif
@@ -111,7 +111,7 @@ struct Voice {
   double fbS = 0.0;                           // 3.4 Hz feedback coupling state
   double y[5] = {0.0, 0.0, 0.0, 0.0, 0.0};    // u0, y1..y4 of the last sample
   double out = 0.0;                           // voice output of the last oversampled sample
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
   VoiceTaps taps;
   bool forceGate = false;
   bool forcedGate = false;
@@ -249,7 +249,7 @@ class Engine {
   double fbG_ = 0.0;   // resonance-loop coupling TPT G (3.4 Hz)
 
  public:
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
   double denormalOffset() const { return dcOff_; }
   double preVolume[2] = {0.0, 0.0};  // left, right of the last host sample before master volume and clip
   // Names the first state variable holding a subnormal value, or nullptr (AC-E15.1).
@@ -257,4 +257,4 @@ class Engine {
 #endif
 };
 
-}  // namespace vjp8
+}  // namespace vsx8
