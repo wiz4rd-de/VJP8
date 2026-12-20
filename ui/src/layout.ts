@@ -240,8 +240,8 @@ export const SECTIONS: Section[] = [
     bt('tuneBtn', '', 'TUNE', BTN.TUNE, LED.TUNE, 'red'),
   ]),
   section('arp', 'ARPEGGIO', 178, ROW2, 256, ROW2H, [
-    ...[1, 2, 3, 4].map((r, i) => bt(`arpRange${r}`, 'ARPEGGIO RANGE', String(r), BTN.ARP_RANGE1 + i, LED.ARP_RANGE1 + i, 'yellow')),
-    ...['UP', 'DOWN', 'U&D', 'RANDOM'].map((m, i) => bt(`arpMode${i}`, 'ARPEGGIO MODE', m, BTN.ARP_UP + i, LED.ARP_UP + i, 'orange')),
+    ...[1, 2, 3, 4].map((r, i) => bt(`arpRange${r}`, 'ARPEGGIO RANGE', String(r), BTN.ARP_RANGE1 + i, LED.ARP_RANGE1 + i, 'orange')),
+    ...['UP', 'DOWN', 'U&D', 'RANDOM'].map((m, i) => bt(`arpMode${i}`, 'ARPEGGIO MODE', m, BTN.ARP_UP + i, LED.ARP_UP + i, 'yellow')),
   ]),
   section('assign', 'ASSIGN MODE', 442, ROW2, 136, ROW2H,
     ['SOLO', 'UNISON', 'POLY 1', 'POLY 2'].map((m, i) => bt(`assign${i}`, 'ASSIGN MODE', m, BTN.ASSIGN_SOLO + i, LED.ASSIGN_SOLO + i, 'white'))),
@@ -250,13 +250,13 @@ export const SECTIONS: Section[] = [
     bt('holdUpper', 'HOLD', 'UPPER', BTN.HOLD_UPPER, LED.HOLD_UPPER, 'green'),
   ]),
   section('keyMode', 'KEY MODE', 670, ROW2, 106, ROW2H, [
-    bt('keyDual', 'KEY MODE', 'DUAL', BTN.KEY_DUAL, LED.KEY_DUAL, 'blue'),
-    bt('keySplit', 'KEY MODE', 'SPLIT', BTN.KEY_SPLIT, LED.KEY_SPLIT, 'blue'),
-    bt('keyWhole', 'KEY MODE', 'WHOLE', BTN.KEY_WHOLE, LED.KEY_WHOLE, 'blue'),
+    bt('keyDual', 'KEY MODE', 'DUAL', BTN.KEY_DUAL, LED.KEY_DUAL, 'teal'),
+    bt('keySplit', 'KEY MODE', 'SPLIT', BTN.KEY_SPLIT, LED.KEY_SPLIT, 'teal'),
+    bt('keyWhole', 'KEY MODE', 'WHOLE', BTN.KEY_WHOLE, LED.KEY_WHOLE, 'teal'),
   ]),
   section('panelMode', 'PANEL MODE', 784, ROW2, 76, ROW2H, [
-    bt('panelLower', 'PANEL MODE', 'LOWER', BTN.PANEL_LOWER, LED.PANEL_LOWER, 'navy'),
-    bt('panelUpper', 'PANEL MODE', 'UPPER', BTN.PANEL_UPPER, LED.PANEL_UPPER, 'navy'),
+    bt('panelLower', 'PANEL MODE', 'LOWER', BTN.PANEL_LOWER, LED.PANEL_LOWER, 'blue'),
+    bt('panelUpper', 'PANEL MODE', 'UPPER', BTN.PANEL_UPPER, LED.PANEL_UPPER, 'blue'),
   ]),
   section('display', 'PATCH NUMBER', 868, ROW2, 150, ROW2H, [
     { id: 'display', kind: 'display', legend: 'PATCH NUMBER', aria: 'PATCH NUMBER display', y: ROW2 + 28, wide: 130 },
@@ -266,14 +266,14 @@ export const SECTIONS: Section[] = [
     bt('manual', '', 'MANUAL', BTN.MANUAL, LED.MANUAL, 'green'),
   ]),
   section('preset', 'PATCH PRESET', 1320, ROW2, 316, ROW2H, [
-    ...'ABCDEFGH'.split('').map((p, i) => bt(`preset${p}`, 'PATCH PRESET', p, BTN.PRESET_A + i, LED.PRESET_A + i, 'yellow')),
+    ...'ABCDEFGH'.split('').map((p, i) => bt(`preset${p}`, 'PATCH PRESET', p, BTN.PRESET_A + i, LED.PRESET_A + i, i < 4 ? 'yellow' : 'orange')),
     { id: 'memProtectLed', kind: 'text', legend: 'MEMORY PROTECT', aria: 'MEMORY PROTECT', y: ROW2 + 40, led: LED.MEMORY_PROTECT },
     bt('write', '', 'WRITE', BTN.WRITE, LED.WRITE, 'red'),
   ]),
   section('tape', 'TAPE MEMORY', 1644, ROW2, 156, ROW2H, [
-    bt('tapeSave', 'TAPE MEMORY', 'SAVE', BTN.TAPE_SAVE, -1, 'grey'),
-    bt('tapeVerify', 'TAPE MEMORY', 'VERIFY', BTN.TAPE_VERIFY, -1, 'grey'),
-    bt('tapeLoad', 'TAPE MEMORY', 'LOAD', BTN.TAPE_LOAD, -1, 'grey'),
+    bt('tapeSave', 'TAPE MEMORY', 'SAVE', BTN.TAPE_SAVE, -1, 'teal'),
+    bt('tapeVerify', 'TAPE MEMORY', 'VERIFY', BTN.TAPE_VERIFY, -1, 'teal'),
+    bt('tapeLoad', 'TAPE MEMORY', 'LOAD', BTN.TAPE_LOAD, -1, 'teal'),
     { id: 'dataCheckLed', kind: 'text', legend: 'DATA CHECK', aria: 'DATA CHECK', y: ROW2 + 40, led: LED.DATA_CHECK },
   ]),
 
