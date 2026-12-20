@@ -1003,20 +1003,20 @@ None. VSX-8 uses no APIs, accounts or keys. Local platform services have defined
 
 ## 11. Visual direction
 
-**Look.** One skin: a dark anodised-metal panel with black header bars carrying white legends, a thin orange accent line under each header bar, silver slide switches, colour-coded buttons with red LEDs, dark wood-tone end cheeks drawn as flat vector shapes, and a red 4-digit display in a recessed window.
+**Look** (tuned against a photo of the original panel, D-125). One skin: a near-black panel with a vent grille in the top strip and the wordmark at its right; orange header bars carrying dark legends over row 1, with a thin guide line and arrowhead from each bar down to each control's legend; thin grey rules between the rows and between the groups of a row (row 1: master | synthesizer, VCO-2 | mixer, VCA | envelopes); bracketed group legends in row 2, with RANGE and MODE brackets under the ARPEGGIO buttons; black slider caps with a white index line, knurled black knobs, silver slide switches; colour-coded buttons with the red LED in the top of the cap; brushed-metal end cheeks drawn as vector gradients; a red 4-digit display in a framed, recessed window; the performance box as a darker inset. The panel's own styling (fonts, wordmark, legend colours) stays VSX-8's: no maker's logo, model logo or lettering is copied.
 
-**Button colours.** From the owner's manual: ASSIGN MODE white, HOLD green, KEY MODE bright blue, PANEL MODE dark blue, PATCH NUMBER white, MANUAL green, TUNE red. Decided: ARPEGGIO RANGE yellow, ARPEGGIO MODE orange, PATCH PRESET yellow, WRITE red, TAPE MEMORY grey.
+**Button colours** (from the photo): ARPEGGIO RANGE orange, ARPEGGIO MODE yellow, ASSIGN MODE cream, HOLD green, KEY MODE teal, PANEL MODE blue, PATCH NUMBER cream, MANUAL green, PATCH PRESET A–D yellow and E–H orange, WRITE red, TAPE MEMORY teal (no LED), TUNE red.
 
-**Tokens**, frozen in `ui/src/theme.css`; final colour tuning against period photos is a human follow-up (§15.4):
+**Tokens**, in `ui/src/theme.css`:
 
 ```css
 :root {
-  --body: #1A1817;  --panel: #2E2C2B;  --header: #0C0C0C;  --accent: #E0662A;
-  --overlay: #24221F;  --tooltip: #0E0E0E;  --cheek: #4A2F1C;
+  --body: #141312;  --panel: #201F1E;  --header: #0C0C0C;  --accent: #DA662C;  --header-text: #15110E;
+  --overlay: #24221F;  --tooltip: #0E0E0E;  --cheek: #8C8A86;  --rule: #8A867F;  --perf: #171615;
   --legend: #ECE8DC;  --legend-dim: #A9A49A;
-  --cap-white: #EDEDEA;  --cap-green: #3FA35B;  --cap-blue: #3E8FD8;  --cap-navy: #24457F;
-  --cap-red: #D2382E;  --cap-yellow: #E5C540;  --cap-orange: #E8782E;  --cap-grey: #9A9A96;
-  --slider-track: #0E0E0E;  --slider-cap: #D9D9D6;  --switch: #C9C9C6;
+  --cap-white: #ECE4CB;  --cap-green: #46AE4E;  --cap-teal: #2F9A82;  --cap-blue: #3265B0;
+  --cap-red: #D2382E;  --cap-yellow: #EFCF3C;  --cap-orange: #EE7A2C;
+  --slider-track: #050505;  --slider-cap: #1A1A1A;  --switch: #C9C9C6;
   --led-on: #FF3B2F;  --led-off: #3A1512;  --digit-on: #FF3B2F;  --digit-off: #2A0F0D;
 }
 ```
