@@ -6,7 +6,7 @@
 
 #include "files/nfc_tables.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 namespace {
 constexpr uint32_t SBase = 0xAC00, LBase = 0x1100, VBase = 0x1161, TBase = 0x11A7;
@@ -174,4 +174,4 @@ std::string patchExportName(const Name& name) {
   return s;
 }
 
-}  // namespace vjp8
+}  // namespace vsx8

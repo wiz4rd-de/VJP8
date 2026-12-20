@@ -71,7 +71,7 @@ test('AC-U1.1 no control or legend covers another (WHOLE, SPLIT, panel LOWER; 10
 async function fieldOf(page: Page, c: Control): Promise<number> {
   const b = c.binding!;
   if (b.k === 'switch') return panelByte(page, b.f);
-  return page.evaluate((key) => (window as any).__vjp8Test.view().perf[key], (b as { key: string }).key);
+  return page.evaluate((key) => (window as any).__vsx8Test.view().perf[key], (b as { key: string }).key);
 }
 
 test('AC-U1.1 a real mouse click on every switch and rotary position sets its field', async ({ page }) => {

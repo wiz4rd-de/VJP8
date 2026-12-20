@@ -1,4 +1,4 @@
-/* VJP8 design tokens (SPEC §11), frozen; final colour tuning is a human follow-up (§15.4). */
+/* VSX-8 design tokens (SPEC §11), frozen; final colour tuning is a human follow-up (§15.4). */
 :root {
   --body: #1A1817;  --panel: #2E2C2B;  --header: #0C0C0C;  --accent: #E0662A;
   --overlay: #24221F;  --tooltip: #0E0E0E;  --cheek: #4A2F1C;

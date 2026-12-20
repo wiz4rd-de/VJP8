@@ -4,20 +4,20 @@
 import type { Host } from '../bridge';
 import { store } from '../store.svelte';
 
-declare const __VJP8_TEST__: boolean;
+declare const __VSX8_TEST__: boolean;
 
 interface Module {
-  _vjp8_init(rate: number, kbd: number): void;
-  _vjp8_load_state(ptr: number, len: number): number;
-  _vjp8_save_state(): number;
-  _vjp8_state_size(): number;
-  _vjp8_model_gen(): number;
-  _vjp8_ui(ptr: number): number;
-  _vjp8_view(complete: number): number;
-  _vjp8_events(): number;
-  _vjp8_start_audio(ctx: number): void;
-  _vjp8_fallback_tick(now: number): number;
-  _vjp8_audio_blocks(): number;
+  _vsx8_init(rate: number, kbd: number): void;
+  _vsx8_load_state(ptr: number, len: number): number;
+  _vsx8_save_state(): number;
+  _vsx8_state_size(): number;
+  _vsx8_model_gen(): number;
+  _vsx8_ui(ptr: number): number;
+  _vsx8_view(complete: number): number;
+  _vsx8_events(): number;
+  _vsx8_start_audio(ctx: number): void;
+  _vsx8_fallback_tick(now: number): number;
+  _vsx8_audio_blocks(): number;
   _malloc(n: number): number;
   _free(p: number): void;
   HEAPU8: Uint8Array;
@@ -25,22 +25,45 @@ interface Module {
   stringToUTF8(s: string, p: number, max: number): void;
   lengthBytesUTF8(s: string): number;
   emscriptenRegisterAudioObject(o: unknown): number;
-  onVjp8Node?: (node: AudioNode | null) => void;
+  onVsx8Node?: (node: AudioNode | null) => void;
 }
 
 export type WebFailure = 'isolation' | 'worklet' | 'wasm' | null;
 
-const DB = 'vjp8';
+const DB = 'vsx8';
 const STORE = 'state';
+const LEGACY_DB = 'vjp8';  // the database of VJP8, the name before the rename (D-124)
 
-function openDb(): Promise<IDBDatabase> {
+function openDb(name = DB): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') return reject(new Error('no IndexedDB'));
-    const req = indexedDB.open(DB, 1);
+    const req = indexedDB.open(name, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error ?? new Error('IndexedDB open failed'));
   });
+}
+
+// With no state of its own, the page takes over the state VJP8 saved before the rename (D-124). It
+// reads it and leaves it; the next save writes it to DB. The legacy database is opened only if it
+// exists, so the page never creates it.
+async function readLegacyState(): Promise<Uint8Array | undefined> {
+  if (typeof indexedDB.databases !== 'function') return undefined;
+  const names = (await indexedDB.databases()).map((d) => d.name);
+  if (!names.includes(LEGACY_DB)) return undefined;
+  const db = await openDb(LEGACY_DB);
+  try {
+    const v = await new Promise<unknown>((resolve, reject) => {
+      const r = db.transaction(STORE, 'readonly').objectStore(STORE).get('current');
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+    if (v instanceof Uint8Array) return v;
+    if (v instanceof ArrayBuffer) return new Uint8Array(v);
+    return undefined;
+  } finally {
+    db.close();
+  }
 }
 
 export class WebHost implements Host {
@@ -70,7 +93,7 @@ export class WebHost implements Host {
     if (!window.crossOriginIsolated) return 'isolation';
     if (typeof AudioWorkletNode === 'undefined') return 'worklet';
     try {
-      const url = new URL('vjp8.js', document.baseURI).href;
+      const url = new URL('vsx8.js', document.baseURI).href;
       const factory = (await import(/* @vite-ignore */ url)).default as (o: object) => Promise<Module>;
       this.m = await factory({ locateFile: (f: string) => new URL(f, document.baseURI).href });
     } catch {
@@ -79,19 +102,19 @@ export class WebHost implements Host {
     const m = this.m;
     // The context is created suspended, only for its sample rate; it is resumed by the gesture.
     try {
-      if (__VJP8_TEST__ && new URLSearchParams(location.search).has('noaudio')) throw new Error('forced');
+      if (__VSX8_TEST__ && new URLSearchParams(location.search).has('noaudio')) throw new Error('forced');
       this.ctx = new AudioContext({ latencyHint: 'interactive' });
     } catch {
       this.ctx = null;
     }
-    m._vjp8_init(this.ctx ? this.ctx.sampleRate : 48000, 1);
+    m._vsx8_init(this.ctx ? this.ctx.sampleRate : 48000, 1);
     // Loading renders one control step, so the first view already shows the loaded state (R-S3).
     // Then the core stands still until the panel lights: its time (the 2 s of a display message such
     // as rE, the LFOs) starts then. Nothing is saved before the gesture: nothing can change, and a
     // reset state (rE) must not overwrite the stored one before the user has seen it.
     await this.loadState();
     this.pollLoop();
-    if (__VJP8_TEST__) this.exposeTest();
+    if (__VSX8_TEST__) this.exposeTest();
     return null;
   }
 
@@ -119,7 +142,7 @@ export class WebHost implements Host {
     // The core's time starts when the panel lights (when this resolves), also after a slow or failed
     // context start; from then it runs without audio whenever no audio callback has rendered for
     // 50 ms (§9.4).
-    const runCore = () => setInterval(() => m._vjp8_fallback_tick(performance.now()), 10);
+    const runCore = () => setInterval(() => m._vsx8_fallback_tick(performance.now()), 10);
     return (async () => {
       let running = false;
       if (ctx && resumed) {
@@ -135,12 +158,12 @@ export class WebHost implements Host {
         this.noAudio = true;  // "No audio output available." Everything else works (§5.7)
         return;
       }
-      m.onVjp8Node = (node) => {
+      m.onVsx8Node = (node) => {
         if (!node) {
           this.noAudio = true;
           return;
         }
-        if (__VJP8_TEST__) {
+        if (__VSX8_TEST__) {
           this.analyser = ctx.createAnalyser();
           this.analyser.fftSize = 2048;
           node.connect(this.analyser);
@@ -149,7 +172,7 @@ export class WebHost implements Host {
           node.connect(ctx.destination);
         }
       };
-      m._vjp8_start_audio(m.emscriptenRegisterAudioObject(ctx));
+      m._vsx8_start_audio(m.emscriptenRegisterAudioObject(ctx));
     })();
   }
 
@@ -157,10 +180,10 @@ export class WebHost implements Host {
   private pollLoop() {
     let complete = true;
     const tick = () => {
-      const json = this.call(this.m!._vjp8_view(complete ? 1 : 0));
+      const json = this.call(this.m!._vsx8_view(complete ? 1 : 0));
       complete = false;
       store.apply(json);
-      const ev = JSON.parse(this.call(this.m!._vjp8_events())) as { notice: number; req: number }[];
+      const ev = JSON.parse(this.call(this.m!._vsx8_events())) as { notice: number; req: number }[];
       for (const e of ev) this.noticeCb(e);
     };
     const loop = () => {
@@ -188,7 +211,7 @@ export class WebHost implements Host {
 
   async send(msg: Record<string, unknown>) {
     if (!this.m) return null;
-    const reply = this.withString(JSON.stringify(msg), (p) => this.call(this.m!._vjp8_ui(p)));
+    const reply = this.withString(JSON.stringify(msg), (p) => this.call(this.m!._vsx8_ui(p)));
     return reply ? (JSON.parse(reply) as Record<string, unknown>) : null;
   }
 
@@ -201,7 +224,7 @@ export class WebHost implements Host {
     return new Promise((resolve) => {
       const input = document.createElement('input');
       input.type = 'file';
-      input.accept = '.vjp8,.vjp8bank';
+      input.accept = '.vsx8,.vsx8bank,.vjp8,.vjp8bank';  // .vjp8*: files from before the rename (D-124)
       input.addEventListener('change', () => resolve(input.files?.[0] ?? null));
       input.addEventListener('cancel', () => resolve(null));
       input.click();
@@ -267,13 +290,14 @@ export class WebHost implements Host {
       if (v) blob = v instanceof Uint8Array ? v : new Uint8Array(v);
       const dev = await this.get<string[]>('devices');
       if (Array.isArray(dev)) this.enabledIds = dev;
+      if (!v) blob = await readLegacyState().catch(() => undefined);
     } catch {
       this.saveFailed = true;  // no IndexedDB: keep running in memory
     }
     const n = blob?.length ?? 0;
     const p = m._malloc(Math.max(1, n));
     if (blob) m.HEAPU8.set(blob, p);
-    m._vjp8_load_state(p, n);
+    m._vsx8_load_state(p, n);
     m._free(p);
     this.savedGen = -1;
   }
@@ -327,7 +351,7 @@ export class WebHost implements Host {
   }
 
   private saveTick() {
-    const gen = this.m!._vjp8_model_gen();
+    const gen = this.m!._vsx8_model_gen();
     const now = performance.now();
     if (gen !== this.lastGen) {
       if (this.lastGen !== -1 && this.firstUnsavedAt === 0) this.firstUnsavedAt = now;
@@ -342,9 +366,9 @@ export class WebHost implements Host {
   save(): Promise<void> {
     if (!this.m) return Promise.resolve();
     const m = this.m;
-    const gen = m._vjp8_model_gen();
-    const p = m._vjp8_save_state();
-    const blob = m.HEAPU8.slice(p, p + m._vjp8_state_size());
+    const gen = m._vsx8_model_gen();
+    const p = m._vsx8_save_state();
+    const blob = m.HEAPU8.slice(p, p + m._vsx8_state_size());
     this.firstUnsavedAt = 0;
     return this.put('current', blob).then(
       () => {
@@ -416,7 +440,7 @@ export class WebHost implements Host {
   // ---------------------------------------------------------------- test builds (§10)
 
   private exposeTest() {
-    (window as unknown as Record<string, unknown>).__vjp8Test = {
+    (window as unknown as Record<string, unknown>).__vsx8Test = {
       rmsDb: () => {
         if (!this.analyser) return -Infinity;
         const buf = new Float32Array(this.analyser.fftSize);
@@ -425,7 +449,7 @@ export class WebHost implements Host {
         for (const x of buf) s += x * x;
         return 10 * Math.log10(s / buf.length + 1e-30);
       },
-      audioBlocks: () => this.m!._vjp8_audio_blocks(),
+      audioBlocks: () => this.m!._vsx8_audio_blocks(),
       noAudio: () => this.noAudio,
       send: (msg: Record<string, unknown>) => this.send(msg),
       save: () => this.save(),

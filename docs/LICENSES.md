@@ -1,6 +1,6 @@
 # Licences
 
-VJP8 is a personal project owned by Marco Funk. Its own code is released under the MIT licence (`LICENSE` in the repository and in every release package). This file lists every third-party component (SPEC R-L4); each keeps its own licence, and the MIT licence does not extend to any of them.
+VSX-8 is a personal project owned by Marco Funk. Its own code is released under the MIT licence (`LICENSE` in the repository and in every release package). This file lists every third-party component (SPEC R-L4); each keeps its own licence, and the MIT licence does not extend to any of them.
 
 ## Shipped components
 
@@ -34,7 +34,7 @@ These are compiled into, linked with or bundled in the released app, plugin or w
 ## Not used
 
 - No code, tables or presets from any other emulation of the instrument (SPEC R-L2).
-- No factory patch data: VJP8 ships its own default bank (SPEC §15.3).
+- No factory patch data: VSX-8 ships its own default bank (SPEC §15.3).
 - No scans, images or text from the manufacturer's documents; only numbers taken from the service notes and owner's manual (SPEC R-L2).
 
 ## Licence texts

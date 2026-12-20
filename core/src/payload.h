@@ -5,9 +5,9 @@
 
 #include <atomic>
 
-#include "vjp8/types.h"
+#include "vsx8/types.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 struct Payload {
   std::atomic<int> state{0};  // 0 free, 1 being filled, 2 ready
@@ -31,4 +31,4 @@ struct PayloadPool {
   void release(int i) { items[i].state.store(0, std::memory_order_release); }
 };
 
-}  // namespace vjp8
+}  // namespace vsx8

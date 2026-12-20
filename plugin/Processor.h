@@ -1,4 +1,4 @@
-// The VJP8 AudioProcessor (SPEC §4.8, §9.3, §9.4): host parameters and programs, the state calls,
+// The VSX-8 AudioProcessor (SPEC §4.8, §9.3, §9.4): host parameters and programs, the state calls,
 // and the engine-thread handover when no audio runs.
 #pragma once
 
@@ -11,9 +11,9 @@
 
 #include "Params.h"
 #include "StateStore.h"
-#include "vjp8/instrument.h"
+#include "vsx8/instrument.h"
 
-namespace vjp8plugin {
+namespace vsx8plugin {
 
 class Processor : public juce::AudioProcessor,
                   private juce::AudioProcessorParameter::Listener,
@@ -31,7 +31,7 @@ class Processor : public juce::AudioProcessor,
 
   juce::AudioProcessorEditor* createEditor() override;
   bool hasEditor() const override { return true; }
-  const juce::String getName() const override { return "VJP8"; }
+  const juce::String getName() const override { return "VSX-8"; }
   bool acceptsMidi() const override { return true; }
   bool producesMidi() const override { return false; }
   bool isMidiEffect() const override { return false; }
@@ -46,7 +46,7 @@ class Processor : public juce::AudioProcessor,
   void getStateInformation(juce::MemoryBlock& destData) override;
   void setStateInformation(const void* data, int sizeInBytes) override;
 
-  vjp8::Instrument& instrument() { return *inst_; }
+  vsx8::Instrument& instrument() { return *inst_; }
   const std::vector<juce::RangedAudioParameter*>& params() const { return params_; }
   bool isStandalone() const { return wrapperType == wrapperType_Standalone; }
   StateStore* store() { return store_.get(); }
@@ -78,7 +78,7 @@ class Processor : public juce::AudioProcessor,
   void run() override;
   bool renderGuarded(float* L, float* R, int n);
 
-  std::unique_ptr<vjp8::Instrument> inst_;
+  std::unique_ptr<vsx8::Instrument> inst_;
   std::vector<juce::RangedAudioParameter*> params_;
   std::array<std::atomic<int>, kNumParams> lastValue_{};
   std::atomic<int> applyingFromCore_{-1};
@@ -97,4 +97,4 @@ class Processor : public juce::AudioProcessor,
   int reportedLatency_ = -1;
 };
 
-}  // namespace vjp8plugin
+}  // namespace vsx8plugin

@@ -13,7 +13,7 @@
 #include "Editor.h"
 #include "src/snapshot.h"
 
-namespace vjp8plugin {
+namespace vsx8plugin {
 
 namespace {
 double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
@@ -44,8 +44,8 @@ inline void cpuRelax() {
 
 Processor::Processor()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      juce::Thread("VJP8 engine") {
-  inst_ = std::make_unique<vjp8::Instrument>(48000.0, 512);
+      juce::Thread("VSX-8 engine") {
+  inst_ = std::make_unique<vsx8::Instrument>(48000.0, 512);
   // Computer keyboard play: on in the standalone, off in the plugin (§4.5).
   inst_->setKeyboardPlayDefault(isStandalone());
   params_ = createParameters(*this);
@@ -141,7 +141,7 @@ void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
       std::memcpy(buffer.getWritePointer(0, pos), scratchL_.data(), sizeof(float) * static_cast<size_t>(chunk));
       std::memcpy(buffer.getWritePointer(1, pos), scratchR_.data(), sizeof(float) * static_cast<size_t>(chunk));
     } else if (channels == 1) {
-      vjp8::monoFromStereo(scratchL_.data(), scratchR_.data(), buffer.getWritePointer(0, pos), chunk);
+      vsx8::monoFromStereo(scratchL_.data(), scratchR_.data(), buffer.getWritePointer(0, pos), chunk);
     }
   }
   for (int ch = 2; ch < channels; ++ch) buffer.clear(ch, 0, n);
@@ -195,11 +195,11 @@ void Processor::parameterValueChanged(int index, float) {
 }
 
 void Processor::pumpEvents() {
-  vjp8::Event e;
+  vsx8::Event e;
   juce::String notices;
   bool programs = false;
   while (inst_->pollEvent(e)) {
-    if (e.type == vjp8::EvType::HostParam && e.b >= 0 && e.b < kNumParams) {
+    if (e.type == vsx8::EvType::HostParam && e.b >= 0 && e.b < kNumParams) {
       auto* p = params_[static_cast<size_t>(e.b)];
       lastValue_[static_cast<size_t>(e.b)].store(e.c);
       if (valueOf(*p) != e.c) {
@@ -207,9 +207,9 @@ void Processor::pumpEvents() {
         p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(e.c)));
         applyingFromCore_.store(-1);
       }
-    } else if (e.type == vjp8::EvType::ProgramNames) {
+    } else if (e.type == vsx8::EvType::ProgramNames) {
       programs = true;
-    } else if (e.type == vjp8::EvType::Notice) {
+    } else if (e.type == vsx8::EvType::Notice) {
       notices += juce::String(notices.isEmpty() ? "" : ",") + "{\"notice\":" + juce::String(e.a) +
                  ",\"req\":" + juce::String(e.c) + "}";
     }
@@ -229,36 +229,36 @@ void Processor::timerCallback() {
 }
 
 int Processor::getCurrentProgram() {
-  vjp8::Snapshot s;
+  vsx8::Snapshot s;
   inst_->snapshot(s);
-  return s.model.half[s.model.perf.panelMode == vjp8::PM_UPPER ? vjp8::kUpper : vjp8::kLower].slot;
+  return s.model.half[s.model.perf.panelMode == vsx8::PM_UPPER ? vsx8::kUpper : vsx8::kLower].slot;
 }
 
 void Processor::setCurrentProgram(int index) {
-  vjp8::Command c;
-  c.type = vjp8::CmdType::HostProgram;
-  c.source = vjp8::Source::Host;
+  vsx8::Command c;
+  c.type = vsx8::CmdType::HostProgram;
+  c.source = vsx8::Source::Host;
   c.a = index;
   inst_->post(c);
 }
 
 const juce::String Processor::getProgramName(int index) {
   if (index < 0 || index >= 64) return {};
-  vjp8::Snapshot s;
+  vsx8::Snapshot s;
   inst_->snapshot(s);
   return juce::String::fromUTF8(s.model.bank.slots[index].name.c);
 }
 
 void Processor::getStateInformation(juce::MemoryBlock& destData) {
-  vjp8::StateBlob blob;
+  vsx8::StateBlob blob;
   inst_->saveState(blob);
   destData.replaceAll(blob.data, blob.size);
 }
 
 void Processor::setStateInformation(const void* data, int sizeInBytes) {
   if (isStandalone()) return;  // the standalone keeps its own state.bin (R-D2)
-  vjp8::StateBlob blob;
-  blob.size = sizeInBytes > 0 && static_cast<size_t>(sizeInBytes) <= vjp8::kStateBlobMax ? static_cast<uint32_t>(sizeInBytes) : 0u;
+  vsx8::StateBlob blob;
+  blob.size = sizeInBytes > 0 && static_cast<size_t>(sizeInBytes) <= vsx8::kStateBlobMax ? static_cast<uint32_t>(sizeInBytes) : 0u;
   if (sizeInBytes > 0 && blob.size == 0) {
     std::memcpy(blob.data, "OVERSIZED!", 10);  // larger than any state: discarded with rE
     blob.size = 10;
@@ -270,6 +270,6 @@ void Processor::setStateInformation(const void* data, int sizeInBytes) {
 
 juce::AudioProcessorEditor* Processor::createEditor() { return new Editor(*this); }
 
-}  // namespace vjp8plugin
+}  // namespace vsx8plugin
 
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new vjp8plugin::Processor(); }
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new vsx8plugin::Processor(); }

@@ -10,7 +10,7 @@
 #include "files/state.h"
 #include "support/rig.h"
 
-using namespace vjp8;
+using namespace vsx8;
 using namespace tst;
 
 namespace {
@@ -164,7 +164,7 @@ std::map<std::string, std::function<void(Rig&)>> scenarios() {
 }  // namespace
 
 TEST_CASE("AC-P3.1 display and LEDs match the golden matrix", "[panel][P3]") {
-  std::ifstream in(std::string(VJP8_SOURCE_DIR) + "/tests/golden/panel_matrix.txt");
+  std::ifstream in(std::string(VSX8_SOURCE_DIR) + "/tests/golden/panel_matrix.txt");
   REQUIRE(in.good());
   const auto sc = scenarios();
   std::string line;

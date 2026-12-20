@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-namespace vjp8 {
+namespace vsx8 {
 
 struct MidiMsg {
   uint64_t at = 0;  // absolute sample position
@@ -75,4 +75,4 @@ class MidiParser {
   bool sysex_ = false;
 };
 
-}  // namespace vjp8
+}  // namespace vsx8

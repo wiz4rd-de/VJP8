@@ -10,7 +10,7 @@
 #include "jp/laws.h"
 #include "jp/mathfn.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 namespace {
 
@@ -216,4 +216,4 @@ const char* switchValueName(int f, int v) {
 
 int switchValueCount(int f) { return f >= 0 && f < kNumSwitches ? kSwitchPositions[f] : 0; }
 
-}  // namespace vjp8
+}  // namespace vsx8

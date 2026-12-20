@@ -7,7 +7,7 @@
 #include "support/dsp.h"
 #include "support/rig.h"
 
-using namespace vjp8;
+using namespace vsx8;
 using namespace tst;
 
 TEST_CASE("AC-E1.1 decimator latency equals latencySamples()", "[engine][E1]") {

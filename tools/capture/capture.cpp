@@ -1,9 +1,9 @@
-// vjp8_capture (SPEC §14 tools/capture, §15.4): renders one step of the hardware measurement protocol
+// vsx8_capture (SPEC §14 tools/capture, §15.4): renders one step of the hardware measurement protocol
 // through the model, and measures a recording (of the hardware or of the model) with the analysis
 // code of the engine tests (tests/support/dsp.cpp), so both sides are measured the same way.
 //
-//   vjp8_capture render <step file> <out.wav>       model render, 96 kHz, 32-bit float, mono (left)
-//   vjp8_capture measure <kind> <in.wav> [start dur [ref_hz | a b]]
+//   vsx8_capture render <step file> <out.wav>       model render, 96 kHz, 32-bit float, mono (left)
+//   vsx8_capture measure <kind> <in.wav> [start dur [ref_hz | a b]]
 //        kind: pitch, level, spectrum, envelope, modrate, moddepth, moddelay, modlevel, delaylevel
 //
 // Step files are written by tools/capture/protocol.py (one directive per line):
@@ -28,17 +28,17 @@
 #include <vector>
 
 #include "support/dsp.h"
-#include "vjp8/instrument.h"
-#include "vjp8/types.h"
+#include "vsx8/instrument.h"
+#include "vsx8/types.h"
 
-using namespace vjp8;
+using namespace vsx8;
 
 namespace {
 
 constexpr double kRate = 96000.0;
 
 [[noreturn]] void fail(const std::string& msg) {
-  std::fprintf(stderr, "vjp8_capture: %s\n", msg.c_str());
+  std::fprintf(stderr, "vsx8_capture: %s\n", msg.c_str());
   std::exit(1);
 }
 
@@ -437,8 +437,8 @@ int main(int argc, char** argv) {
   if (argc >= 4 && std::strcmp(argv[1], "render") == 0) return render(argv[2], argv[3]);
   if (argc >= 4 && std::strcmp(argv[1], "measure") == 0) return measure(argv[2], argc, argv);
   std::fprintf(stderr,
-               "usage: vjp8_capture render <step file> <out.wav>\n"
-               "       vjp8_capture measure <pitch|level|spectrum|envelope|modrate|moddepth|moddelay|modlevel|delaylevel>"
+               "usage: vsx8_capture render <step file> <out.wav>\n"
+               "       vsx8_capture measure <pitch|level|spectrum|envelope|modrate|moddepth|moddelay|modlevel|delaylevel>"
                " <in.wav> [start_s dur_s [ref_hz | a_s b_s]]\n");
   return 2;
 }

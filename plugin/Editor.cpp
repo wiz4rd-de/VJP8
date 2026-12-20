@@ -6,13 +6,13 @@
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
 #include "Processor.h"
-#include "VJP8UiData.h"
+#include "VSX8UiData.h"
 #include "files/files.h"
 #include "files/json.h"
 #include "files/names.h"
 #include "src/snapshot.h"
 
-namespace vjp8plugin {
+namespace vsx8plugin {
 
 namespace {
 constexpr int kW = 1820, kH = 650;
@@ -28,28 +28,28 @@ const char* mimeFor(const juce::String& name) {
 }
 
 // Maps a gesture message to a host parameter index: patch bytes of the panel half, or performance.
-int gestureIndex(const vjp8::Snapshot& s, const vjp8::JVal& v) {
-  const vjp8::JVal* f = v.get("f");
-  if (f && f->type == vjp8::JVal::Int) {
-    const int half = s.model.perf.panelMode == vjp8::PM_UPPER ? 0 : 1;
-    return half * vjp8::kNumFields + static_cast<int>(f->i);
+int gestureIndex(const vsx8::Snapshot& s, const vsx8::JVal& v) {
+  const vsx8::JVal* f = v.get("f");
+  if (f && f->type == vsx8::JVal::Int) {
+    const int half = s.model.perf.panelMode == vsx8::PM_UPPER ? 0 : 1;
+    return half * vsx8::kNumFields + static_cast<int>(f->i);
   }
-  const vjp8::JVal* key = v.get("key");
-  if (key && key->type == vjp8::JVal::Str) {
+  const vsx8::JVal* key = v.get("key");
+  if (key && key->type == vsx8::JVal::Str) {
     static const std::map<std::string, int> perf = {{"arpRate", 6}, {"portaTime", 8}, {"bendVco", 10}, {"bendVcf", 11},
                                                     {"modVco", 15}, {"modVcf", 16}, {"modRise", 19}, {"balance", 20},
                                                     {"tune", 21}};
     const auto it = perf.find(key->s);
-    if (it != perf.end()) return 2 * vjp8::kNumFields + it->second;
+    if (it != perf.end()) return 2 * vsx8::kNumFields + it->second;
   }
   return -1;
 }
 
 // §5.7: whether the platform web view can run. JUCE's Windows check is real (WebView2); macOS always
 // has WKWebView; JUCE's Linux check does not look for WebKitGTK, so the libraries JUCE loads are
-// tried here. VJP8_NO_WEBVIEW (tests) forces the fallback label.
+// tried here. VSX8_NO_WEBVIEW (tests) forces the fallback label.
 bool webViewAvailable(const juce::WebBrowserComponent::Options& options) {
-  if (juce::SystemStats::getEnvironmentVariable("VJP8_NO_WEBVIEW", {}).isNotEmpty()) return false;
+  if (juce::SystemStats::getEnvironmentVariable("VSX8_NO_WEBVIEW", {}).isNotEmpty()) return false;
 #if JUCE_LINUX || JUCE_BSD
   juce::DynamicLibrary gtk, webkit;
   return juce::WebBrowserComponent::areOptionsSupported(options) && gtk.open("libgtk-3.so.0") &&
@@ -68,17 +68,17 @@ Editor::Editor(Processor& p) : AudioProcessorEditor(p), proc_(p) {
                      .withNativeIntegrationEnabled()
                      .withKeepPageLoadedWhenBrowserIsHidden()
                      // The UI shows the "Audio/MIDI devices…" button only in the standalone (§5.6).
-                     .withInitialisationData("vjp8Standalone", p.isStandalone())
+                     .withInitialisationData("vsx8Standalone", p.isStandalone())
                      .withResourceProvider([this](const juce::String& url) { return resource(url); })
-                     .withEventListener("vjp8", [this](const juce::var& v) {
+                     .withEventListener("vsx8", [this](const juce::var& v) {
                        const juce::String json = v.toString();
                        const juce::String reply = handle(json);
-                       if (reply.isNotEmpty()) emit("vjp8Reply", reply);  // dialogs reply later
+                       if (reply.isNotEmpty()) emit("vsx8Reply", reply);  // dialogs reply later
                      })
 #if JUCE_WINDOWS
                      .withBackend(juce::WebBrowserComponent::Options::Backend::webview2)
                      .withWinWebView2Options(juce::WebBrowserComponent::Options::WinWebView2{}.withUserDataFolder(
-                         juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("VJP8-WebView2")))
+                         juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("VSX-8-WebView2")))
 #endif
       ;
   if (webViewAvailable(options)) {
@@ -86,18 +86,18 @@ Editor::Editor(Processor& p) : AudioProcessorEditor(p), proc_(p) {
     addAndMakeVisible(*web_);
     web_->goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
   } else {
-    fallback_ = std::make_unique<juce::Label>("fallback", "VJP8 needs Microsoft Edge WebView2 / WebKitGTK to show its panel.");
+    fallback_ = std::make_unique<juce::Label>("fallback", "VSX-8 needs Microsoft Edge WebView2 / WebKitGTK to show its panel.");
     fallback_->setJustificationType(juce::Justification::centred);
     addAndMakeVisible(*fallback_);
   }
-  proc_.onNotices = [this](const juce::String& n) { emit("vjp8Notice", n); };
+  proc_.onNotices = [this](const juce::String& n) { emit("vsx8Notice", n); };
   // The desktop window reopens at its last size (§4.5): the plugin keeps it for the instance, the
   // standalone app in its properties file. Read before the resize limits below make JUCE resize
   // the still empty editor to the minimum.
   int width = proc_.lastEditorWidth;
   if (width <= 0 && proc_.isStandalone())
     if (auto* holder = juce::StandalonePluginHolder::getInstance())
-      if (holder->settings) width = holder->settings->getIntValue("vjp8EditorWidth", 0);
+      if (holder->settings) width = holder->settings->getIntValue("vsx8EditorWidth", 0);
   if (width < kW / 2 || width > kW * 2) width = fitWidth();
   // Desktop windows keep the aspect ratio between 910 x 325 and 3640 x 1300 (§5.1).
   setResizable(true, true);
@@ -114,8 +114,8 @@ Editor::~Editor() {
   stopTimer();
   proc_.onNotices = nullptr;
   // Closing the editor releases computer-keyboard notes and the pad and centres the lever (F-15).
-  vjp8::Command c;
-  c.type = vjp8::CmdType::ReleaseUi;
+  vsx8::Command c;
+  c.type = vsx8::CmdType::ReleaseUi;
   proc_.instrument().post(c);
   proc_.pumpEvents();  // the last values of open drags reach the host before their gestures end
   for (auto& g : endingGestures_) g.param->endChangeGesture();
@@ -126,7 +126,7 @@ void Editor::rememberWidth() {
   proc_.lastEditorWidth = getWidth();
   if (proc_.isStandalone())
     if (auto* holder = juce::StandalonePluginHolder::getInstance())
-      if (holder->settings) holder->settings->setValue("vjp8EditorWidth", getWidth());
+      if (holder->settings) holder->settings->setValue("vsx8EditorWidth", getWidth());
 }
 
 // The standalone window is JUCE's StandaloneFilterWindow; its "Options" title-bar menu (device
@@ -145,7 +145,7 @@ void Editor::parentHierarchyChanged() {
 // the core's events have been pumped to the host parameters since.
 void Editor::finishGestures(bool all) {
   if (endingGestures_.empty()) return;
-  vjp8::Snapshot s;
+  vsx8::Snapshot s;
   proc_.instrument().snapshot(s);
   bool pumped = false;
   for (auto it = endingGestures_.begin(); it != endingGestures_.end();) {
@@ -169,7 +169,7 @@ void Editor::finishGestures(bool all) {
 // Zoom (§4.5): a percentage sets the window size; Fit opens at 100 % if that fits the screen,
 // otherwise at the largest 10 % step that fits.
 int Editor::fitWidth() const {
-  vjp8::Snapshot s;
+  vsx8::Snapshot s;
   proc_.instrument().snapshot(s);
   if (s.model.zoom >= 50 && s.model.zoom <= 200) return kW * s.model.zoom / 100;
   auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
@@ -186,12 +186,12 @@ void Editor::resized() {
   rememberWidth();
   if (userResizing_) return;
   // A user resize sets the scale directly and selects Fit (§4.5).
-  vjp8::Snapshot s;
+  vsx8::Snapshot s;
   proc_.instrument().snapshot(s);
   if (s.model.zoom != 0 && getWidth() != kW * s.model.zoom / 100 && isShowing()) {
-    vjp8::Command c;
-    c.type = vjp8::CmdType::Setting;
-    c.a = static_cast<int>(vjp8::SettingId::Zoom);
+    vsx8::Command c;
+    c.type = vsx8::CmdType::Setting;
+    c.a = static_cast<int>(vsx8::SettingId::Zoom);
     c.c = 0;
     proc_.instrument().post(c);
   }
@@ -226,8 +226,8 @@ juce::File Editor::exportFolder(const juce::File& documents, const juce::File& h
 juce::String Editor::writeExport(const juce::File& f, const std::string& content) {
   if (f == juce::File()) return "{\"ok\":false}";  // Cancel changes nothing
   if (f.replaceWithData(content.data(), content.size()))
-    return "{\"ok\":true,\"name\":" + juce::String(vjp8::jsonQuote(f.getFileName().toStdString())) + "}";
-  return "{\"error\":" + juce::String(vjp8::jsonQuote(f.getFullPathName().toStdString())) + "}";
+    return "{\"ok\":true,\"name\":" + juce::String(vsx8::jsonQuote(f.getFileName().toStdString())) + "}";
+  return "{\"error\":" + juce::String(vsx8::jsonQuote(f.getFullPathName().toStdString())) + "}";
 }
 
 void Editor::paint(juce::Graphics& g) { g.fillAll(juce::Colour(0xff1a1817)); }
@@ -251,12 +251,12 @@ void Editor::timerCallback() {
 #endif
     }
   }
-  vjp8::Snapshot s;
+  vsx8::Snapshot s;
   proc_.instrument().snapshot(s);
   // R-S3: nothing before the page's `connect`; then the complete view first
   const std::string json = connected_ ? encoder_.encode(s, complete_) : std::string();
   if (connected_) complete_ = false;
-  if (!json.empty()) emit("vjp8View", juce::String::fromUTF8(json.data(), static_cast<int>(json.size())));
+  if (!json.empty()) emit("vsx8View", juce::String::fromUTF8(json.data(), static_cast<int>(json.size())));
   if (lastZoom_ != s.model.zoom) {
     const bool first = lastZoom_ < 0;
     lastZoom_ = s.model.zoom;
@@ -270,7 +270,7 @@ void Editor::timerCallback() {
     if (!statusSent_ || st->status() != lastStatus_) {
       statusSent_ = true;
       lastStatus_ = st->status();
-      emit("vjp8Status", lastStatus_);
+      emit("vsx8Status", lastStatus_);
     }
   }
 }
@@ -278,10 +278,10 @@ void Editor::timerCallback() {
 std::optional<juce::WebBrowserComponent::Resource> Editor::resource(const juce::String& url) {
   juce::String name = url.fromLastOccurrenceOf("/", false, false).upToFirstOccurrenceOf("?", false, false);
   if (name.isEmpty()) name = "index.html";
-  for (int i = 0; i < vjp8ui::namedResourceListSize; ++i) {
-    if (name == vjp8ui::originalFilenames[i]) {
+  for (int i = 0; i < vsx8ui::namedResourceListSize; ++i) {
+    if (name == vsx8ui::originalFilenames[i]) {
       int size = 0;
-      const char* data = vjp8ui::getNamedResource(vjp8ui::namedResourceList[i], size);
+      const char* data = vsx8ui::getNamedResource(vsx8ui::namedResourceList[i], size);
       if (!data) break;
       std::vector<std::byte> bytes(static_cast<size_t>(size));
       std::memcpy(bytes.data(), data, static_cast<size_t>(size));
@@ -291,19 +291,19 @@ std::optional<juce::WebBrowserComponent::Resource> Editor::resource(const juce::
   return std::nullopt;
 }
 
-// One UI message: {"id", "msg"} from the page; the reply goes back as "vjp8Reply" {"id", "reply"}.
+// One UI message: {"id", "msg"} from the page; the reply goes back as "vsx8Reply" {"id", "reply"}.
 juce::String Editor::handle(const juce::String& json) {
-  vjp8::JVal root;
+  vsx8::JVal root;
   const std::string text = json.toStdString();
-  if (!vjp8::parseJson(text, root) || root.type != vjp8::JVal::Obj) return "{\"id\":0,\"reply\":null}";
-  const vjp8::JVal* idv = root.get("id");
-  const int id = idv && idv->type == vjp8::JVal::Int ? static_cast<int>(idv->i) : 0;
-  const vjp8::JVal* msgv = root.get("msg");
+  if (!vsx8::parseJson(text, root) || root.type != vsx8::JVal::Obj) return "{\"id\":0,\"reply\":null}";
+  const vsx8::JVal* idv = root.get("id");
+  const int id = idv && idv->type == vsx8::JVal::Int ? static_cast<int>(idv->i) : 0;
+  const vsx8::JVal* msgv = root.get("msg");
   auto reply = [id](const std::string& r) { return juce::String("{\"id\":") + juce::String(id) + ",\"reply\":" + juce::String(r) + "}"; };
-  if (!msgv || msgv->type != vjp8::JVal::Obj) return reply("null");
-  const vjp8::JVal& msg = *msgv;
-  const vjp8::JVal* tv = msg.get("t");
-  const std::string t = tv && tv->type == vjp8::JVal::Str ? tv->s : "";
+  if (!msgv || msgv->type != vsx8::JVal::Obj) return reply("null");
+  const vsx8::JVal& msg = *msgv;
+  const vsx8::JVal* tv = msg.get("t");
+  const std::string t = tv && tv->type == vsx8::JVal::Str ? tv->s : "";
   // Re-serialise the message for the shared bridge.
   const std::string msgJson = [&] {
     const auto start = text.find("\"msg\"");
@@ -339,10 +339,10 @@ juce::String Editor::handle(const juce::String& json) {
     return reply("{}");
   }
   if (t == "gesture") {
-    vjp8::Snapshot s;
+    vsx8::Snapshot s;
     proc_.instrument().snapshot(s);
     const int idx = gestureIndex(s, msg);
-    const vjp8::JVal* on = msg.get("on");
+    const vsx8::JVal* on = msg.get("on");
     if (idx >= 0 && idx < kNumParams) {
       auto* p = proc_.params()[static_cast<size_t>(idx)];
       if (on && on->b) {
@@ -362,74 +362,74 @@ juce::String Editor::handle(const juce::String& json) {
   }
   if (t == "openFile") {
     // The OS open dialog; the result goes back as the reply (name, status, req) for the notice.
-    chooser_ = std::make_unique<juce::FileChooser>("Load file", juce::File(), "*.vjp8;*.vjp8bank");
+    chooser_ = std::make_unique<juce::FileChooser>("Load file", juce::File(), "*.vsx8;*.vsx8bank;*.vjp8;*.vjp8bank");
     chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [this, id](const juce::FileChooser& fc) {
                             const juce::File f = fc.getResult();
                             refocusAfterDialog();
                             if (f == juce::File()) {
-                              emit("vjp8Reply", "{\"id\":" + juce::String(id) + ",\"reply\":null}");  // Cancel
+                              emit("vsx8Reply", "{\"id\":" + juce::String(id) + ",\"reply\":null}");  // Cancel
                               return;
                             }
                             const int req = juce::Random::getSystemRandom().nextInt(1 << 30);
                             juce::MemoryBlock data;
                             std::string status;
-                            if (f.getSize() > static_cast<juce::int64>(vjp8::kMaxFileBytes)) {
-                              status = vjp8::loadFileText(proc_.instrument(), f.getFileName().toStdString(),
-                                                          std::string(vjp8::kMaxFileBytes + 1, ' '), req);
+                            if (f.getSize() > static_cast<juce::int64>(vsx8::kMaxFileBytes)) {
+                              status = vsx8::loadFileText(proc_.instrument(), f.getFileName().toStdString(),
+                                                          std::string(vsx8::kMaxFileBytes + 1, ' '), req);
                             } else if (!f.loadFileAsData(data)) {
-                              vjp8::Command c;
-                              c.type = vjp8::CmdType::FileError;
+                              vsx8::Command c;
+                              c.type = vsx8::CmdType::FileError;
                               proc_.instrument().post(c);
                               status = "unreadable";
                             } else {
-                              status = vjp8::loadFileText(proc_.instrument(), f.getFileName().toStdString(),
+                              status = vsx8::loadFileText(proc_.instrument(), f.getFileName().toStdString(),
                                                           std::string(static_cast<const char*>(data.getData()), data.getSize()), req);
                             }
-                            emit("vjp8Reply", "{\"id\":" + juce::String(id) + ",\"reply\":{\"name\":" +
-                                                  juce::String(vjp8::jsonQuote(f.getFileName().toStdString())) +
+                            emit("vsx8Reply", "{\"id\":" + juce::String(id) + ",\"reply\":{\"name\":" +
+                                                  juce::String(vsx8::jsonQuote(f.getFileName().toStdString())) +
                                                   ",\"status\":\"" + juce::String(status) + "\",\"req\":" + juce::String(req) + "}}");
                           });
     return {};  // the reply follows from the dialog
   }
   if (t == "saveExport") {
-    const vjp8::JVal* name = msg.get("name");
-    const vjp8::JVal* body = msg.get("text");
-    const juce::String fileName = name && name->type == vjp8::JVal::Str ? juce::String::fromUTF8(name->s.c_str()) : "export";
-    const std::string content = body && body->type == vjp8::JVal::Str ? body->s : "";
+    const vsx8::JVal* name = msg.get("name");
+    const vsx8::JVal* body = msg.get("text");
+    const juce::String fileName = name && name->type == vsx8::JVal::Str ? juce::String::fromUTF8(name->s.c_str()) : "export";
+    const std::string content = body && body->type == vsx8::JVal::Str ? body->s : "";
     // The dialog starts in Documents, or in the home folder where there is no Documents folder
     // (a missing start folder left the dialog's Save doing nothing).
     const juce::File folder = exportFolder(juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
                                            juce::File::getSpecialLocation(juce::File::userHomeDirectory));
     chooser_ = std::make_unique<juce::FileChooser>("Export", folder.getChildFile(fileName),
-                                                   fileName.endsWith(".vjp8bank") ? "*.vjp8bank" : "*.vjp8");
+                                                   fileName.endsWith(".vsx8bank") ? "*.vsx8bank" : "*.vsx8");
     chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
                           [this, id, content](const juce::FileChooser& fc) {
                             refocusAfterDialog();
                             // the reply names the file chosen, for the "Exported" notice (§5.5)
-                            emit("vjp8Reply", "{\"id\":" + juce::String(id) + ",\"reply\":" + writeExport(fc.getResult(), content) + "}");
+                            emit("vsx8Reply", "{\"id\":" + juce::String(id) + ",\"reply\":" + writeExport(fc.getResult(), content) + "}");
                           });
     return {};
   }
-  const vjp8::UiRequest r = vjp8::handleUiMessage(proc_.instrument(), msgJson);
+  const vsx8::UiRequest r = vsx8::handleUiMessage(proc_.instrument(), msgJson);
   switch (r.kind) {
-    case vjp8::UiRequest::ExportBank: {
-      vjp8::Snapshot s;
+    case vsx8::UiRequest::ExportBank: {
+      vsx8::Snapshot s;
       proc_.instrument().snapshot(s);
-      return reply("{\"t\":\"export\",\"name\":\"VJP8 bank.vjp8bank\",\"text\":" + vjp8::jsonQuote(vjp8::writeBankFile(s.model.bank)) + "}");
+      return reply("{\"t\":\"export\",\"name\":\"VSX-8 bank.vsx8bank\",\"text\":" + vsx8::jsonQuote(vsx8::writeBankFile(s.model.bank)) + "}");
     }
-    case vjp8::UiRequest::ExportPatch: {
-      vjp8::Snapshot s;
+    case vsx8::UiRequest::ExportPatch: {
+      vsx8::Snapshot s;
       proc_.instrument().snapshot(s);
-      const vjp8::HalfBuffer& h = s.model.half[s.model.perf.panelMode == vjp8::PM_UPPER ? vjp8::kUpper : vjp8::kLower];
-      vjp8::Slot slot{h.patch, h.name};
-      return reply("{\"t\":\"export\",\"name\":" + vjp8::jsonQuote(vjp8::patchExportName(h.name) + ".vjp8") +
-                   ",\"text\":" + vjp8::jsonQuote(vjp8::writePatchFile(slot)) + "}");
+      const vsx8::HalfBuffer& h = s.model.half[s.model.perf.panelMode == vsx8::PM_UPPER ? vsx8::kUpper : vsx8::kLower];
+      vsx8::Slot slot{h.patch, h.name};
+      return reply("{\"t\":\"export\",\"name\":" + vsx8::jsonQuote(vsx8::patchExportName(h.name) + ".vsx8") +
+                   ",\"text\":" + vsx8::jsonQuote(vsx8::writePatchFile(slot)) + "}");
     }
-    case vjp8::UiRequest::LoadFile:
+    case vsx8::UiRequest::LoadFile:
       return reply("{\"t\":\"loadFile\",\"status\":\"" + r.type + "\",\"req\":" + std::to_string(r.requestId) + "}");
     default: return reply("{}");
   }
 }
 
-}  // namespace vjp8plugin
+}  // namespace vsx8plugin

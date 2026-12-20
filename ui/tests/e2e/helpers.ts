@@ -29,23 +29,23 @@ export const MIDI_REJECT = `navigator.requestMIDIAccess = () => Promise.reject(n
 
 export async function start(page: Page, query = '') {
   await page.goto('/' + query);
-  await expect(page.getByText('Click or press any key to start VJP8')).toBeVisible();
+  await expect(page.getByText('Click or press any key to start VSX-8')).toBeVisible();
   await page.mouse.click(3, 3);
-  await expect(page.getByText('Click or press any key to start VJP8')).toBeHidden();
-  await expect.poll(() => page.evaluate(() => !!(window as any).__vjp8Test?.view())).toBe(true);
+  await expect(page.getByText('Click or press any key to start VSX-8')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => !!(window as any).__vsx8Test?.view())).toBe(true);
 }
 
 export const api = (page: Page) => ({
-  view: () => page.evaluate(() => (window as any).__vjp8Test.view()),
-  send: (msg: Record<string, unknown>) => page.evaluate((m) => (window as any).__vjp8Test.send(m), msg),
-  rms: () => page.evaluate(() => (window as any).__vjp8Test.rmsDb()),
+  view: () => page.evaluate(() => (window as any).__vsx8Test.view()),
+  send: (msg: Record<string, unknown>) => page.evaluate((m) => (window as any).__vsx8Test.send(m), msg),
+  rms: () => page.evaluate(() => (window as any).__vsx8Test.rmsDb()),
 });
 
 export const control = (page: Page, id: string) => page.locator(`[data-control="${id}"]`);
 
 export async function panelByte(page: Page, f: number): Promise<number> {
   return page.evaluate((field) => {
-    const v = (window as any).__vjp8Test.view();
+    const v = (window as any).__vsx8Test.view();
     const h = v.perf.panelMode === 1 ? v.upper : v.lower;
     return field < 24 ? h.b[field] : h.w[field - 24];
   }, f);
@@ -62,7 +62,7 @@ export async function display(page: Page): Promise<string> {
 }
 
 export async function led(page: Page, i: number): Promise<boolean> {
-  return page.evaluate((idx) => (window as any).__vjp8Test.view().leds[idx] === '1', i);
+  return page.evaluate((idx) => (window as any).__vsx8Test.view().leds[idx] === '1', i);
 }
 
 // Resets to first-run state with memory protect as given (fresh IndexedDB per test context).

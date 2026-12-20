@@ -7,7 +7,7 @@
 #include "jp/engine.h"
 #include "src/model.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 // Note sources (R-A1): MIDI port and channel, the computer keyboard, the host.
 constexpr uint16_t kSrcKeyboard = 0xFF00;
@@ -209,4 +209,4 @@ class Assigner {
   fm::XorShift32 arpGen_;
 };
 
-}  // namespace vjp8
+}  // namespace vsx8

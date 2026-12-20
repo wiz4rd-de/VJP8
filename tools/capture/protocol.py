@@ -4,13 +4,13 @@
 A hardware owner tunes the unit (TUNE), sets the panel by hand as each step says, plays the step's
 MIDI file into the unit and records the Upper output at 96 kHz / 24 bit, one WAV file per step, named
 like the MIDI file (01-res-24-0.wav for 01-res-24-0.mid). tools/capture/analyze.py then measures the
-recordings and the model's renders of the same steps with the same analysis code (vjp8_capture,
+recordings and the model's renders of the same steps with the same analysis code (vsx8_capture,
 which uses the engine tests' tests/support/dsp.cpp) and fills in the results table.
 
 Writes into the output directory (default build/capture):
   midi/NN-<step>.mid   one MIDI file per step (channel 1)
   protocol.mid         all steps in one file, 20 s apart, each preceded by a marker naming the step
-  steps/NN-<step>.txt  the step for the model render (vjp8_capture render)
+  steps/NN-<step>.txt  the step for the model render (vsx8_capture render)
   protocol.json        the steps: panel settings, notes, measurement
   results.csv          the results template: one row per measured quantity; model and hardware
                        columns empty (analyze.py fills them); the §15.4 items that are not audio

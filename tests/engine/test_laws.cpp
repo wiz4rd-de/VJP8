@@ -5,7 +5,7 @@
 
 #include "jp/laws.h"
 
-using namespace vjp8;
+using namespace vsx8;
 
 TEST_CASE("AC-E16.1 pot-stage curves", "[engine][E16]") {
   const double bytes[] = {0, 64, 128, 191, 255};

@@ -12,7 +12,7 @@
 
 #include "jp/simd2.h"
 
-using namespace vjp8;
+using namespace vsx8;
 
 namespace {
 
@@ -75,7 +75,7 @@ long mismatches2(const std::vector<double>& xs, FV fv, FS fs) {
 
 TEST_CASE("simd2: the back end is the platform's", "[simd]") {
   const std::string b = simd::kBackend;
-#if defined(VJP8_WASM)
+#if defined(VSX8_WASM)
   CHECK(b == "wasm-simd128");
 #elif defined(__x86_64__) || defined(_M_X64)
   CHECK(b == "sse2");

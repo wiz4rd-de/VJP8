@@ -1,4 +1,4 @@
-# VJP8 build and test image (vjp8-u24): Ubuntu 24.04 with the toolchain of CI's ubuntu-24.04 jobs.
+# VSX-8 build and test image (vsx8-u24): Ubuntu 24.04 with the toolchain of CI's ubuntu-24.04 jobs.
 # Build it with `tools/dev/docker.sh build`, which sends only the files copied below as the context
 # (works with and without BuildKit). The checkout is mounted at run time, never copied in. The image
 # has no user of its own: docker.sh runs it as the host user's uid and gid.
@@ -65,9 +65,9 @@ RUN set -eux; \
     chmod 666 /etc/passwd /etc/group; \
     git config --system --add safe.directory '*'
 
-COPY tools/dev/entrypoint.sh /usr/local/bin/vjp8-entrypoint
-RUN chmod 755 /usr/local/bin/vjp8-entrypoint
+COPY tools/dev/entrypoint.sh /usr/local/bin/vsx8-entrypoint
+RUN chmod 755 /usr/local/bin/vsx8-entrypoint
 
 WORKDIR /home/dev
-ENTRYPOINT ["/usr/local/bin/vjp8-entrypoint"]
+ENTRYPOINT ["/usr/local/bin/vsx8-entrypoint"]
 CMD ["bash"]

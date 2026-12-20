@@ -2,7 +2,7 @@
 #include "src/core.h"
 #include "src/default_bank_data.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 const Bank& defaultBank() {
   static const Bank bank = [] {
@@ -13,4 +13,4 @@ const Bank& defaultBank() {
   return bank;
 }
 
-}  // namespace vjp8
+}  // namespace vsx8

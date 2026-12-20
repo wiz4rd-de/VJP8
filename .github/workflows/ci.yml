@@ -81,7 +81,7 @@ jobs:
         shell: bash
         env:
           CMAKE_OSX_ARCHITECTURES: ${{ matrix.osx_architectures }}  # macOS: universal binary
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVJP8_BUILD_PLUGIN=ON -DVJP8_BUILD_TESTS=ON
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVSX8_BUILD_PLUGIN=ON -DVSX8_BUILD_TESTS=ON
       - name: Build
         shell: bash
         run: cmake --build build --config Release --parallel 4
@@ -90,7 +90,7 @@ jobs:
       - name: Core, plugin and licence tests (§13)
         shell: bash
         env:
-          VJP8_RENDER_LOAD_REPORT_ONLY: ${{ matrix.render_load_report_only }}  # AC-PL3 on the virtual macOS runner (#142)
+          VSX8_RENDER_LOAD_REPORT_ONLY: ${{ matrix.render_load_report_only }}  # AC-PL3 on the virtual macOS runner (#142)
         run: tools/ci/run_with_display.sh ctest --test-dir build -C Release --output-on-failure -LE "pluginval|benchmark"
       # --output-on-failure hides a passing test's output, and the next ctest run overwrites
       # LastTest.log: print AC-PL3's reported load into the job log here (D-122, #142).
@@ -126,7 +126,7 @@ jobs:
         run: tools/ci/package_desktop.sh build "${{ matrix.name }}"
       - uses: actions/upload-artifact@v4
         with:
-          name: vjp8-${{ matrix.name }}
+          name: vsx8-${{ matrix.name }}
           path: dist/*.zip
           if-no-files-found: error
 
@@ -163,6 +163,6 @@ jobs:
         run: tools/ci/package_web.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: vjp8-Web
+          name: vsx8-Web
           path: dist/*.zip
           if-no-files-found: error

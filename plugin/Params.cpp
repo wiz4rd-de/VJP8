@@ -4,9 +4,9 @@
 #include "panel/format.h"
 #include "src/model.h"
 
-namespace vjp8plugin {
+namespace vsx8plugin {
 
-using namespace vjp8;
+using namespace vsx8;
 
 const char* const kByteIds[24] = {"lfo_rate", "lfo_delay", "vco_lfo", "vco_env", "pwm",      "xmod",
                                   "vco2_range", "vco2_fine", "mix",   "hpf",     "vcf_freq", "vcf_res",
@@ -149,4 +149,4 @@ Command hostWriteCommand(int index, int value) {
   return c;
 }
 
-}  // namespace vjp8plugin
+}  // namespace vsx8plugin

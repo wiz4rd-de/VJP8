@@ -1,13 +1,13 @@
-// VJP8 public API (SPEC §9.4). The signatures of Instrument are binding; the
+// VSX-8 public API (SPEC §9.4). The signatures of Instrument are binding; the
 // contents of Command, Event and StateBlob are the implementer's (§14).
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 
-#include "vjp8/types.h"
+#include "vsx8/types.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 // Where a change comes from (R-S1, R-S2, R-S3).
 enum class Source : uint8_t {
@@ -126,7 +126,7 @@ class Instrument {
   // plugin). Call before the first loadState().
   void setKeyboardPlayDefault(bool on);
 
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
   // Test-build interface (§9.4 Test builds).
   Core& core();
   Engine& engine();
@@ -137,4 +137,4 @@ class Instrument {
   Impl* impl_;
 };
 
-}  // namespace vjp8
+}  // namespace vsx8

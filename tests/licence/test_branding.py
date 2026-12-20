@@ -1,6 +1,6 @@
 """AC-L4.1 / L5.1 (branding part): "Roland", "JUPITER", "Jupiter-8" and "JP-8" (any case) never
 appear in ui/src, plugin/ or the built plugin metadata (R-L5). The plugin build is found through
-VJP8_BUILD_DIR (set by ctest); without a plugin build the metadata part reports itself as skipped."""
+VSX8_BUILD_DIR (set by ctest); without a plugin build the metadata part reports itself as skipped."""
 import os
 import re
 import unittest
@@ -36,10 +36,10 @@ class Branding(unittest.TestCase):
             self.assertEqual(scan(files), [], sub)
 
     def test_AC_L5_1_built_metadata(self):
-        build = os.environ.get("VJP8_BUILD_DIR")
-        arts = Path(build) / "plugin" / "VJP8_artefacts" if build else None
+        build = os.environ.get("VSX8_BUILD_DIR")
+        arts = Path(build) / "plugin" / "VSX8_artefacts" if build else None
         if not arts or not arts.is_dir():
-            self.skipTest("no plugin build in VJP8_BUILD_DIR")
+            self.skipTest("no plugin build in VSX8_BUILD_DIR")
         meta = [p for p in walk(arts) if p.name in ("Info.plist", "moduleinfo.json", "PkgInfo") or p.suffix == ".rsrc"]
         self.assertGreater(len(meta), 0, "no plugin metadata found")
         self.assertEqual(scan(meta), [])

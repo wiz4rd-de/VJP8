@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Release smoke test of the published web package (SPEC §15.1): served with COOP/COEP, the page gets
 # past the start card (§5.7) in headless Chromium.
-# Usage: tools/ci/smoke_web.sh <directory holding vjp8-<VERSION>-Web.zip>
+# Usage: tools/ci/smoke_web.sh <directory holding vsx8-<VERSION>-Web.zip>
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 packages="$(cd "$1" && pwd)"
 version="$(tr -d '[:space:]' < "$root/VERSION")"
-name="vjp8-${version}-Web"
+name="vsx8-${version}-Web"
 zip="$(find "$packages" -name "$name.zip" | head -1)"
 [ -n "$zip" ] || { echo "no $name.zip in $packages" >&2; exit 1; }
 

@@ -5,9 +5,9 @@
 #include <string>
 #include <vector>
 
-#include "vjp8/types.h"
+#include "vsx8/types.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 // UTF-8 -> code points (each invalid byte becomes U+FFFD).
 std::vector<uint32_t> utf8Decode(const std::string& s);
@@ -18,4 +18,4 @@ Name normalizeName(const std::string& utf8);
 // §4.6 export name of a patch file (without the extension).
 std::string patchExportName(const Name& name);
 
-}  // namespace vjp8
+}  // namespace vsx8

@@ -39,7 +39,7 @@ ON_WINDOWS = os.name == "nt"
 def run(version, changelog=None):
     env = dict(os.environ)
     if changelog is not None:
-        env["VJP8_CHANGELOG"] = str(changelog)
+        env["VSX8_CHANGELOG"] = str(changelog)
     args = ["bash", str(SCRIPT)] + ([version] if version else [])
     return subprocess.run(args, env=env, capture_output=True, text=True)
 
