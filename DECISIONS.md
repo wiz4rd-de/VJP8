@@ -633,3 +633,7 @@ Owner's decision (Dec 21, 2026): 0.2.2 ships what `develop` holds since 0.2.1, t
 ## D-128 The restart of the arpeggio's voice turn is listed as D and tested (R-A4, AC-A4.2, §15.4)
 
 Owner's decision on #185 (Dec 21, 2026). R-A4 says that the turn starts again at the highest voice when the arpeggio is turned on, when the note list becomes empty, and after a key-mode or assign-mode change or CC123. That rule is D, but it was named nowhere else. The preface's assign-and-arpeggio row and the §15.4 "Arpeggio details" row now list it, the latter as an open check on a real Jupiter-8. AC-A4.2 pins it: with voice 6 the last one played, each of these events followed by a new key gives voice 8, then voice 7. The behaviour is unchanged.
+
+## D-129 The UNISON group split stays a check on the original instrument (§15.4, R-A2)
+
+Owner's decision A on #186 (Dec 21, 2026). The §15.4 row "Assignment details" keeps UNISON as a check, and now says what to look for instead of "UNISON spread": three keys on 8 voices give 2 + 2 + 2 with two voices silent, as read from the firmware (FW 1239, 13B6; D-106). The split is FW, not D, so the preface rightly no longer lists it among the D details; it stays in §15.4 because the firmware was read by hand from a disassembly that was never run, and SOLO's priority (D-120) was such a misreading. An observation of the owner on the instrument would rank above the reading (D-115). Docs only; no behaviour change.

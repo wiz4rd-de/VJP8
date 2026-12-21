@@ -1315,7 +1315,7 @@ Each row is a D constant or something CI cannot check. Measurements are made on 
 | Other voice deviations and LFO matching | R-E14 | Per-voice level, cutoff and envelope times; both LFO LEDs in WHOLE |
 | Noise level and spectrum | RMS 0.167, white | Noise only, filter open |
 | Output level reference | −24 dBFS per voice | Line level of one voice against an eight-voice unison |
-| Assignment details | POLY 1 same-note reuse (FW 11A9: only when port C5 bit 7 is set, source not identified); UNISON spread; UNISON under Hold (D) | Scripted note patterns in test mode and normal mode |
+| Assignment details | POLY 1 same-note reuse (FW 11A9: only when port C5 bit 7 is set, source not identified); UNISON group split (FW 1239, 13B6: three keys on 8 voices give 2 + 2 + 2, two voices silent); UNISON under Hold (D) | Scripted note patterns in test mode and normal mode |
 | Arpeggio details | DOWN and U&D order, random selection, earlier steps' gates under Hold (FW 163E, not modelled), list handling, the restart of the voice turn at the highest voice (D) | Scripted patterns at rate 0 |
 | Power-on TUNE mute, patch storage of assign mode | not reproduced / not stored | Observation |
 | Panel colours and typeface | tokens in §11; decided button colours | Licensed photos, visual judgement |
