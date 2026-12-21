@@ -233,6 +233,8 @@ test('AC-P1.1 every control changes its field or setting; SPLIT panel LOWER; the
 // "AC-P4.1 core: every tooltip engine value equals the engine's" (native and WASM); here the panel and
 // the tooltip must show exactly the core's strings for every slider and knob.
 test('AC-P4.1 tooltips equal the engine values for bytes 0, 128 and 255', async ({ page }) => {
+  // about 240 hovers: WebKit on Linux took 38 s with the old panel and passes 60 s with D-125's (D-126)
+  test.slow();
   await start(page);
   const knobsAndSliders = allControls().filter((c) => (c.kind === 'slider' || c.kind === 'knob') && c.binding);
   for (const byte of [0, 128, 255]) {
