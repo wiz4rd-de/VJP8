@@ -344,7 +344,10 @@ TEST_CASE("AC-PL3 state during playback into a new instance; setCurrentProgram w
   play(b.p, 4);
   juce::MemoryBlock again;
   b.p.getStateInformation(again);
-  CHECK(again == state);
+  // compared outside CHECK, here and below: with -s, Catch2 prints a MemoryBlock's raw bytes, and its
+  // line wrapping can throw std::length_error on a byte 0xFF
+  const bool sameState = again == state;
+  CHECK(sameState);
   const Snapshot s = snap(b.p);
   CHECK(s.model.perf.keyMode == KM_SPLIT);
   CHECK(s.model.half[kUpper].patch.b[B_VCF_RES] == 99);
@@ -590,7 +593,8 @@ TEST_CASE("AC-S3.4 plugin: no processBlock; state calls; one render thread", "[p
   p.setStateInformation(set.getData(), static_cast<int>(set.getSize()));
   juce::MemoryBlock got;
   p.getStateInformation(got);
-  CHECK(got == set);
+  const bool sameState = got == set;
+  CHECK(sameState);
   // render() never ran on two threads at once, also with processBlock resuming
   std::thread audio([&] { play(p, 400); });
   for (int i = 0; i < 50; ++i) {
@@ -858,9 +862,11 @@ TEST_CASE("AC-F15.1 standalone: saved 1 s after a change, every 5 s, on quit; a 
     dispatchUntil([] { return false; }, 100);
     post(p, field(B_VCF_RES, 11));
     CHECK(dispatchUntil([&] { return p.store()->status().startsWith("Could not save state: "); }, 2000));
-    CHECK(contents() == before);
+    const bool intact = contents() == before;
+    CHECK(intact);
   }
-  CHECK(contents() == before);  // the final save failed as well
+  const bool intactAfterQuit = contents() == before;
+  CHECK(intactAfterQuit);  // the final save failed as well
 }
 
 TEST_CASE("AC-F15.1 standalone: a change straight after start is saved", "[plugin][F15]") {
