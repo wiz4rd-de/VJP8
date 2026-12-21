@@ -2,7 +2,9 @@
 
 What each VSX-8 release (called VJP8 up to 0.2.1) offers and what changed from one release to the next. Every release is a pull request from `develop` into `main`, a `v<version>` tag and a GitHub release with the desktop and web packages. `REPORT.md` has the details of every step, and `DECISIONS.md` gives the reasons (the D-numbers below).
 
-## Unreleased
+## 0.2.2 (December 21, 2026)
+
+**VSX-8.** The synth's new name and a front panel modelled on the original instrument. The sound is unchanged. Spec v1.8.
 
 ### Changed
 
@@ -12,6 +14,14 @@ What each VSX-8 release (called VJP8 up to 0.2.1) offers and what changed from o
 ### Fixed
 
 - **Slider and knob moves reach the engine without waiting for the screen:** in Safari a move could wait 100 ms or more for the next frame while the new panel was being drawn. (D-126)
+
+### Development
+
+- The Linux screenshots of AC-SC1 are taken in the `vsx8-u24` image, the same image the Linux gate runs in. (#207)
+
+### Golden renders
+
+No golden hash changed: the rename and the panel do not touch the engine.
 
 ## 0.2.1 (December 10, 2026)
 
