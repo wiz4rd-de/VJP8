@@ -1204,6 +1204,46 @@ TEST_CASE("AC-A4.2 arpeggio clocks", "[assign][A4]") {
     r.render(1);
     CHECK(r.gated().empty());
   }
+  SECTION("the voice turn starts again at the highest voice (R-A4)") {
+    const std::pair<const char*, std::function<void(Rig&)>> restarts[] = {
+        {"all keys released", [](Rig& r) { r.keyOff(60); }},
+        {"assign-mode change", [](Rig& r) { r.cmdPerf(PerfId::Assign, AM_POLY1); }},
+        {"arpeggio turned off and on",
+         [](Rig& r) {
+           r.cmdPerf(PerfId::ArpMode, ARP_OFF);
+           settle(r);
+           r.cmdPerf(PerfId::ArpMode, ARP_UP);
+         }},
+        // Back to WHOLE, so that the same pool plays before and after.
+        {"key mode WHOLE, SPLIT, WHOLE",
+         [](Rig& r) {
+           r.cmdPerf(PerfId::KeyMode, KM_SPLIT);
+           settle(r);
+           r.cmdPerf(PerfId::KeyMode, KM_WHOLE);
+         }},
+        {"CC123", [](Rig& r) { r.midi({0xB0, 123, 0}); }},
+    };
+    for (const auto& [name, restart] : restarts) {
+      INFO(name);
+      Rig r(48000.0);
+      arpOn(r, ARP_UP, 1);
+      r.key(60);
+      // Voices 8, 7, 6: a turn that went on would play voice 5 next.
+      for (int v : {7, 6, 5}) {
+        REQUIRE(steps(r, 1).size() == 1);
+        REQUIRE(r.gated() == std::vector<int>{v});
+      }
+      restart(r);
+      settle(r);
+      CHECK(r.core->assigner.arpListLength() == 0);
+      CHECK(r.gated().empty());
+      r.key(64);  // a new key-down: key 60 is up, or stale (F-8)
+      for (int v : {7, 6}) {
+        CHECK(steps(r, 1) == std::vector<int>{64});
+        CHECK(r.gated() == std::vector<int>{v});
+      }
+    }
+  }
 }
 
 TEST_CASE("AC-A4.3 arpeggio pools and hold", "[assign][A4]") {

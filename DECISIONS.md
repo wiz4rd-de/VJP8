@@ -629,3 +629,7 @@ The panel coalesces slider, knob and switch moves per binding and sent them only
 ## D-127 Version 0.2.2 is released as it is (§9.3, §15.1)
 
 Owner's decision (Dec 21, 2026): 0.2.2 ships what `develop` holds since 0.2.1, the VSX-8 rename (D-124), the new panel (D-125), the README, the Linux screenshots from the `vsx8-u24` image and the panel send fix (D-126). The eight issues planned for 0.2.2 (#183 to #190: spec, doc and test cleanup and three owner decisions on the arpeggio and UNISON) move to milestone 0.2.3; none of them changes the sound. `VERSION` and the places that repeat it are raised to 0.2.2, the user guide's footer names spec v1.8, and `CHANGELOG.md`'s 0.2.2 section is dated, so it becomes the release notes (D-112). Files and state keep version 2, so this is a patch release. The `darwin` screenshots of AC-SC1 are regenerated on the Mac before the release pull request is merged.
+
+## D-128 The restart of the arpeggio's voice turn is listed as D and tested (R-A4, AC-A4.2, §15.4)
+
+Owner's decision on #185 (Dec 21, 2026). R-A4 says that the turn starts again at the highest voice when the arpeggio is turned on, when the note list becomes empty, and after a key-mode or assign-mode change or CC123. That rule is D, but it was named nowhere else. The preface's assign-and-arpeggio row and the §15.4 "Arpeggio details" row now list it, the latter as an open check on a real Jupiter-8. AC-A4.2 pins it: with voice 6 the last one played, each of these events followed by a new key gives voice 8, then voice 7. The behaviour is unchanged.
