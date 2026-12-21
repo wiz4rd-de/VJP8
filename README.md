@@ -9,7 +9,7 @@ How to play and program it: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 - **Two halves, eight voices.** Upper (voices 1–4) and Lower (voices 5–8) each have their own LFO, noise source and patch, which gives the WHOLE, SPLIT and DUAL key modes.
 - **One voice:** two VCOs with hard sync and cross-modulation → mixer → high-pass filter → four-stage resonant low-pass (−24 dB and −12 dB outputs) → VCA, with two envelopes. As on the original, the filter does not self-oscillate.
 - **Playing:** SOLO, UNISON, POLY 1 and POLY 2 assign modes; Hold; an arpeggio (UP, DOWN, U&D, RANDOM over 1–4 octaves, with MIDI clock sync).
-- **Memory:** 64 patch memories (`11`–`88`) and 8 patch presets (A–H), a bank manager, and JSON patch and bank files (`.vsx8`, `.vsx8bank`).
+- **Memory:** 64 patch memories (`11`–`88`) and 8 patch presets (A–H), a bank manager, and JSON patch and bank files (`.vsx8`, `.vsx8bank`). Files saved as `.vjp8` and `.vjp8bank` before the rename still load (D-124).
 - **Tuning:** a modelled auto-tune (computune) corrects the modelled VCO errors, with adjustable per-voice variation.
 - **Input:** MIDI, the computer keyboard, or a DAW.
 - **Deterministic:** the same input renders bit-identically on every platform and in WebAssembly.
@@ -196,4 +196,4 @@ VSX-8's own code is released under the MIT licence ([LICENSE](LICENSE)). Third-p
 
 ## Trademarks
 
-Roland, JUPITER and Jupiter-8 are trademarks of Roland Corporation. VSX-8 is an independent project, not affiliated with or endorsed by Roland. It contains no Roland code, images, text or factory patches; the engine's constants are numbers taken from Roland's published service notes and owner's manual. The product, the plugin metadata and the UI carry only the name VSX-8. The project was called VJP8 up to 0.2.1 (D-124).
+Roland, JUPITER and Jupiter-8 are trademarks of Roland Corporation. VSX-8 is an independent project, not affiliated with or endorsed by Roland. It contains no Roland code, images, text or factory patches; the engine's constants are numbers taken from Roland's published service notes and owner's manual. The product, the plugin metadata and the UI carry only the name VSX-8. The project was called VJP8 up to 0.2.1 (D-124); the old repository URL `github.com/wiz4rd-de/VJP8` redirects here.
