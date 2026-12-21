@@ -112,7 +112,7 @@ Every term below is used with exactly this meaning in the rest of the spec.
 | **Core** | The C++ library `vsx8_core` that owns all synth and panel state (§9.4). |
 | **Engine thread** | The one thread that calls the core's `render()` and `midi()` at a given moment: the audio thread while audio runs, otherwise the wrapper's own thread (§9.4). |
 | **Host** | The DAW running the plugin. |
-| **SN / OM / SCH / D** | Provenance of a constant (preface). |
+| **SN / OM / SCH / FW / D** | Provenance of a constant (preface). |
 
 ## 3. Actors & access
 
