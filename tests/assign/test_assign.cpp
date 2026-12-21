@@ -1247,7 +1247,7 @@ TEST_CASE("AC-A4.2 arpeggio clocks", "[assign][A4]") {
 }
 
 TEST_CASE("AC-A4.3 arpeggio pools and hold", "[assign][A4]") {
-  {
+  SECTION("SPLIT: only Lower keys arpeggiate") {
     Rig r(48000.0);
     r.cmdPerf(PerfId::KeyMode, KM_SPLIT);
     arpOn(r, ARP_UP, 1);
@@ -1263,7 +1263,7 @@ TEST_CASE("AC-A4.3 arpeggio pools and hold", "[assign][A4]") {
     }
   }
   // DUAL: each step gates voice v and voice v + 4, v = 4, 3, 2, 1, 4 ...
-  {
+  SECTION("DUAL: each step gates a voice of both pools") {
     Rig r(48000.0);
     r.cmdPerf(PerfId::KeyMode, KM_DUAL);
     arpOn(r, ARP_UP, 1);
@@ -1284,7 +1284,7 @@ TEST_CASE("AC-A4.3 arpeggio pools and hold", "[assign][A4]") {
     }
     CHECK(n == 9);
   }
-  {
+  SECTION("POLY 2 under Hold: a new key replaces one held note") {
     Rig r(48000.0);
     r.cmdPerf(PerfId::KeyMode, KM_SPLIT);
     arpOn(r, ARP_UP, 1);
@@ -1317,5 +1317,189 @@ TEST_CASE("AC-A4.3 arpeggio pools and hold", "[assign][A4]") {
     settle(r);
     REQUIRE(r.core->assigner.arpListLength() == 1);
     CHECK(r.core->assigner.arpListNote(0) == 57);
+  }
+
+  // UNISON and SOLO under Hold: the list follows R-A3's rules for the voice lists (D-130).
+  using Notes = std::vector<int>;
+  struct Setup {
+    const char* name;
+    int assign, keyMode;
+    Notes keys;  // fills every slot; not in pitch order, so the order played is the key-down order
+  };
+  const Setup setups[] = {
+      {"UNISON, SPLIT", AM_UNISON, KM_SPLIT, {52, 48, 55, 50}},
+      {"UNISON, DUAL", AM_UNISON, KM_DUAL, {52, 48, 55, 50}},
+      {"UNISON, WHOLE", AM_UNISON, KM_WHOLE, {52, 48, 55, 50, 57, 45, 53, 47}},
+      {"SOLO, SPLIT", AM_SOLO, KM_SPLIT, {52, 48, 55, 50}},
+      {"SOLO, DUAL", AM_SOLO, KM_DUAL, {52, 48, 55, 50}},
+      {"SOLO, WHOLE", AM_SOLO, KM_WHOLE, {52, 48, 55, 50, 57, 45, 53, 47}},
+  };
+  // Arpeggio UP over one octave with Hold on and the first n keys down.
+  auto start = [](Rig& r, const Setup& u, size_t n) {
+    r.cmdPerf(PerfId::KeyMode, u.keyMode);
+    arpOn(r, ARP_UP, 1);
+    r.cmdPerf(PerfId::Assign, u.assign);
+    r.cmdPerf(PerfId::HoldLower, 1);
+    for (size_t i = 0; i < n; ++i) r.key(u.keys[i]);
+    settle(r);
+  };
+  auto list = [](Rig& r) {
+    Notes l;
+    for (int i = 0; i < r.core->assigner.arpListLength(); ++i) l.push_back(r.core->assigner.arpListNote(i));
+    return l;
+  };
+  // Two cycles as played are the list in its order, each note once per cycle.
+  auto plays = [](Rig& r, const Notes& want) {
+    return isRotationOf(steps(r, 2 * static_cast<int>(want.size())), want);
+  };
+
+  for (const Setup& u : setups) {
+    const size_t N = u.keys.size();
+    DYNAMIC_SECTION(u.name << " under Hold: a list key pressed again keeps its one place") {
+      Rig r(48000.0);
+      r.core->model.settings.velocityToVca = true;
+      start(r, u, 3);
+      const Notes want(u.keys.begin(), u.keys.begin() + 3);
+      REQUIRE(list(r) == want);
+      r.keyOff(want[0]);
+      settle(r);
+      REQUIRE(steps(r, 3).size() == 3);
+      while (r.core->assigner.lastArpKn() != want[0] - 36) steps(r, 1);
+      r.key(want[0], 20);  // pressed again while its own step plays, softer
+      settle(r);
+      CHECK(list(r) == want);  // no second entry
+      // The cycle goes on where it was: the second note is next, and no note comes twice.
+      CHECK(steps(r, 6) == Notes{want[1], want[2], want[0], want[1], want[2], want[0]});
+      // The step of the key pressed again has its new velocity; the others keep theirs.
+      REQUIRE(!r.gated().empty());
+      CHECK(r.eng->voices[r.gated()[0]].vel == Catch::Approx(Engine::velocityGain(20, true)));
+      steps(r, 1);
+      REQUIRE(!r.gated().empty());
+      CHECK(r.eng->voices[r.gated()[0]].vel == Catch::Approx(Engine::velocityGain(100, true)));
+      // Its key is down again: the end of Hold leaves it in its place, and no copy of it.
+      r.cmdPerf(PerfId::HoldLower, 0);
+      settle(r);
+      CHECK(list(r) == want);
+      r.keyOff(want[0]);
+      settle(r);
+      CHECK(list(r) == Notes{want[1], want[2]});
+      CHECK(plays(r, {want[1], want[2]}));
+    }
+    DYNAMIC_SECTION(u.name << " under Hold, full list: a list key pressed again takes its own place") {
+      Rig r(48000.0);
+      start(r, u, N);
+      REQUIRE(list(r) == u.keys);
+      r.keyOff(u.keys[0]);  // went up longest ago, but the key pressed again is keys[1]
+      settle(r);
+      r.keyOff(u.keys[1]);
+      settle(r);
+      r.key(u.keys[1]);
+      settle(r);
+      CHECK(list(r) == u.keys);
+      CHECK(plays(r, u.keys));
+      // keys[1] is down in its own place, not waiting: only keys[0] leaves with Hold.
+      r.cmdPerf(PerfId::HoldLower, 0);
+      settle(r);
+      const Notes left(u.keys.begin() + 1, u.keys.end());
+      CHECK(list(r) == left);
+      CHECK(plays(r, left));
+    }
+    DYNAMIC_SECTION(u.name << " under Hold, full list: a new key takes the place that went up longest ago") {
+      Rig r(48000.0);
+      start(r, u, N);
+      REQUIRE(list(r) == u.keys);
+      r.keyOff(u.keys[2]);
+      settle(r);
+      r.keyOff(u.keys[0]);
+      settle(r);
+      CHECK(list(r) == u.keys);
+      while (r.core->assigner.lastArpKn() != u.keys[1] - 36) steps(r, 1);
+      Notes want = u.keys;
+      r.key(58);  // keys[2] went up first
+      settle(r);
+      want[2] = 58;
+      CHECK(list(r) == want);
+      CHECK(steps(r, 1) == Notes{58});  // the cycle goes on: the third place is next
+      CHECK(plays(r, want));
+      r.key(56);  // then keys[0]
+      settle(r);
+      want[0] = 56;
+      CHECK(list(r) == want);
+      CHECK(plays(r, want));
+      // A key that lost its place is a new key: it takes the next place that goes up.
+      r.keyOff(u.keys[3]);
+      settle(r);
+      r.key(u.keys[0]);
+      settle(r);
+      want[3] = u.keys[0];
+      CHECK(list(r) == want);
+      CHECK(plays(r, want));
+    }
+    DYNAMIC_SECTION(u.name << " under Hold, full list: keys wait only while every list key is down") {
+      Rig r(48000.0);
+      start(r, u, N);
+      for (int n : {58, 56, 54}) r.key(n);
+      settle(r);
+      CHECK(list(r) == u.keys);  // every list key is down: they wait
+      CHECK(plays(r, u.keys));
+      r.keyOff(54);  // a waiting key's key-up only removes it
+      settle(r);
+      Notes want = u.keys;
+      r.keyOff(u.keys[2]);  // the lowest waiting key takes the place at once
+      settle(r);
+      want[2] = 56;
+      CHECK(list(r) == want);
+      CHECK(plays(r, want));
+      r.keyOff(u.keys[0]);
+      settle(r);
+      want[0] = 58;
+      CHECK(list(r) == want);
+      CHECK(plays(r, want));
+      r.keyOff(u.keys[1]);  // nothing waits any more: the note is held
+      settle(r);
+      CHECK(list(r) == want);
+      CHECK(plays(r, want));
+    }
+    DYNAMIC_SECTION(u.name << " under Hold: the first key after all keys are up replaces the list") {
+      Rig r(48000.0);
+      start(r, u, N);
+      for (int n : u.keys) r.keyOff(n);
+      settle(r);
+      CHECK(list(r) == u.keys);
+      CHECK(plays(r, u.keys));
+      r.key(58);
+      settle(r);
+      CHECK(list(r) == Notes{58});
+      CHECK(plays(r, {58}));
+      r.key(56);
+      settle(r);
+      CHECK(list(r) == Notes{58, 56});
+      CHECK(plays(r, {58, 56}));
+      // Also when that key is itself in the list.
+      r.keyOff(58);
+      r.keyOff(56);
+      settle(r);
+      r.key(56);
+      settle(r);
+      CHECK(list(r) == Notes{56});
+      CHECK(plays(r, {56}));
+    }
+    DYNAMIC_SECTION(u.name << " under Hold: the end of Hold leaves only the keys that are down") {
+      Rig r(48000.0);
+      start(r, u, N);
+      r.keyOff(u.keys[1]);
+      settle(r);
+      r.key(58);  // takes keys[1]'s place
+      settle(r);
+      r.keyOff(u.keys[2]);
+      settle(r);
+      r.cmdPerf(PerfId::HoldLower, 0);
+      settle(r);
+      Notes want = u.keys;
+      want[1] = 58;
+      want.erase(want.begin() + 2);
+      CHECK(list(r) == want);
+      CHECK(plays(r, want));
+    }
   }
 }

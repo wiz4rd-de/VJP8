@@ -2,6 +2,12 @@
 
 What each VSX-8 release (called VJP8 up to 0.2.1) offers and what changed from one release to the next. Every release is a pull request from `develop` into `main`, a `v<version>` tag and a GitHub release with the desktop and web packages. `REPORT.md` has the details of every step, and `DECISIONS.md` gives the reasons (the D-numbers below).
 
+## 0.2.3 (unreleased)
+
+### Changed
+
+- **Arpeggio with HOLD in UNISON and SOLO:** the held pattern now follows the same rules as held notes without the arpeggio. When the pattern is full (8 notes in WHOLE, 4 in SPLIT and DUAL), a key you press takes the place of the note whose key you lifted first; before, it stayed silent until all the other keys were up or HOLD ended. Pressing a key of the pattern again, while another one is down, keeps its place; before, the note was added a second time. POLY 1 and POLY 2 are unchanged. (#183, D-130)
+
 ## 0.2.2 (December 21, 2026)
 
 **VSX-8.** The synth's new name and a front panel modelled on the original instrument. The sound is unchanged. Spec v1.8.
