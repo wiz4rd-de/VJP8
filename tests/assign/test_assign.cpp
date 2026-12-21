@@ -596,6 +596,37 @@ TEST_CASE("AC-A2.4 SOLO", "[assign][A2]") {
     CHECK(r.eng->voices[0].kn == 24);
     CHECK(r.eng->voices[0].vel == Catch::Approx(Engine::velocityGain(127, true)));
   }
+  SECTION("the key it goes to brings its velocity (R-E9), SPLIT, Lower pool") {
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::Assign, AM_SOLO);
+    r.cmdPerf(PerfId::KeyMode, KM_SPLIT);
+    r.cmdPerf(PerfId::SplitPoint, 70);  // every key in the Lower pool
+    r.core->model.settings.velocityToVca = true;
+    r.key(60, 127);
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{4});
+    CHECK(r.eng->voices[4].kn == 24);
+    CHECK(r.eng->voices[4].vel == Catch::Approx(Engine::velocityGain(127, true)));
+    r.key(65, 50);
+    r.render(1);
+    CHECK(r.eng->voices[4].kn == 24);
+    CHECK(r.eng->voices[4].vel == Catch::Approx(Engine::velocityGain(127, true)));
+    r.key(55, 20);
+    r.render(1);
+    CHECK(r.eng->voices[4].kn == 19);
+    CHECK(r.eng->voices[4].vel == Catch::Approx(Engine::velocityGain(20, true)));
+    r.keyOff(55);
+    r.render(1);
+    CHECK(r.eng->voices[4].kn == 24);
+    CHECK(r.eng->voices[4].vel == Catch::Approx(Engine::velocityGain(127, true)));
+    r.keyOff(65);
+    r.render(1);
+    CHECK(r.eng->voices[4].kn == 24);
+    CHECK(r.eng->voices[4].vel == Catch::Approx(Engine::velocityGain(127, true)));
+    r.keyOff(60);
+    r.render(1);
+    CHECK(r.gated().empty());
+  }
   SECTION("Hold (R-A3)") {
     Rig r(48000.0);
     r.cmdPerf(PerfId::Assign, AM_SOLO);
