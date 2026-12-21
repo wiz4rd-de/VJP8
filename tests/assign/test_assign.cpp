@@ -596,6 +596,37 @@ TEST_CASE("AC-A2.4 SOLO", "[assign][A2]") {
     CHECK(r.eng->voices[0].kn == 24);
     CHECK(r.eng->voices[0].vel == Catch::Approx(Engine::velocityGain(127, true)));
   }
+  SECTION("the key it goes to brings its velocity (R-E9), SPLIT, Lower pool") {
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::Assign, AM_SOLO);
+    r.cmdPerf(PerfId::KeyMode, KM_SPLIT);
+    r.cmdPerf(PerfId::SplitPoint, 70);  // every key in the Lower pool
+    r.core->model.settings.velocityToVca = true;
+    r.key(60, 127);
+    r.render(1);
+    CHECK(r.gated() == std::vector<int>{4});
+    CHECK(r.eng->voices[4].kn == 24);
+    CHECK(r.eng->voices[4].vel == Catch::Approx(Engine::velocityGain(127, true)));
+    r.key(65, 50);
+    r.render(1);
+    CHECK(r.eng->voices[4].kn == 24);
+    CHECK(r.eng->voices[4].vel == Catch::Approx(Engine::velocityGain(127, true)));
+    r.key(55, 20);
+    r.render(1);
+    CHECK(r.eng->voices[4].kn == 19);
+    CHECK(r.eng->voices[4].vel == Catch::Approx(Engine::velocityGain(20, true)));
+    r.keyOff(55);
+    r.render(1);
+    CHECK(r.eng->voices[4].kn == 24);
+    CHECK(r.eng->voices[4].vel == Catch::Approx(Engine::velocityGain(127, true)));
+    r.keyOff(65);
+    r.render(1);
+    CHECK(r.eng->voices[4].kn == 24);
+    CHECK(r.eng->voices[4].vel == Catch::Approx(Engine::velocityGain(127, true)));
+    r.keyOff(60);
+    r.render(1);
+    CHECK(r.gated().empty());
+  }
   SECTION("Hold (R-A3)") {
     Rig r(48000.0);
     r.cmdPerf(PerfId::Assign, AM_SOLO);
@@ -1172,6 +1203,46 @@ TEST_CASE("AC-A4.2 arpeggio clocks", "[assign][A4]") {
     r.keyOff(64);
     r.render(1);
     CHECK(r.gated().empty());
+  }
+  SECTION("the voice turn starts again at the highest voice (R-A4)") {
+    const std::pair<const char*, std::function<void(Rig&)>> restarts[] = {
+        {"all keys released", [](Rig& r) { r.keyOff(60); }},
+        {"assign-mode change", [](Rig& r) { r.cmdPerf(PerfId::Assign, AM_POLY1); }},
+        {"arpeggio turned off and on",
+         [](Rig& r) {
+           r.cmdPerf(PerfId::ArpMode, ARP_OFF);
+           settle(r);
+           r.cmdPerf(PerfId::ArpMode, ARP_UP);
+         }},
+        // Back to WHOLE, so that the same pool plays before and after.
+        {"key mode WHOLE, SPLIT, WHOLE",
+         [](Rig& r) {
+           r.cmdPerf(PerfId::KeyMode, KM_SPLIT);
+           settle(r);
+           r.cmdPerf(PerfId::KeyMode, KM_WHOLE);
+         }},
+        {"CC123", [](Rig& r) { r.midi({0xB0, 123, 0}); }},
+    };
+    for (const auto& [name, restart] : restarts) {
+      INFO(name);
+      Rig r(48000.0);
+      arpOn(r, ARP_UP, 1);
+      r.key(60);
+      // Voices 8, 7, 6: a turn that went on would play voice 5 next.
+      for (int v : {7, 6, 5}) {
+        REQUIRE(steps(r, 1).size() == 1);
+        REQUIRE(r.gated() == std::vector<int>{v});
+      }
+      restart(r);
+      settle(r);
+      CHECK(r.core->assigner.arpListLength() == 0);
+      CHECK(r.gated().empty());
+      r.key(64);  // a new key-down: key 60 is up, or stale (F-8)
+      for (int v : {7, 6}) {
+        CHECK(steps(r, 1) == std::vector<int>{64});
+        CHECK(r.gated() == std::vector<int>{v});
+      }
+    }
   }
 }
 

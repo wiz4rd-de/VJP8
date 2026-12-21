@@ -15,7 +15,7 @@ How to play and program it: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 - **Deterministic:** the same input renders bit-identically on every platform and in WebAssembly.
 - **Offline:** no network access, accounts or telemetry.
 
-The engine is a circuit model, not a clone of one particular unit or a bit-exact emulation. It is "exact where Roland is exact, parametric where the record is soft": every engine constant is tagged with its provenance (service notes, owner's manual, schematics, or decided). Every decided constant is one named value in `core/jp/constants.h`, so a later measurement on hardware can replace it without touching logic (SPEC §15.4).
+The engine is a circuit model, not a clone of one particular unit or a bit-exact emulation. It is "exact where Roland is exact, parametric where the record is soft": every engine constant is tagged with its provenance (service notes, owner's manual, schematics, firmware, or decided). Every decided constant is one named value in `core/jp/constants.h`, so a later measurement on hardware can replace it without touching logic (SPEC §15.4).
 
 VSX-8 ships its own default bank of seven original patches. It does not ship Roland's factory patches.
 
@@ -153,7 +153,7 @@ CI (SPEC §15.1) packages the builds with `tools/ci/package_desktop.sh <build di
 
 | File | Purpose |
 | --- | --- |
-| [`SPEC.md`](SPEC.md) | The product spec (v1.4) and single source of truth |
+| [`SPEC.md`](SPEC.md) | The product spec and single source of truth |
 | [`KICKOFF.md`](KICKOFF.md) | The prompt for the autonomous build: how to work, the definition of done, the final report |
 | [`.claude/`](.claude) | Claude Code setup for the build: Claude Opus 5.5 at `high` effort, plus two Claude Fable 5.2 agents that review each slice against the spec and take over stuck slices |
 

@@ -13,7 +13,7 @@ You own this slice's code and its design. Restructure it where the current struc
 
 These rules hold here as everywhere in the build:
 
-- SN, OM and SCH values and the §7 formulas are never changed to make a test pass. If a criterion cannot pass with them, retune the D constant involved by the smallest change that passes, and record the old value, new value and reason in DECISIONS.md and `constants.h`.
+- SN, OM, SCH and FW values and the §7 formulas are never changed to make a test pass. If a criterion cannot pass with them, retune the D constant involved by the smallest change that passes, and record the old value, new value and reason in DECISIONS.md and `constants.h`.
 - A test changes only when it does not match its §13 criterion. Then change it to match the criterion, never to fit the code, and record the change in DECISIONS.md.
 - The full local suite must be green at the end, not only the slice's tests. Verify with the local gates. Do not rely on CI or wait for it.
 - Commit on the given branch. Do not merge, push to `develop` or `main`, or open pull requests: the main session does that.
