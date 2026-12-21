@@ -96,7 +96,9 @@ class Assigner {
     bool occupied = false;
     bool down = false;     // the slot's key is down; an occupied slot whose key is up is held
     bool used = false;     // ever occupied since the list was cleared (POLY 1 step 1)
-    uint64_t upSeq = 0;    // when the slot's key went up (POLY 1 release queue); 0 = never
+    // When the slot's key went up; 0 = never. The smallest is taken first: the POLY 1 release queue,
+    // and a full list in UNISON and SOLO under Hold (R-A3, R-A4).
+    uint64_t upSeq = 0;
   };
   struct Pool {
     int first = 0;
@@ -155,7 +157,8 @@ class Assigner {
   void clearPool(Pool& p);
   void makeStale(uint8_t poolMask, bool arpKeys);
 
-  // Arpeggio. arpKeyDown() returns false when no slot is free: the key waits (arpTakeWaiting()).
+  // Arpeggio. arpKeyDown() returns false when every slot's key is down: the key waits
+  // (arpTakeWaiting()).
   bool arpKeyDown(KeyRef key, int note, int vel, bool waiting = false);
   void arpKeyUp(KeyRef key);
   void arpTakeWaiting();

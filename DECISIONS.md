@@ -531,7 +531,7 @@ FW 1239 sizes UNISON to the smallest power of two covering the keys down (capped
 
 FW 1606 and 15E4 play the arpeggio pool's voice slots, highest first. The list now has N slots (8 in WHOLE, 4 in SPLIT and DUAL), filled by the assign mode's slot rule; a refill takes the released key's position; under Hold a new key replaces one held note (FW 12E7), not the whole list. Further keys wait (step 02).
 
-Slot rule per assign mode: POLY 2 the highest slot whose key is up, with the chord settle of D-104 over the slots; POLY 1 the release queue of D-103 over the slots (a slot that last held the same note, then the slot whose key went up longest ago). UNISON and SOLO keep the former list: key-down order, a key-up closes the gap, and under Hold the first key-down after all keys are up replaces the list, as R-A3 does for their voices. `kArpMaxNotes` is removed; N is the pool's voice count.
+Slot rule per assign mode: POLY 2 the highest slot whose key is up, with the chord settle of D-104 over the slots; POLY 1 the release queue of D-103 over the slots (a slot that last held the same note, then the slot whose key went up longest ago). UNISON and SOLO keep the former list: key-down order, a key-up closes the gap, and under Hold the first key-down after all keys are up replaces the list, as R-A3 does for their voices. `kArpMaxNotes` is removed; N is the pool's voice count. *Extended by D-130 (0.2.3): under Hold the UNISON and SOLO list also follows R-A3's re-press and full-list rules.*
 
 ## D-108 Arpeggio steps on the next voice in turn, full-step gate (R-A4, AC-A4.2, AC-A4.3)
 
@@ -585,7 +585,7 @@ The owner confirmed these readings of 0.2.0 as implemented (decision E on #158, 
 
 ## D-118 UNISON under Hold: a full list gives a held key's group to a new or waiting key (R-A3, AC-A3.2)
 
-Owner's decision A on #158 (Dec 9, 2026). With the list full under Hold, a key-down (new, or waiting when a list key goes up) takes the list place and group of the list key that went up longest ago, and that group retriggers from its level, as POLY takes a held voice. It waits only while every list key is down. The first key-down after all keys are up still replaces the list. The firmware review did not trace UNISON under Hold, so R-A3's UNISON and SOLO rules are D, not FW. The arpeggio's UNISON list (D-107) is unchanged. No golden render uses Hold.
+Owner's decision A on #158 (Dec 9, 2026). With the list full under Hold, a key-down (new, or waiting when a list key goes up) takes the list place and group of the list key that went up longest ago, and that group retriggers from its level, as POLY takes a held voice. It waits only while every list key is down. The first key-down after all keys are up still replaces the list. The firmware review did not trace UNISON under Hold, so R-A3's UNISON and SOLO rules are D, not FW. The arpeggio's UNISON list (D-107) is unchanged. No golden render uses Hold. *The sentence on the arpeggio's list is superseded by D-130 (0.2.3): the list follows this rule too, in UNISON and SOLO.*
 
 ## D-119 Under Hold, a re-pressed list key keeps its entry (R-A3, AC-A3.2)
 
@@ -637,3 +637,9 @@ Owner's decision on #185 (Dec 21, 2026). R-A4 says that the turn starts again at
 ## D-129 The UNISON group split stays a check on the original instrument (§15.4, R-A2)
 
 Owner's decision A on #186 (Dec 21, 2026). The §15.4 row "Assignment details" keeps UNISON as a check, and now says what to look for instead of "UNISON spread": three keys on 8 voices give 2 + 2 + 2 with two voices silent, as read from the firmware (FW 1239, 13B6; D-106). The split is FW, not D, so the preface rightly no longer lists it among the D details; it stays in §15.4 because the firmware was read by hand from a disassembly that was never run, and SOLO's priority (D-120) was such a misreading. An observation of the owner on the instrument would rank above the reading (D-115). Docs only; no behaviour change.
+
+## D-130 The arpeggio list in UNISON and SOLO follows R-A3 under Hold (R-A4, AC-A4.3)
+
+Owner's decision A on #183 (Dec 21, 2026). D-118 and D-119 changed only the voice lists, so with the arpeggio on in UNISON or SOLO a held list key pressed again got a second entry, and with the list full a new key waited until every list key was up or the hold ended. The arpeggio's list now follows the same rules: a list key pressed again while its key is up and another list key is down is set down again in its own place, with its new velocity; with the list full, a key-down of a key not in the list, new or waiting, takes the place of the list key that went up longest ago, and waits only while every list key is down. The first key-down after all keys are up still replaces the list, and that rule comes first.
+
+The full-list rule applies to SOLO too: its voice list has no limit, but the arpeggio's list holds N notes in both modes (D-107). A key that takes a place plays at that position; neither case changes the list's length, so the step counter goes on where it was. The step that is sounding is not cut short. POLY 1 and POLY 2 are unchanged. D, not FW: neither the manual nor the firmware fixes this list (D-117). No golden render uses the arpeggio with Hold.
