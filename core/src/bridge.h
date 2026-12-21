@@ -7,9 +7,9 @@
 #include <string>
 
 #include "src/snapshot.h"
-#include "vjp8/instrument.h"
+#include "vsx8/instrument.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 class ViewEncoder {
  public:
@@ -42,4 +42,4 @@ UiRequest handleUiMessage(Instrument& inst, const std::string& json);
 // text kind: "loaded", "malformed", "unreadable", "busy".
 std::string loadFileText(Instrument& inst, const std::string& fileName, const std::string& text, int requestId);
 
-}  // namespace vjp8
+}  // namespace vsx8

@@ -9,7 +9,7 @@
 
 #include "src/bridge.h"
 
-namespace vjp8plugin {
+namespace vsx8plugin {
 
 class Processor;
 
@@ -48,7 +48,7 @@ class Editor : public juce::AudioProcessorEditor, private juce::Timer {
   Processor& proc_;
   std::unique_ptr<juce::WebBrowserComponent> web_;
   std::unique_ptr<juce::Label> fallback_;
-  vjp8::ViewEncoder encoder_;
+  vsx8::ViewEncoder encoder_;
   bool complete_ = true;
   bool connected_ = false;  // the page has sent `connect`: views may be sent
   bool userResizing_ = false;
@@ -68,4 +68,4 @@ class Editor : public juce::AudioProcessorEditor, private juce::Timer {
   double refocusUntil_ = 0;  // after a file dialog: give the web view focus once the window has it
 };
 
-}  // namespace vjp8plugin
+}  // namespace vsx8plugin

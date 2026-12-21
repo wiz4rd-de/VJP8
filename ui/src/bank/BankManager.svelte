@@ -57,7 +57,7 @@
   }
   async function reportLoad(name: string, run: (h: any) => Promise<{ status: string; req: number }>) {
     const r = await run(host() as any);
-    if (r.status === 'malformed') showNotice(`Not a VJP8 file: ${shorten(name)}`);
+    if (r.status === 'malformed') showNotice(`Not a VSX-8 file: ${shorten(name)}`);
     else if (r.status === 'unreadable' || r.status === 'busy') showNotice(`Could not read ${shorten(name)}`);
     else pendingReq.set(r.req, (n) => showNotice(n === 1 ? 'Memory is protected.' : `Loaded ${shorten(name)}`));
   }
@@ -73,7 +73,7 @@
     const r = await h.openFile();
     if (r && typeof r === 'object') {
       const { name, status, req } = r as { name: string; status: string; req: number };
-      if (status === 'malformed') showNotice(`Not a VJP8 file: ${shorten(name)}`);
+      if (status === 'malformed') showNotice(`Not a VSX-8 file: ${shorten(name)}`);
       else if (status === 'unreadable') showNotice(`Could not read ${shorten(name)}`);
       else pendingReq.set(req, (n) => showNotice(n === 1 ? 'Memory is protected.' : `Loaded ${shorten(name)}`));
       return name;

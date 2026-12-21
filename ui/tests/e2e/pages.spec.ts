@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { MIDI_MOCK, MIDI_REJECT, api, control, start } from './helpers';
 
-const CARD = 'Click or press any key to start VJP8';
+const CARD = 'Click or press any key to start VSX-8';
 
 test('AC-SC2 before the gesture; without COOP/COEP; MIDI rejected', async ({ page, browser }) => {
   await page.goto('/');
@@ -12,9 +12,9 @@ test('AC-SC2 before the gesture; without COOP/COEP; MIDI rejected', async ({ pag
   for (let i = 0; i < 4; i++) await expect(page.locator(`[data-digit="${i}"]`)).toHaveAttribute('data-char', '');
   const ctx = await browser.newContext();
   const p2 = await ctx.newPage();
-  await p2.goto(`http://localhost:${Number(process.env.VJP8_PW_PORT ?? 5173) + 1}/`);
+  await p2.goto(`http://localhost:${Number(process.env.VSX8_PW_PORT ?? 5173) + 1}/`);
   await expect(p2.getByRole('alert')).toHaveText(
-    'VJP8 needs to be opened from http://localhost:5173 (cross-origin isolation is off).');
+    'VSX-8 needs to be opened from http://localhost:5173 (cross-origin isolation is off).');
   await ctx.close();
   const ctx3 = await browser.newContext();
   const p3 = await ctx3.newPage();
@@ -57,7 +57,7 @@ test('AC-F1.1 web: the dismissing key activates nothing', async ({ browser }) =>
     await page.keyboard.press(key);
     await expect(page.getByText(CARD)).toBeHidden();
     await page.waitForTimeout(400);
-    expect(await page.evaluate(() => (window as any).__vjp8Test.rmsDb()), key).toBeLessThan(-90);
+    expect(await page.evaluate(() => (window as any).__vsx8Test.rmsDb()), key).toBeLessThan(-90);
     const v = await api(page).view();
     expect(v.settings.keyboardPlay, key).toBe(1);
     expect(v.pedal, key).toBe(false);
@@ -80,7 +80,7 @@ test('F-1 web: the saved state behind the card; audio on the first gesture', asy
   await control(page, 'vcfFreq').focus();
   await page.keyboard.press('Shift+ArrowDown');
   await expect.poll(async () => (await api(page).view()).upper.b[10]).toBe(245);
-  await page.evaluate(() => (window as any).__vjp8Test.save());
+  await page.evaluate(() => (window as any).__vsx8Test.save());
   const shown = () => page.evaluate(() => ({
     res: document.querySelector('[data-control="vcfRes"]')!.getAttribute('aria-valuenow'),
     cutoff: document.querySelector('[data-control="vcfFreq"]')!.getAttribute('aria-valuenow'),
@@ -110,11 +110,11 @@ test('F-1 web: the saved state behind the card; audio on the first gesture', asy
   expect(behind.cutoff).toBe(before.cutoff);
   expect(behind.digits).toEqual(['', '', '', '']);
   expect(behind.lit).toBe(0);
-  expect(await page.evaluate(() => (window as any).__vjp8Test.audioBlocks())).toBe(0);
+  expect(await page.evaluate(() => (window as any).__vsx8Test.audioBlocks())).toBe(0);
   expect((await api(page).view()).perf.keyMode).toBe(1);
   await page.mouse.click(3, 3);
   await expect(page.getByText(CARD)).toBeHidden();
-  await expect.poll(() => page.evaluate(() => (window as any).__vjp8Test.audioBlocks())).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => (window as any).__vsx8Test.audioBlocks())).toBeGreaterThan(0);
   await expect.poll(async () => (await shown()).lit).toBeGreaterThan(0);
   expect((await shown()).digits.join('')).not.toBe('');
 });
@@ -133,7 +133,7 @@ test('AC-B2 the local web server, audio from a key and from Web MIDI', async ({ 
     await page.evaluate(() => (window as any).__midiMock.inject([0x90, 64, 100]));
     await expect.poll(() => api(page).rms(), { timeout: 3000 }).toBeGreaterThan(-60);
     await page.evaluate(() => (window as any).__midiMock.inject([0x80, 64, 0]));
-    // VJP8 never sends MIDI (AC-M2.1)
+    // VSX-8 never sends MIDI (AC-M2.1)
     expect(await page.evaluate(() => (window as any).__midiMock.sent.length)).toBe(0);
   }
 });
@@ -157,11 +157,11 @@ test('AC-SC3 the bundle has no raster images', async () => {
   }
 });
 
-// Writes a corrupt state from another page of the same origin, with no VJP8 page running to overwrite it.
+// Writes a corrupt state from another page of the same origin, with no VSX-8 page running to overwrite it.
 async function corruptState(page: Page) {
-  await page.goto('/vjp8.js');
+  await page.goto('/vsx8.js');
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
-    const req = indexedDB.open('vjp8', 1);
+    const req = indexedDB.open('vsx8', 1);
     req.onupgradeneeded = () => req.result.createObjectStore('state');
     req.onsuccess = () => {
       const tx = req.result.transaction('state', 'readwrite');
@@ -201,7 +201,7 @@ test('§8 web: a reload behind the card keeps the corrupt state; the next start 
   await corruptState(page);
   await page.goto('/');
   await expect(page.getByText(CARD)).toBeVisible();
-  await expect.poll(() => page.evaluate(() => !!(window as any).__vjp8Test?.view())).toBe(true);
+  await expect.poll(() => page.evaluate(() => !!(window as any).__vsx8Test?.view())).toBe(true);
   await page.waitForTimeout(1300);  // past the 1 s save timer
   await page.reload();               // visibilitychange, pagehide and beforeunload, no gesture
   await expect(page.getByText(CARD)).toBeVisible();
@@ -228,7 +228,7 @@ test('§8 web: with a hanging audio context start, rE still shows for 2 s once t
 test('F-1 web: wheel and file drops do nothing behind the card', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText(CARD)).toBeVisible();
-  await expect.poll(() => page.evaluate(() => !!(window as any).__vjp8Test?.view())).toBe(true);
+  await expect.poll(() => page.evaluate(() => !!(window as any).__vsx8Test?.view())).toBe(true);
   const v0 = await api(page).view();
   for (const id of ['vcfFreq', 'vcfSlope', 'vco1Range']) {
     const b = (await control(page, id).boundingBox())!;
@@ -239,7 +239,7 @@ test('F-1 web: wheel and file drops do nothing behind the card', async ({ page }
   }
   await page.evaluate(() => {
     const dt = new DataTransfer();
-    dt.items.add(new File(['x'], 'x.vjp8', { type: 'application/json' }));
+    dt.items.add(new File(['x'], 'x.vsx8', { type: 'application/json' }));
     window.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
     window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
   });

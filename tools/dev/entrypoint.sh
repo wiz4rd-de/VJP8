@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Entry point of the vjp8-u24 image: names the running uid, activates emsdk, starts Xvfb, runs the command.
+# Entry point of the vsx8-u24 image: names the running uid, activates emsdk, starts Xvfb, runs the command.
 set -euo pipefail
 
 # docker.sh runs the image as the host user's uid and gid; give them names (dev) if they have none.

@@ -4,7 +4,7 @@
 
 #include "src/core.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 namespace {
 constexpr double kMsgSec = 2.0;       // display message (§5.4)
@@ -313,4 +313,4 @@ void Core::loadModel(const Model& m, bool resetMessage) {
   if (resetMessage) showMessage(Msg::RE);
 }
 
-}  // namespace vjp8
+}  // namespace vsx8

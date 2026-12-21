@@ -5,9 +5,9 @@
 #include <cstdint>
 
 #include "src/model.h"
-#include "vjp8/instrument.h"
+#include "vsx8/instrument.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 uint32_t crc32(const uint8_t* data, size_t n);
 
@@ -26,4 +26,4 @@ enum class StateLoad {
 // state for Empty and Reset.
 StateLoad deserializeState(const StateBlob& blob, const Model& current, const Model& firstRun, Model& out);
 
-}  // namespace vjp8
+}  // namespace vsx8

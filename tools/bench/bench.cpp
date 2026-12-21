@@ -1,7 +1,7 @@
 // The §9.1 benchmark: WHOLE, UNISON, 8 voices of the bench patch (INIT with sync on, cross mod 128,
 // source mix 128, RES 128, VCO LFO mod 64), note 60 held, 2x oversampling, 48 kHz, 10 s; the median
 // of 5 runs as a fraction of real time, and microseconds per 128-sample block.
-// Usage: vjp8_bench [--enforce <max fraction>]
+// Usage: vsx8_bench [--enforce <max fraction>]
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -9,10 +9,10 @@
 #include <cstring>
 #include <vector>
 
-#include "vjp8/instrument.h"
-#include "vjp8/types.h"
+#include "vsx8/instrument.h"
+#include "vsx8/types.h"
 
-using namespace vjp8;
+using namespace vsx8;
 
 namespace {
 void cmd(Instrument& inst, CmdType t, int a, int b, int c, Source src = Source::Host) {
@@ -63,7 +63,7 @@ int main(int argc, char** argv) {
   std::sort(sorted.begin(), sorted.end());
   const double median = sorted[2];
   const double usPerBlock = median * 128.0 / 48000.0 * 1e6;
-  std::printf("AC-N1.1 VJP8 benchmark (WHOLE, UNISON, 8 voices, 2x, 48 kHz, 10 s), 5 runs:");
+  std::printf("AC-N1.1 VSX-8 benchmark (WHOLE, UNISON, 8 voices, 2x, 48 kHz, 10 s), 5 runs:");
   for (double r : runs) std::printf(" %.2f%%", r * 100.0);
   std::printf("\nmedian: %.2f%% of real time, %.1f us per 128-sample block\n", median * 100.0, usPerBlock);
   if (limit > 0.0 && median >= limit) {

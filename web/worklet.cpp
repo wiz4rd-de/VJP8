@@ -17,9 +17,9 @@
 #include "files/names.h"
 #include "src/bridge.h"
 #include "src/snapshot.h"
-#include "vjp8/instrument.h"
+#include "vsx8/instrument.h"
 
-using namespace vjp8;
+using namespace vsx8;
 
 namespace {
 std::unique_ptr<Instrument> g_inst;
@@ -58,13 +58,13 @@ bool process(int, const AudioSampleFrame*, int numOutputs, AudioSampleFrame* out
   return true;
 }
 
-EM_JS(void, vjp8_node_ready, (int node, int ok), {
-  if (Module.onVjp8Node) Module.onVjp8Node(ok ? emscriptenGetAudioObject(node) : null);
+EM_JS(void, vsx8_node_ready, (int node, int ok), {
+  if (Module.onVsx8Node) Module.onVsx8Node(ok ? emscriptenGetAudioObject(node) : null);
 });
 
 void processorCreated(EMSCRIPTEN_WEBAUDIO_T ctx, bool ok, void*) {
   if (!ok) {
-    vjp8_node_ready(0, 0);
+    vsx8_node_ready(0, 0);
     return;
   }
   int channels[1] = {2};
@@ -72,17 +72,17 @@ void processorCreated(EMSCRIPTEN_WEBAUDIO_T ctx, bool ok, void*) {
   o.numberOfInputs = 0;
   o.numberOfOutputs = 1;
   o.outputChannelCounts = channels;
-  const EMSCRIPTEN_WEBAUDIO_T node = emscripten_create_wasm_audio_worklet_node(ctx, "vjp8", &o, process, nullptr);
-  vjp8_node_ready(node, 1);
+  const EMSCRIPTEN_WEBAUDIO_T node = emscripten_create_wasm_audio_worklet_node(ctx, "vsx8", &o, process, nullptr);
+  vsx8_node_ready(node, 1);
 }
 
 void workletStarted(EMSCRIPTEN_WEBAUDIO_T ctx, bool ok, void*) {
   if (!ok) {
-    vjp8_node_ready(0, 0);
+    vsx8_node_ready(0, 0);
     return;
   }
   WebAudioWorkletProcessorCreateOptions o{};
-  o.name = "vjp8";
+  o.name = "vsx8";
   emscripten_create_wasm_audio_worklet_processor_async(ctx, &o, processorCreated, nullptr);
 }
 
@@ -95,7 +95,7 @@ const char* reply(std::string s) {
 extern "C" {
 
 // Creates the instrument at the context's rate (48 kHz when no context could start).
-EMSCRIPTEN_KEEPALIVE void vjp8_init(double rate, int keyboardPlayDefault) {
+EMSCRIPTEN_KEEPALIVE void vsx8_init(double rate, int keyboardPlayDefault) {
   g_rate = rate;
   g_inst = std::make_unique<Instrument>(rate, 4096);
   g_inst->setKeyboardPlayDefault(keyboardPlayDefault != 0);
@@ -103,7 +103,7 @@ EMSCRIPTEN_KEEPALIVE void vjp8_init(double rate, int keyboardPlayDefault) {
 
 // Loads a state and renders one control step (output discarded), so the loaded state is applied
 // and the next view already shows it (R-S3: the page shows no value from before the load).
-EMSCRIPTEN_KEEPALIVE int vjp8_load_state(const uint8_t* data, int len) {
+EMSCRIPTEN_KEEPALIVE int vsx8_load_state(const uint8_t* data, int len) {
   if (!g_inst) return 0;
   g_blob.size = (len <= 0 || static_cast<size_t>(len) > kStateBlobMax) ? 0u : static_cast<uint32_t>(len);
   if (g_blob.size) std::memcpy(g_blob.data, data, g_blob.size);
@@ -112,20 +112,20 @@ EMSCRIPTEN_KEEPALIVE int vjp8_load_state(const uint8_t* data, int len) {
   return ok;
 }
 
-EMSCRIPTEN_KEEPALIVE const uint8_t* vjp8_save_state() {
+EMSCRIPTEN_KEEPALIVE const uint8_t* vsx8_save_state() {
   g_inst->saveState(g_blob);
   return g_blob.data;
 }
-EMSCRIPTEN_KEEPALIVE int vjp8_state_size() { return static_cast<int>(g_blob.size); }
+EMSCRIPTEN_KEEPALIVE int vsx8_state_size() { return static_cast<int>(g_blob.size); }
 
-EMSCRIPTEN_KEEPALIVE int vjp8_model_gen() {
+EMSCRIPTEN_KEEPALIVE int vsx8_model_gen() {
   Snapshot s;
   g_inst->snapshot(s);
   return static_cast<int>(s.modelGen);
 }
 
 // A UI message (src/bridge.h); returns a JSON reply for the page.
-EMSCRIPTEN_KEEPALIVE const char* vjp8_ui(const char* json) {
+EMSCRIPTEN_KEEPALIVE const char* vsx8_ui(const char* json) {
   const UiRequest r = handleUiMessage(*g_inst, json);
   switch (r.kind) {
     case UiRequest::LoadFile:
@@ -133,7 +133,7 @@ EMSCRIPTEN_KEEPALIVE const char* vjp8_ui(const char* json) {
     case UiRequest::ExportBank: {
       Snapshot s;
       g_inst->snapshot(s);
-      return reply("{\"t\":\"export\",\"name\":\"VJP8 bank.vjp8bank\",\"text\":" + jsonQuote(writeBankFile(s.model.bank)) +
+      return reply("{\"t\":\"export\",\"name\":\"VSX-8 bank.vsx8bank\",\"text\":" + jsonQuote(writeBankFile(s.model.bank)) +
                    "}");
     }
     case UiRequest::ExportPatch: {
@@ -141,7 +141,7 @@ EMSCRIPTEN_KEEPALIVE const char* vjp8_ui(const char* json) {
       g_inst->snapshot(s);
       const HalfBuffer& h = s.model.half[s.model.perf.panelMode == PM_UPPER ? kUpper : kLower];
       Slot slot{h.patch, h.name};
-      return reply("{\"t\":\"export\",\"name\":" + jsonQuote(patchExportName(h.name) + ".vjp8") +
+      return reply("{\"t\":\"export\",\"name\":" + jsonQuote(patchExportName(h.name) + ".vsx8") +
                    ",\"text\":" + jsonQuote(writePatchFile(slot)) + "}");
     }
     case UiRequest::Malformed: return reply("{\"t\":\"error\"}");
@@ -150,14 +150,14 @@ EMSCRIPTEN_KEEPALIVE const char* vjp8_ui(const char* json) {
 }
 
 // The view for the UI: complete, or the changes since the last call ("" when none).
-EMSCRIPTEN_KEEPALIVE const char* vjp8_view(int complete) {
+EMSCRIPTEN_KEEPALIVE const char* vsx8_view(int complete) {
   Snapshot s;
   g_inst->snapshot(s);
   return reply(g_view.encode(s, complete != 0));
 }
 
 // Events for the page: bank-manager notices.
-EMSCRIPTEN_KEEPALIVE const char* vjp8_events() {
+EMSCRIPTEN_KEEPALIVE const char* vsx8_events() {
   std::string out = "[";
   Event e;
   bool first = true;
@@ -170,13 +170,13 @@ EMSCRIPTEN_KEEPALIVE const char* vjp8_events() {
 }
 
 // Starts audio on a context registered with emscriptenRegisterAudioObject.
-EMSCRIPTEN_KEEPALIVE void vjp8_start_audio(int ctx) {
+EMSCRIPTEN_KEEPALIVE void vsx8_start_audio(int ctx) {
   emscripten_start_wasm_audio_worklet_thread_async(ctx, g_workletStack, sizeof g_workletStack, workletStarted, nullptr);
 }
 
 // Called by the page every ~10 ms. When no audio callback has rendered for 50 ms, renders the
 // elapsed time itself and discards the output (§9.4 No audio running). Returns 1 when it rendered.
-EMSCRIPTEN_KEEPALIVE int vjp8_fallback_tick(double nowMs) {
+EMSCRIPTEN_KEEPALIVE int vsx8_fallback_tick(double nowMs) {
   if (!g_inst) return 0;
   const uint32_t blocks = g_audioBlocks.load(std::memory_order_relaxed);
   if (blocks != g_seenBlocks) {
@@ -205,6 +205,6 @@ EMSCRIPTEN_KEEPALIVE int vjp8_fallback_tick(double nowMs) {
   return rendered;
 }
 
-EMSCRIPTEN_KEEPALIVE int vjp8_audio_blocks() { return static_cast<int>(g_audioBlocks.load()); }
+EMSCRIPTEN_KEEPALIVE int vsx8_audio_blocks() { return static_cast<int>(g_audioBlocks.load()); }
 
 }  // extern "C"

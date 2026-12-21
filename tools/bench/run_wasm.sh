@@ -11,5 +11,5 @@ mkdir -p build-bench-wasm
 sources=$(find core/jp core/assign core/panel core/files core/src -name '*.cpp' | sort)
 # shellcheck disable=SC2086
 em++ -std=c++17 -O3 -msimd128 -ffp-contract=off -fno-fast-math -Icore/include -Icore $sources tools/bench/bench.cpp \
-  -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1 -o build-bench-wasm/vjp8_bench.js
-if [ "${1:-}" = "--enforce" ]; then node build-bench-wasm/vjp8_bench.js --enforce 0.60; else node build-bench-wasm/vjp8_bench.js; fi
+  -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1 -o build-bench-wasm/vsx8_bench.js
+if [ "${1:-}" = "--enforce" ]; then node build-bench-wasm/vsx8_bench.js --enforce 0.60; else node build-bench-wasm/vsx8_bench.js; fi

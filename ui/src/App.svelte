@@ -243,9 +243,9 @@
   }
 
   const failureText: Record<string, string> = {
-    isolation: 'VJP8 needs to be opened from http://localhost:5173 (cross-origin isolation is off).',
-    worklet: 'VJP8 needs a browser with AudioWorklet support (current Chrome, Edge or Safari 17+).',
-    wasm: 'VJP8 could not load its engine (vjp8.wasm). Build it with web/build.sh and reload the page.',
+    isolation: 'VSX-8 needs to be opened from http://localhost:5173 (cross-origin isolation is off).',
+    worklet: 'VSX-8 needs a browser with AudioWorklet support (current Chrome, Edge or Safari 17+).',
+    wasm: 'VSX-8 could not load its engine (vsx8.wasm). Build it with web/build.sh and reload the page.',
   };
 </script>
 
@@ -278,7 +278,7 @@
     {/if}
   </div>
   {#if !store.started && !desktop}
-    <div class="card" role="dialog" aria-label="Start">Click or press any key to start VJP8</div>
+    <div class="card" role="dialog" aria-label="Start">Click or press any key to start VSX-8</div>
   {/if}
   {#if webState.noAudio}
     <div class="banner" role="status">No audio output available.</div>

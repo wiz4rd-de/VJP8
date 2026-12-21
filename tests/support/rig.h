@@ -8,18 +8,18 @@
 
 #include "jp/engine.h"
 #include "src/core.h"
-#include "vjp8/instrument.h"
+#include "vsx8/instrument.h"
 
 namespace tst {
 
 struct Rig {
   explicit Rig(double fs = 96000.0, int oversample = 2, int variation = 0);
 
-  vjp8::Patch& patch(int half) { return core->model.half[half].patch; }
+  vsx8::Patch& patch(int half) { return core->model.half[half].patch; }
   // Sets a byte or switch field in both edit buffers.
   void setB(int field, int v);
   void setW(int field, int v);
-  void setPerf(vjp8::PerfId id, int v);
+  void setPerf(vsx8::PerfId id, int v);
   // Re-runs prepare() so settings and deviations take effect from a fresh start.
   void reprepare();
 
@@ -37,8 +37,8 @@ struct Rig {
   void key(int note, int vel = 100, uint16_t src = 0xFF00);
   void keyOff(int note, uint16_t src = 0xFF00);
   void midi(std::initializer_list<uint8_t> bytes);
-  void cmd(const vjp8::Command& c);
-  void cmdPerf(vjp8::PerfId id, int v);
+  void cmd(const vsx8::Command& c);
+  void cmdPerf(vsx8::PerfId id, int v);
   // Front panel.
   void btn(int button, bool shift = false);
   void panelField(int field, int value);  // a synthesizer control moved on the panel
@@ -58,9 +58,9 @@ struct Rig {
 
   double fs;
   double osRate() const { return eng->osRate(); }
-  std::unique_ptr<vjp8::Instrument> inst;
-  vjp8::Core* core;
-  vjp8::Engine* eng;
+  std::unique_ptr<vsx8::Instrument> inst;
+  vsx8::Core* core;
+  vsx8::Engine* eng;
 };
 
 }  // namespace tst

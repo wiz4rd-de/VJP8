@@ -9,7 +9,7 @@
 #include "jp/mathfn.h"
 #include "support/rig.h"
 
-using namespace vjp8;
+using namespace vsx8;
 using namespace tst;
 
 namespace {

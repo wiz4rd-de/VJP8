@@ -3,12 +3,12 @@
 
 #include <string>
 
-#include "vjp8/types.h"
+#include "vsx8/types.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 constexpr size_t kMaxFileBytes = 1u << 20;  // a larger file is malformed (§4.6)
-constexpr int kFileVersion = 2;              // "vjp8" of the files written; version 1 is read and migrated (§4.6)
+constexpr int kFileVersion = 2;              // "vsx8" of the files written; version 1 is read and migrated (§4.6)
 
 // Version-1 files and state (§4.6, §4.7): a B6 equal to one of the 37 old snap bytes
 // round(s x 255/36) becomes the snap byte of the same step s under the firmware table (R-E3);
@@ -26,4 +26,4 @@ bool readBankFile(const std::string& text, Bank& out);
 std::string writePatchFile(const Slot& slot);
 std::string writeBankFile(const Bank& bank);
 
-}  // namespace vjp8
+}  // namespace vsx8

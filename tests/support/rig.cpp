@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-using namespace vjp8;
+using namespace vsx8;
 
 namespace tst {
 

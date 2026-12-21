@@ -1,8 +1,8 @@
-# VJP8 — Product Spec
+# VSX-8 — Product Spec
 
-Dec 9, 2026 · Marco Funk · v1.7
+Dec 20, 2026 · Marco Funk · v1.8
 
-This is the single source of truth for building VJP8. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
+This is the single source of truth for building VSX-8. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
 
 The spec is self-contained. The documents named in the preface and in §15.5 are provenance; none of them is needed, or available, during the build.
 
@@ -40,7 +40,7 @@ The engine is built "exact where Roland is exact, parametric where the record is
 **Corrections to `Jupiter-8 research notes.md`.** Four readings changed while writing this spec. Where the notes and this spec differ, this spec wins.
 
 1. **Key names.** The service notes name keys C0 (lowest) to C5 (highest). "A1 = 221 Hz, A3 = 884 Hz" are therefore MIDI 57 and 81 at 8′, and "C2" is middle C (MIDI 60).
-2. **Key CV span.** The 1–9 V key CV (key numbers 0–96) covers the 61 keys plus the three octaves of the footage ranges: the firmware adds the VCO-1 and VCO-2 range offsets (0–36 semitones) to the key number before the DAC (SN p.50; FW 060E). VJP8 adds them as a separate analog term instead (r in R-E4; D, a simplification). The pitch differs only in that computune's fitted slope does not reach that term, so neither a VCO's scale error S nor the share of τh that the two-point fit folds into the slope is corrected on it: at the default voice variation of 50 % (R-E14) up to ±2.0 cents at 2′ and ±1.0 cent at 16′ (±1.2 and ±0.6 of it from S), twice that at 100 %, none at 0 beyond one step of DAC rounding. Arpeggio transposition stays within the 61 keys (R-A4). Fine tune, master tune and all modulation are separate analog voltages summed at each VCO.
+2. **Key CV span.** The 1–9 V key CV (key numbers 0–96) covers the 61 keys plus the three octaves of the footage ranges: the firmware adds the VCO-1 and VCO-2 range offsets (0–36 semitones) to the key number before the DAC (SN p.50; FW 060E). VSX-8 adds them as a separate analog term instead (r in R-E4; D, a simplification). The pitch differs only in that computune's fitted slope does not reach that term, so neither a VCO's scale error S nor the share of τh that the two-point fit folds into the slope is corrected on it: at the default voice variation of 50 % (R-E14) up to ±2.0 cents at 2′ and ±1.0 cent at 16′ (±1.2 and ±0.6 of it from S), twice that at 100 %, none at 0 beyond one step of DAC rounding. Arpeggio transposition stays within the 61 keys (R-A4). Fine tune, master tune and all modulation are separate analog voltages summed at each VCO.
 3. **Resonance.** The original does not self-oscillate at RES 10. The calibration turns the resonance trimmer fully up (or uses a factory-only switch) to force oscillation, and a hardware replica of this filter states that the original did not self-oscillate. Gap 5 of the notes ("self-oscillation just at 10") is replaced by R-E8.
 4. **Cutoff range.** Only the span (8.97 octaves) and the tuning point (442 Hz at slider 4) are binding. The 50 Hz and 25 kHz scope readings were taken with trimmers and sliders moved for convenience and are not end points.
 
@@ -52,13 +52,15 @@ The engine is built "exact where Roland is exact, parametric where the record is
 
 **v1.7 (Dec 9, 2026).** The open points of the firmware pass (tracking issue #158). SOLO is low-note priority again, which the owner confirmed on the original instrument, and an observation of the owner on the instrument now ranks above a firmware reading. FW joins SN, OM and SCH in the precedence rules. Under Hold, UNISON gives a list key's group to a new or waiting key once that key is up, and a re-pressed list key keeps its entry. The VCO range offsets stay a separate analog term (R-E4), recorded as a simplification of correction 2. Stale rows and references of v1.6 are corrected (later steps of the same series).
 
+**v1.8 (Dec 20, 2026).** The product is renamed VSX-8, identifiers included (D-124): product and plugin name, wordmark, UI texts, the plugin IDs of §9.3, the file extensions `.vsx8` and `.vsx8bank`, the state blob's magic `VSX8`, the standalone's state folder (R-D2), the code identifiers and the build options. Hosts see a new plugin. The files' version key is `"vsx8"`. Files with the old extensions `.vjp8` and `.vjp8bank` or the old key `"vjp8"` (exported again with `"vsx8"`), and blobs with the old magic `VJP8` are still read, and the standalone and the web page take over VJP8's saved state when they have none of their own.
+
 Sources are listed in §15.5.
 
 ## 1. Overview
 
-VJP8 is an eight-voice virtual-analog polysynth that reproduces the sound and the front-panel workflow of the Roland Jupiter-8. One voice (two VCOs with sync and cross-modulation → mixer → HPF → VCF → VCA, two envelopes) is modelled from the service-note schematics and calibration targets. The instrument's two-half architecture is kept: the Upper and Lower halves each have four voices, their own LFO and noise source and their own patch, which gives the Dual, Split and Whole key modes.
+VSX-8 is an eight-voice virtual-analog polysynth that reproduces the sound and the front-panel workflow of the Roland Jupiter-8. One voice (two VCOs with sync and cross-modulation → mixer → HPF → VCF → VCA, two envelopes) is modelled from the service-note schematics and calibration targets. The instrument's two-half architecture is kept: the Upper and Lower halves each have four voices, their own LFO and noise source and their own patch, which gives the Dual, Split and Whole key modes.
 
-VJP8 runs in three builds, from one engine and one UI:
+VSX-8 runs in three builds, from one engine and one UI:
 
 - a standalone desktop app;
 - a VST3/AU instrument plugin;
@@ -66,7 +68,7 @@ VJP8 runs in three builds, from one engine and one UI:
 
 The core loop is: pick a patch or a patch preset → play it (MIDI, computer keyboard or DAW) → move controls on the panel → write the patch to one of 64 memories → load and save banks.
 
-What VJP8 does not try to be: a clone of one particular unit, or a bit-exact emulation. The engine is a circuit model whose constants come from Roland's documents; where those are silent, the constant is decided, named and listed for later measurement (§15.4).
+What VSX-8 does not try to be: a clone of one particular unit, or a bit-exact emulation. The engine is a circuit model whose constants come from Roland's documents; where those are silent, the constant is decided, named and listed for later measurement (§15.4).
 
 ## 2. Glossary
 
@@ -107,16 +109,16 @@ Every term below is used with exactly this meaning in the rest of the spec.
 | **Front panel** | The UI reproducing the hardware panel and performance box (§5). |
 | **Overlay** | The bank manager or Settings modal. |
 | **Display message** | A 2-second notice on the display (§5.4). |
-| **Core** | The C++ library `vjp8_core` that owns all synth and panel state (§9.4). |
+| **Core** | The C++ library `vsx8_core` that owns all synth and panel state (§9.4). |
 | **Engine thread** | The one thread that calls the core's `render()` and `midi()` at a given moment: the audio thread while audio runs, otherwise the wrapper's own thread (§9.4). |
 | **Host** | The DAW running the plugin. |
 | **SN / OM / SCH / D** | Provenance of a constant (preface). |
 
 ## 3. Actors & access
 
-- **One local user.** No accounts, no sign-in, no network features; VJP8 never makes a network request at runtime. The web build loads its files from localhost only.
+- **One local user.** No accounts, no sign-in, no network features; VSX-8 never makes a network request at runtime. The web build loads its files from localhost only.
 - **Host (plugin build).** Automates the host parameters (§4.8), saves and restores state per instance, and sends MIDI.
-- **External MIDI devices.** Send notes, pitch bend, controllers, program changes and clock. VJP8 transmits no MIDI (the hardware has none).
+- **External MIDI devices.** Send notes, pitch bend, controllers, program changes and clock. VSX-8 transmits no MIDI (the hardware has none).
 - **Several instances.** Plugin instances are independent. Two standalone processes or two browser tabs run independently and share saved state; the last writer wins.
 
 ## 4. Data model
@@ -160,7 +162,7 @@ A patch is 24 bytes plus 14 switch fields, in panel order from left to right. By
 | W12 | ENV-1 polarity | 0 normal, 1 inverted |
 | W13 | ENV-2 key follow | 0 off, 1 on |
 
-A switch field outside its range is read as 0. The hardware's panel pots are linear and are read, stored and sent to the voice at 8 bits. In VJP8 the byte is the slider's travel: byte/255 is the position x of R-E16, which turns it into the control voltage (the pot stage) and, for depths and levels, into a control current (the control stage). There is no firmware table between pot and voltage (FW 032F: every other pot byte goes to the voice unchanged), except for VCO-2 RANGE (B6), which follows the firmware table of R-E4 (FW 0418).
+A switch field outside its range is read as 0. The hardware's panel pots are linear and are read, stored and sent to the voice at 8 bits. In VSX-8 the byte is the slider's travel: byte/255 is the position x of R-E16, which turns it into the control voltage (the pot stage) and, for depths and levels, into a control current (the control stage). There is no firmware table between pot and voltage (FW 032F: every other pot byte goes to the voice unchanged), except for VCO-2 RANGE (B6), which follows the firmware table of R-E4 (FW 0418).
 
 ### 4.2 Patch preset
 
@@ -200,9 +202,9 @@ Performance settings are saved in state. Recalling a patch preset changes the ke
 
 ### 4.4 Bank, buffers and names
 
-- One bank always exists. On first run it is the VJP8 default bank (§15.3).
+- One bank always exists. On first run it is the VSX-8 default bank (§15.3).
 - Each half has an edit buffer, a current slot and its EDITED and Manual flags. On first run both halves are slot 1, CLEAN, not Manual.
-- **Names.** Each slot and each edit buffer carry a patch name of 0–12 characters (ASCII 0x20–0x7E), stored and written to files without trailing spaces. Names are a VJP8 addition. Every name entering VJP8 (typing, pasting, files) is normalised in this order: NFC; each character outside 0x20–0x7E becomes one `?`; truncate to 12 characters; remove trailing spaces. An empty name is allowed and shown blank.
+- **Names.** Each slot and each edit buffer carry a patch name of 0–12 characters (ASCII 0x20–0x7E), stored and written to files without trailing spaces. Names are a VSX-8 addition. Every name entering VSX-8 (typing, pasting, files) is normalised in this order: NFC; each character outside 0x20–0x7E becomes one `?`; truncate to 12 characters; remove trailing spaces. An empty name is allowed and shown blank.
   - Loading a slot into an edit buffer copies the slot's name. WRITE copies the edit buffer's name to the target slot. A bank-manager row drop copies the name with the patch.
   - Loading a patch file sets the edit-buffer name from the file.
   - Renaming a row in the bank manager changes that slot's name; every half whose current slot is that slot and which is not Manual takes the new name. Renaming is a write to the slot and is blocked by memory protect (F-7).
@@ -229,20 +231,20 @@ The Settings overlay shows these plus the split point, MIDI receive channel, omn
 
 | File | Content |
 | --- | --- |
-| `.vjp8` patch | JSON: `{"vjp8":2, "name", "bytes":[24], "switches":{…}}` with the 14 switch fields keyed lfo\_wave, mod\_dest, pwm\_mode, vco1\_range, vco1\_wave, sync, vco2\_mode, vco2\_wave, vcf\_slope, vcf\_env\_sel, vca\_lfo, env1\_kf, env1\_pol, env2\_kf (integer values as §4.1). |
-| `.vjp8bank` | JSON: `{"vjp8":2, "patches":[64 × patch], "presets":[8 × {"key_mode", "lower", "upper"}]}`, each patch as in a `.vjp8` file without the `"vjp8"` key; `key_mode` 0–2 as §4.3; `lower` and `upper` 1–64. |
+| `.vsx8` patch | JSON: `{"vsx8":2, "name", "bytes":[24], "switches":{…}}` with the 14 switch fields keyed lfo\_wave, mod\_dest, pwm\_mode, vco1\_range, vco1\_wave, sync, vco2\_mode, vco2\_wave, vcf\_slope, vcf\_env\_sel, vca\_lfo, env1\_kf, env1\_pol, env2\_kf (integer values as §4.1). |
+| `.vsx8bank` | JSON: `{"vsx8":2, "patches":[64 × patch], "presets":[8 × {"key_mode", "lower", "upper"}]}`, each patch as in a `.vsx8` file without the `"vsx8"` key; `key_mode` 0–2 as §4.3; `lower` and `upper` 1–64. |
 
-Files with `"vjp8": 1` are read, and each B6 equal to one of the 37 old snap bytes round(s × 255/36) is replaced by the new snap byte of the same s (R-E4); other B6 values are kept. Files are always written as version 2.
+Files with `"vsx8": 1` are read, and each B6 equal to one of the 37 old snap bytes round(s × 255/36) is replaced by the new snap byte of the same s (R-E4); other B6 values are kept. Files are always written as version 2.
 
-**Reading.** Accepted only with `"vjp8": 1` or `2`, all keys present, arrays of the exact length and integer values in range (bytes 0–255, switches 0–255 with the §4.1 reading for out-of-range values, slots 1–64, key mode 0–2); names are normalised (§4.4); unknown keys are ignored. Anything else, and any file over 1 MiB, is malformed: `Er` (§5.4) and the bank-manager notice.
+**Reading.** Accepted only with `"vsx8": 1` or `2`, all keys present, arrays of the exact length and integer values in range (bytes 0–255, switches 0–255 with the §4.1 reading for out-of-range values, slots 1–64, key mode 0–2); names are normalised (§4.4); unknown keys are ignored. Anything else, and any file over 1 MiB, is malformed: `Er` (§5.4) and the bank-manager notice.
 
-**Export names.** Bank: `VJP8 bank.vjp8bank`. Patch: the panel half's edit-buffer name with characters outside `A–Z a–z 0–9 - _ space` replaced by `_`; empty or only `_` → `patch`; a Windows reserved name (CON, PRN, AUX, NUL, COM1–9, LPT1–9, any case) gets `_` appended.
+**Export names.** Bank: `VSX-8 bank.vsx8bank`. Patch: the panel half's edit-buffer name with characters outside `A–Z a–z 0–9 - _ space` replaced by `_`; empty or only `_` → `patch`; a Windows reserved name (CON, PRN, AUX, NUL, COM1–9, LPT1–9, any case) gets `_` appended.
 
 ### 4.7 State
 
 State contains the bank, both edit buffers with their names, current slots and EDITED and Manual flags, the last recalled patch preset (or none), the performance settings (§4.3) and the §4.5 settings marked "state". Panel transients (display messages, WRITE armed, split learn, a pending first digit, held notes, Hold-sustained notes, the arpeggio note list) are not saved.
 
-The blob begins with the magic `"VJP8"` and a u16 version (2), and ends with a CRC32 (IEEE 802.3) of everything before it. The field layout is latitude (§14) and documented in `docs/STATE.md`. The version-1 fields form a prefix that later versions only append to; version 2 has the same fields, and a version-1 blob is read with the B6 migration of §4.6 (bank and both edit buffers). Newer version: load bank, buffers and performance settings, ignore the rest, no message. Bad magic, CRC, truncation or unknown older version: discard, first-run state, display message `rE`. Zero-length blob (a new plugin instance): first-run state, no message.
+The blob begins with the magic `"VSX8"` (`"VJP8"` is also read, from blobs written before the rename) and a u16 version (2), and ends with a CRC32 (IEEE 802.3) of everything before it. The field layout is latitude (§14) and documented in `docs/STATE.md`. The version-1 fields form a prefix that later versions only append to; version 2 has the same fields, and a version-1 blob is read with the B6 migration of §4.6 (bank and both edit buffers). Newer version: load bank, buffers and performance settings, ignore the rest, no message. Bad magic, CRC, truncation or unknown older version: discard, first-run state, display message `rE`. Zero-length blob (a new plugin instance): first-run state, no message.
 
 ### 4.8 Host parameters (plugin)
 
@@ -255,7 +257,7 @@ The blob begins with the magic `"VJP8"` and a u16 version (2), and ends with a C
 
 That is 38 + 38 + 22 = **98** host parameters, in the order of this table (Upper bytes, Upper switches, Lower bytes, Lower switches, performance). Display names: `Upper ` or `Lower ` followed by the §4.1 parameter name, with the envelope rows expanded (`Upper LFO rate`, `Lower VCF slope`, `Upper ENV-1 attack`). The performance parameters are named, in ID order: `Key mode`, `Assign mode`, `Hold Lower`, `Hold Upper`, `Arpeggio mode`, `Arpeggio range`, `Arpeggio rate`, `Arpeggio clock`, `Portamento time`, `Portamento mode`, `Bend VCO sensitivity`, `Bend VCF sensitivity`, `Bend VCO-1 switch`, `Bend VCO-2 switch`, `Bend VCF switch`, `LFO mod VCO sensitivity`, `LFO mod VCF sensitivity`, `LFO mod VCO switch`, `LFO mod VCF switch`, `LFO mod rise time`, `Balance`, `Master tune`.
 
-**Performance parameter types.** `AudioParameterInt` 0–255: `f_arp_rate`, `f_porta_time`, `f_bend_vco`, `f_bend_vcf`, `f_mod_vco`, `f_mod_vcf`, `f_mod_rise`, `f_balance`, `f_tune`. `AudioParameterChoice` for the other 13, including the two-state ones (`f_hold_lower`, `f_hold_upper` and the five bend and LFO-mod switches, each `OFF`, `ON`); `f_arp_mode` has the choices `OFF`, `UP`, `DOWN`, `U&D`, `RANDOM`, and `f_arp_range` the choices `1`–`4`. VJP8 uses no `AudioParameterBool`.
+**Performance parameter types.** `AudioParameterInt` 0–255: `f_arp_rate`, `f_porta_time`, `f_bend_vco`, `f_bend_vcf`, `f_mod_vco`, `f_mod_vcf`, `f_mod_rise`, `f_balance`, `f_tune`. `AudioParameterChoice` for the other 13, including the two-state ones (`f_hold_lower`, `f_hold_upper` and the five bend and LFO-mod switches, each `OFF`, `ON`); `f_arp_mode` has the choices `OFF`, `UP`, `DOWN`, `U&D`, `RANDOM`, and `f_arp_range` the choices `1`–`4`. VSX-8 uses no `AudioParameterBool`.
 
 Value strings follow R-P4 and R-P5 and are the value v alone, without the legend or the tooltip's engine value: bytes as 0.0–10.0 (`v/25.5`, one decimal) except VCO-2 range (`-12`…`+24` semitones), VCO-2 fine and master tune (cents, one decimal, signed) and balance (`L ‹n› %`, `CENTER`, `U ‹n› %` as R-P4). Choices use the value names of §4.1 and §4.3 in upper case (`SINE`, `SAW`, `SQUARE`, `RANDOM`; `VCO-1`, `BOTH`, `VCO-2`; `LFO`, `MANUAL`, `ENV-1`; `TRIANGLE`, `PULSE`, `NOISE`; `NORMAL`, `LOW FREQ`, `INVERTED`; `SOLO`, `UNISON`, `POLY 1`, `POLY 2`; `DUAL`, `SPLIT`, `WHOLE`; `UP`, `DOWN`, `U&D`; `INT`, `EXT`; `UPPER ONLY`), with these exceptions: ranges `16'`, `8'`, `4'`, `2'`; slope `-12 dB`, `-24 dB`; two-state fields `OFF`, `ON`; VCA LFO mod `0`–`3`; arpeggio range `1`–`4`. The `u_` and `l_` parameters write the Upper and Lower edit buffer whatever the panel mode; in WHOLE the `l_` parameters have no audible effect. A host write of an unchanged value has no effect. Split point, panel mode, master volume, MIDI channel, omni, memory protect, names, the bank and the §4.5 settings live only in state.
 
@@ -309,7 +311,7 @@ Three rows. Boxes are (x, y, w, h); inside each box the controls appear in the o
 | Section | x, w | Contents |
 | --- | --- | --- |
 | Performance box | 20, 620 | switches VCO-1 BEND, VCO-2 BEND, VCF BEND, VCO MOD, VCF MOD (each OFF / ON); sliders BEND VCO, BEND VCF, LFO MOD VCO, LFO MOD VCF; LFO MOD RISE TIME knob; LFO MODULATION pad; PORTAMENTO knob; switch UPPER ONLY / OFF / ON; BENDER lever |
-| (right) | 1500, 300 | text buttons BANK and SETTINGS; wordmark `VJP8` |
+| (right) | 1500, 300 | text buttons BANK and SETTINGS; wordmark `VSX-8` |
 
 The row between the two boxes (x 640–1500) is plain panel: there is no on-screen keyboard (§12).
 
@@ -381,9 +383,9 @@ A new message replaces the current one and restarts its 2 s. Any panel input dis
 - **Preset list:** 8 rows A–H: key mode, Lower slot, Upper slot with both names (`SPLIT · L 15 BASS · U 12 BRASS`).
 - **Renaming:** a double-click on a name cell edits it (a double-click on the slot cell of a row selects the slot for the panel half; rows are dragged by the slot cell); Enter or leaving the cell commits (normalised, §4.4); Esc reverts; closing the overlay commits. Under memory protect the commit is refused with `Pr` and the notice.
 - **Edit-buffer target:** a drop area labelled `EDIT BUFFER (UPPER)` or `EDIT BUFFER (LOWER)` after the panel half, showing that edit buffer's name.
-- **Buttons:** Load file… (`.vjp8`, `.vjp8bank`); Export bank; Export patch (the panel half's edit buffer); Memory protect toggle; Close.
+- **Buttons:** Load file… (`.vsx8`, `.vsx8bank`); Export bank; Export patch (the panel half's edit buffer); Memory protect toggle; Close.
 - **Rows:** drag a patch row onto a patch row: copies patch and name over the target, without confirmation, honouring memory protect; edit buffers and current slots are unchanged. Drag a patch row onto the edit-buffer target: loads patch and name into the panel half's edit buffer, Manual. A double-click on a preset row recalls it (F-5).
-- **Notices** (inline, 4 s; file names longer than 40 characters are shortened in the middle with `…`): "Not a VJP8 file: ‹file name›" (with `Er`); "Could not read ‹file name›" (with `Er`); "Memory is protected." (with `Pr`); "Loaded ‹file name›"; "Exported ‹file name›"; "Could not write ‹path›" (standalone export failure).
+- **Notices** (inline, 4 s; file names longer than 40 characters are shortened in the middle with `…`): "Not a VSX-8 file: ‹file name›" (with `Er`); "Could not read ‹file name›" (with `Er`); "Memory is protected." (with `Pr`); "Loaded ‹file name›"; "Exported ‹file name›"; "Could not write ‹path›" (standalone export failure).
 - **File dialogs:** the OS open/save dialog (web: the browser's file picker; exports are downloads). Cancel changes nothing. Esc, Close, or a click outside the overlay closes it.
 
 ### 5.6 Settings (overlay, 960 × 520)
@@ -398,10 +400,10 @@ A new message replaces the current one and restarts its 2 s. Any panel input dis
 
 | State | What is shown |
 | --- | --- |
-| Before the first user gesture | The full panel with the display blank and all LEDs off. A centred card reads "Click or press any key to start VJP8". The click or key that dismisses the card is not passed on to any control or to the keyboard. Then audio starts, Web MIDI is requested, and the panel lights. |
-| Not cross-origin isolated, no AudioWorklet, or WASM failed to load | The UI is replaced by a centred message naming the problem and how to fix it, for example: "VJP8 needs to be opened from http://localhost:5173 (cross-origin isolation is off)." |
+| Before the first user gesture | The full panel with the display blank and all LEDs off. A centred card reads "Click or press any key to start VSX-8". The click or key that dismisses the card is not passed on to any control or to the keyboard. Then audio starts, Web MIDI is requested, and the panel lights. |
+| Not cross-origin isolated, no AudioWorklet, or WASM failed to load | The UI is replaced by a centred message naming the problem and how to fix it, for example: "VSX-8 needs to be opened from http://localhost:5173 (cross-origin isolation is off)." |
 | No audio output possible (the context fails to start) | "No audio output available." Everything else stays usable: the core runs without audio output as §9.4 (No audio running) describes. |
-| Desktop (plugin or standalone) without WebView2 / WebKitGTK | The editor shows a plain JUCE label: "VJP8 needs Microsoft Edge WebView2 / WebKitGTK to show its panel." The engine, MIDI, automation and state keep working. |
+| Desktop (plugin or standalone) without WebView2 / WebKitGTK | The editor shows a plain JUCE label: "VSX-8 needs Microsoft Edge WebView2 / WebKitGTK to show its panel." The engine, MIDI, automation and state keep working. |
 
 ## 6. Flows
 
@@ -445,7 +447,7 @@ Pressing PATCH PRESET *X* (or a double-click on its row): set the key mode; load
 
 ### F-7 Memory protect
 
-A toggle in the bank manager and in Settings; on by default; saved. It blocks WRITE, renames, bank-manager row drops onto slots, and `.vjp8bank` loads. Edit buffers are never protected. A blocked action shows `Pr` (and the notice in the bank manager). The hardware's per-patch protect is not reproduced (§12).
+A toggle in the bank manager and in Settings; on by default; saved. It blocks WRITE, renames, bank-manager row drops onto slots, and `.vsx8bank` loads. Edit buffers are never protected. A blocked action shows `Pr` (and the notice in the bank manager). The hardware's per-patch protect is not reproduced (§12).
 
 ### F-8 Key mode and panel mode
 
@@ -477,7 +479,7 @@ Pressing TUNE runs one computune pass (R-E3) at the next control boundary and li
 
 ### F-13 Bank manager and files
 
-- **Load file…** (or TAPE MEMORY LOAD, which opens the bank manager first, or a file dropped anywhere on the window: only the first file of a drop is used; the bank manager opens to show the result): `.vjp8` → the panel half's edit buffer with its name, Manual, CLEAN, notice "Loaded ‹file›", DATA CHECK LED. `.vjp8bank` → replaces all 64 slots, names and the 8 patch presets (memory protect on: `Pr`, nothing written); edit buffers, current slots and flags are unchanged.
+- **Load file…** (or TAPE MEMORY LOAD, which opens the bank manager first, or a file dropped anywhere on the window: only the first file of a drop is used; the bank manager opens to show the result): `.vsx8` → the panel half's edit buffer with its name, Manual, CLEAN, notice "Loaded ‹file›", DATA CHECK LED. `.vsx8bank` → replaces all 64 slots, names and the 8 patch presets (memory protect on: `Pr`, nothing written); edit buffers, current slots and flags are unchanged.
 - **Export bank** (or TAPE MEMORY SAVE, which opens the bank manager first) writes the bank; **Export patch** writes the panel half's edit buffer.
 - An import or row drop that overwrites a current slot does not change an edit buffer.
 
@@ -487,14 +489,14 @@ Program change 0–63: select slot pc + 1 for the panel half (F-4 steps 2–3). 
 
 ### F-15 Close, reload, relaunch
 
-- **Standalone:** state is saved 1 s after the last change, at least every 5 s during continuous changes, and on quit, by writing a temporary file and renaming it over `state.bin`; `bank.vjp8bank` (canonical, R-D3) is written beside it at the same time as a copy for the user and is never read back. If the directory cannot be created or written, the Settings status line shows "Could not save state: ‹reason›" and VJP8 keeps running.
+- **Standalone:** state is saved 1 s after the last change, at least every 5 s during continuous changes, and on quit, by writing a temporary file and renaming it over `state.bin`; `bank.vsx8bank` (canonical, R-D3) is written beside it at the same time as a copy for the user and is never read back. If the directory cannot be created or written, the Settings status line shows "Could not save state: ‹reason›" and VSX-8 keeps running.
 - **Plugin:** state is saved whenever the host asks. Closing the editor releases computer-keyboard notes and the pad, returns the lever to centre, and leaves the engine running.
-- **Web:** the same timing as the standalone, plus a final save on `visibilitychange` (hidden) and `pagehide`, into IndexedDB (R-D5). Without IndexedDB, or when a write fails, VJP8 keeps running in memory and shows a one-line banner "Changes will not be saved in this browser."
+- **Web:** the same timing as the standalone, plus a final save on `visibilitychange` (hidden) and `pagehide`, into IndexedDB (R-D5). Without IndexedDB, or when a write fails, VSX-8 keeps running in memory and shows a one-line banner "Changes will not be saved in this browser."
 - An action interrupted by a close or reload is lost, with any edits after the last save. The next start shows the last saved state.
 
 ## 7. Rules
 
-The sound-engine rules define what VJP8 sounds like; the engine tests in §13.1 check them numerically. Every constant has a provenance (SN, OM, SCH, FW, D; preface). Units: pitch in cents or octaves, times in seconds, voltages in volts where the hardware's key CV is meant, and signal levels in a normalised unit where **1.0 = 5 V** (the hardware's VCO waveforms are 10 Vp-p). All D constants live in `core/jp/constants.h`, one named value each. A byte written as a letter with the suffix *s* (B10s) is the smoothed byte of R-E1. Everywhere in this spec `round(x) = floor(x + 0.5)`.
+The sound-engine rules define what VSX-8 sounds like; the engine tests in §13.1 check them numerically. Every constant has a provenance (SN, OM, SCH, FW, D; preface). Units: pitch in cents or octaves, times in seconds, voltages in volts where the hardware's key CV is meant, and signal levels in a normalised unit where **1.0 = 5 V** (the hardware's VCO waveforms are 10 Vp-p). All D constants live in `core/jp/constants.h`, one named value each. A byte written as a letter with the suffix *s* (B10s) is the smoothed byte of R-E1. Everywhere in this spec `round(x) = floor(x + 0.5)`.
 
 ### 7.1 Sound engine
 
@@ -505,7 +507,7 @@ The sound-engine rules define what VJP8 sounds like; the engine tests in §13.1 
 - **Control-voltage smoothing.** The hardware refreshes each patch voltage through a sample-and-hold with an RC filter. Every patch byte is used through a one-pole low-pass on its voltage byte (R-E16), computed per control step: τ = 0.25 ms for B0 (LFO rate; SCH, p.13 and p.46: C9 is 0.47 µF and sees 15 kΩ ∥ the 560 Ω posistor ∥ 27 kΩ ∥ about 245 kΩ = 528 Ω, τ = 0.248 ms; at 44.1–96 kHz this is shorter than a control step, so B0 follows its byte within two control steps) and τ = 10 ms for all other smoothed bytes (SCH: 1 kΩ, 10 µF on most lines). Not smoothed, so they take their new voltage byte at the next control boundary: the six envelope times A, D and R of both envelopes (B16, B17, B19, B20, B21, B23; SCH, both controller boards and p.16: their sample-and-hold outputs go straight to the module, where the IR3R01 time inputs have only series resistors, 22 kΩ, 19 kΩ and 19 kΩ, and no capacitor), B6 (VCO-2 range) and all switch fields. The sustain bytes keep τ = 10 ms. A slot selection therefore moves the smoothed voltages over about 10 ms and changes the envelope times at once.
 - All incoming events (MIDI, commands) take effect at the first control boundary at or after their absolute sample position, so results do not depend on host block size.
 - Latency is the decimator's group delay; `latencySamples()` reports it and the plugin calls `setLatencySamples`. Changing the oversampling acts like `prepare` (voices stop, state kept) and updates the reported latency.
-- Web: an AudioWorklet runs the same `vjp8_core` compiled to WASM at the context's rate; no resampler.
+- Web: an AudioWorklet runs the same `vsx8_core` compiled to WASM at the context's rate; no resampler.
 
 **R-E2 Levels.**
 
@@ -665,7 +667,7 @@ Values are fixed between computune passes; there is no slow drift (§12). A chan
   | every other byte | none | `x` |
 
   u(1) = 1 for all of them (SN: the panel amplifier is trimmed so that full scale reads 5.000 V). Reference values: 4.7 kΩ pull-up u(0.5) = 0.674; 6.8 kΩ pull-up u(0.5) = 0.634; B2 u(0) = 0.048 and u(0.5) = 0.337; B3 u(0) = 0.053. The **voltage byte** of a patch byte is `Vn = 255·u(Bn/255)`; for an unloaded pot it is the byte itself.
-- **Use.** Wherever §7.1 reads a patch byte (Bn, or Bns for the smoothed value of R-E1) it reads the voltage byte: the engine forms Vn at each control step and R-E1 smooths Vn. Tooltips (R-P4) show the engine value of the stored byte's voltage byte. Files, state, host parameters, MIDI and the panel carry the travel byte. VJP8 does not re-quantise u to 8 bits (D).
+- **Use.** Wherever §7.1 reads a patch byte (Bn, or Bns for the smoothed value of R-E1) it reads the voltage byte: the engine forms Vn at each control step and R-E1 smooths Vn. Tooltips (R-P4) show the engine value of the stored byte's voltage byte. Files, state, host parameters, MIDI and the panel carry the travel byte. VSX-8 does not re-quantise u to 8 bits (D).
 - **Control stage.** Each depth and level named below is set by an OTA whose control current comes from a common-base PNP transistor (2SA1015) whose emitter is fed from the 0–5 V parameter voltage through a resistor (SCH: for example TR21 with R116 22 kΩ + VR6). The emitter current solves `V = I·R + V_T·ln(1 + I/I_s)`: there is no hard threshold; the current rises smoothly through a knee near 0.6 V and is nearly linear above it. With u = Vns/255 the drive is v = u (in units of 5 V), and the normalised current x = I·R/5 V solves `v = x + n·ln(1 + x/s)`, `n = V_T/5 V = 0.0051704` (V_T = 25.852 mV at 300 K), `s = (1 − β)/(e^(β/n) − 1)`, so that x = 1 − β at v = 1. Then `g(u) = x(u)/(1 − β)`, 0 for u ≤ 0 and exactly 1 for u ≥ 1, so every full-scale value keeps its calibration. **β = 0.1276417** (D: the base-emitter voltage at full-scale current, 0.638 V, placed so that g(0.5) = 0.38/0.88, the value of a hard knee at θ = 0.12; from u = 0.2 up g stays within 0.006 of `(u − 0.12)/0.88`). Reference values: g(0.05) = 3·10⁻⁷, g(0.1) = 0.0029, g(0.12) = 0.0158, g(0.2) = 0.0968, g(0.5) = 0.4318. g is computed by 8 Newton steps on `w = ln(1 + x/s)` starting at `min(ln(1 + v/s), v/n)`, then `x = v − n·w`, clamped to ≥ 0 because below v ≈ 6·10⁻¹⁹ that difference is rounding noise and can fall just below 0 (the residual is convex and increasing in w and both start values lie above the root, so the steps converge from above; the same operations on every platform, §9.4). g applies to VCO LFO MOD (raised to the power 1.5 there, R-E4), VCO ENV MOD, PULSE WIDTH MOD, CROSS MOD, both SOURCE MIX gains, HPF, RES, VCF ENV MOD, VCF LFO MOD, VCF KEY FOLLOW and VCA LEVEL (each rule gives its formula; VCA LEVEL reaches its stage through a biased input network, R-E9) and to the LFO delay ramp (R-E11). On a plain pot g is below 0.001 for bytes 0–23 and 0.014 at byte 30.
 - Performance controls (§4.3) have plain pots and no control stage; the pad's rise-time pot has an audio taper (R-E12).
 
@@ -712,7 +714,7 @@ Pitch changes always pass through the portamento lag (R-E3). Stale keys (F-8) ta
 
 ### 7.3 MIDI
 
-**R-M1 Receive.** Channel messages are accepted on the receive channel, or any channel while omni is on, in every build. Patch control changes write the panel half's edit buffer; byte fields are set to `round(v × 255/127)`, switch fields with n positions to `min(n − 1, v × n div 128)`. Messages not listed are ignored. VJP8 transmits nothing.
+**R-M1 Receive.** Channel messages are accepted on the receive channel, or any channel while omni is on, in every build. Patch control changes write the panel half's edit buffer; byte fields are set to `round(v × 255/127)`, switch fields with n positions to `min(n − 1, v × n div 128)`. Messages not listed are ignored. VSX-8 transmits nothing.
 
 | Message | Behaviour |
 | --- | --- |
@@ -737,7 +739,7 @@ Pitch changes always pass through the portamento lag (R-E3). Stale keys (F-8) ta
 | Program change | F-14 |
 | F8 / FA | Clock and start drive the arpeggio in EXT (R-A4); FB, FC have no effect |
 
-A CC that changes a patch field is an external change (R-S2). Changing the receive channel or omni, or a MIDI input disappearing, acts as CC123. The CC numbers are VJP8's own (the hardware has no MIDI).
+A CC that changes a patch field is an external change (R-S2). Changing the receive channel or omni, or a MIDI input disappearing, acts as CC123. The CC numbers are VSX-8's own (the hardware has no MIDI).
 
 **R-M2 Stream robustness.** Running status is supported. System-exclusive messages are skipped whole, of any length and across `midi()` calls; realtime bytes (0xF8–0xFF) inside them are acted on.
 
@@ -793,13 +795,13 @@ Formats: times under 1 s in ms without decimals, others in s with two decimals; 
 
 **R-D1** State as §4.7; one plugin instance = one blob, so DAW projects are self-contained.
 
-**R-D2** Standalone files live in `~/Library/Application Support/VJP8/` (macOS), `%APPDATA%\VJP8\` (Windows) or `~/.config/VJP8/` (Linux), created if missing: `state.bin`, `state.bad` (if any) and `bank.vjp8bank`.
+**R-D2** Standalone files live in `~/Library/Application Support/VSX-8/` (macOS), `%APPDATA%\VSX-8\` (Windows) or `~/.config/VSX-8/` (Linux), created if missing: `state.bin`, `state.bad` (if any) and `bank.vsx8bank`.
 
-**R-D3** A `.vjp8` or `.vjp8bank` file that VJP8 wrote, imported then exported, is byte-identical; the canonical form is UTF-8, 2-space indent, keys in the order of §4.6 and §4.1, names without trailing spaces, LF line ends, a final newline. Files written by other tools round-trip with identical values. Both hold for version-2 files; a version-1 file is written back as version 2 with the B6 migration of §4.6.
+**R-D3** A `.vsx8` or `.vsx8bank` file that VSX-8 wrote, imported then exported, is byte-identical; the canonical form is UTF-8, 2-space indent, keys in the order of §4.6 and §4.1, names without trailing spaces, LF line ends, a final newline. Files written by other tools round-trip with identical values. Both hold for version-2 files; a version-1 file is written back as version 2 with the B6 migration of §4.6.
 
 **R-D4** File reading as §4.6.
 
-**R-D5** Web storage: IndexedDB database `vjp8`, store `state`, keys `current` (the state blob) and `devices` (§4.5). Two tabs each save on their own; the last write wins.
+**R-D5** Web storage: IndexedDB database `vsx8`, store `state`, keys `current` (the state blob) and `devices` (§4.5). Two tabs each save on their own; the last write wins.
 
 **R-D6** First run (and state reset): the default bank (§15.3), both halves on slot 1, CLEAN, defaults of §4.3 and §4.5.
 
@@ -847,7 +849,7 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 
 ### 7.9 Licensing and branding
 
-**R-L1 JUCE licence.** JUCE 9 **Starter** (free) applies only while the licensee's revenue or funding over the previous 12 months is at most $20,000. VJP8 is a personal project owned by Marco Funk. If the cap is exceeded, the options are JUCE Indie or relicensing VJP8 under the AGPLv3. The JUCE EULA forbids combining JUCE with anything that would force JUCE under an open-source licence, so nothing GPL or AGPL is ever linked or shipped. VJP8's own code is under the MIT licence (`LICENSE`, shipped in every package); MIT puts no terms on JUCE, so it fits the Starter EULA, and it stays compatible with the AGPLv3 fallback.
+**R-L1 JUCE licence.** JUCE 9 **Starter** (free) applies only while the licensee's revenue or funding over the previous 12 months is at most $20,000. VSX-8 is a personal project owned by Marco Funk. If the cap is exceeded, the options are JUCE Indie or relicensing VSX-8 under the AGPLv3. The JUCE EULA forbids combining JUCE with anything that would force JUCE under an open-source licence, so nothing GPL or AGPL is ever linked or shipped. VSX-8's own code is under the MIT licence (`LICENSE`, shipped in every package); MIT puts no terms on JUCE, so it fits the Starter EULA, and it stays compatible with the AGPLv3 fallback.
 
 **R-L2 Sources.**
 
@@ -862,13 +864,13 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 | Roland service notes and owner's manual | Roland copyright | Numbers only; no scans, images or text in the repo |
 | Roland Jupiter-8 firmware v3.2 and 3.4D | Roland copyright | Read for behaviour only: addresses and numbers in the docs; no ROM image, disassembly listing or code in the repo |
 | Other Jupiter-8 emulations, open or closed | various | Not used: no code, tables or presets from any of them |
-| Factory patch data | Roland | **Not shipped.** VJP8 ships its own default bank (§15.3). |
+| Factory patch data | Roland | **Not shipped.** VSX-8 ships its own default bank (§15.3). |
 
 **R-L3 Licence check (CI).** The build fails if any git-tracked first-party file contains the full title of the GNU GPL (the phrase "General Public License" preceded by "GNU") or of the GNU AGPL (the word "Affero" preceded by "GNU"). Excluded from the check: the JUCE submodule, `docs/`, `SPEC.md` and `KICKOFF.md`. The check's own source and its test name these titles only in pieces joined at run time, so that they do not trip it.
 
 **R-L4 `docs/LICENSES.md`** lists every shipped component with its licence: JUCE (Starter), VST3 SDK (MIT), Svelte (MIT), the fonts (OFL); and the build and test tools separately.
 
-**R-L5 Branding.** "Roland", "JUPITER", "Jupiter-8", "JP-8" and Roland's logos never appear in `ui/src`, `plugin/`, the built plugin metadata or the product name. The panel shows the wordmark `VJP8` where the hardware shows its maker and model.
+**R-L5 Branding.** "Roland", "JUPITER", "Jupiter-8", "JP-8" and Roland's logos never appear in `ui/src`, `plugin/`, the built plugin metadata or the product name. The panel shows the wordmark `VSX-8` where the hardware shows its maker and model.
 
 ## 8. Edge cases
 
@@ -912,7 +914,7 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 | Host calls `prepare` again or oversampling changes | State kept, voices stop, generators reseed, computune runs its two passes. |
 | No audio running (no audio device, a host that stops processing, a failed audio context) | Panel, display, LEDs, timers, files and state work as usual; only the sound is missing (§9.4). |
 | Corrupt or foreign state | Reset with `rE`; standalone keeps the old file as `state.bad` (F-1). |
-| Disk or IndexedDB unavailable | VJP8 keeps running with the F-15 notice. |
+| Disk or IndexedDB unavailable | VSX-8 keeps running with the F-15 notice. |
 | Two standalone instances or tabs | Independent; last writer wins. |
 | Long MIDI device names | One line, shortened in the middle with `…`, full name in a tooltip. |
 | Name with non-ASCII, emoji or RTL text | Each such character becomes one `?` (§4.4). |
@@ -933,11 +935,11 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 ### 9.3 Plugin identity
 
 ```cmake
-juce_add_plugin(VJP8
-    PRODUCT_NAME "VJP8"  PLUGIN_NAME "VJP8"  VERSION 0.2.1
+juce_add_plugin(VSX8
+    PRODUCT_NAME "VSX-8"  PLUGIN_NAME "VSX-8"  VERSION 0.2.2
     COMPANY_NAME "Marco Funk"  COMPANY_COPYRIGHT "© 2026 Marco Funk"
-    BUNDLE_ID com.marcofunk.vjp8
-    PLUGIN_MANUFACTURER_CODE Mfnk  PLUGIN_CODE Vjp8
+    BUNDLE_ID com.marcofunk.vsx8
+    PLUGIN_MANUFACTURER_CODE Mfnk  PLUGIN_CODE Vsx8
     DESCRIPTION "8-voice virtual-analog synthesizer"
     FORMATS Standalone VST3 AU  IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE  NEEDS_MIDI_OUTPUT FALSE  IS_MIDI_EFFECT FALSE
@@ -952,15 +954,15 @@ Never change the codes or bundle ID after the first saved DAW project; hosts key
 
 ### 9.4 Binding technical constraints
 
-- **Stack:** one C++17 static library `vjp8_core` with no JUCE dependency, used unchanged by the plugin and by the Emscripten web build; JUCE 9 `AudioProcessor` with a `WebBrowserComponent` editor; UI in Svelte 5 + TypeScript, one bundle for all builds.
+- **Stack:** one C++17 static library `vsx8_core` with no JUCE dependency, used unchanged by the plugin and by the Emscripten web build; JUCE 9 `AudioProcessor` with a `WebBrowserComponent` editor; UI in Svelte 5 + TypeScript, one bundle for all builds.
 - **Allocation:** the constructor and `prepare()` allocate for both oversampling factors and every setting, so that a command (including a change of oversampling, Voice variation or key-CV resolution) never allocates in `render()`.
-- **Threading:** `vjp8_core` owns all state. One thread at a time, the *engine thread*, calls `render()` and `midi()`; while audio runs, that is the audio thread. Other threads talk to the core through fixed-size, lock-free, allocation-free queues (commands in, events out), applied in order. A command posted before a `render()` call takes effect in that call (at its first control boundary).
+- **Threading:** `vsx8_core` owns all state. One thread at a time, the *engine thread*, calls `render()` and `midi()`; while audio runs, that is the audio thread. Other threads talk to the core through fixed-size, lock-free, allocation-free queues (commands in, events out), applied in order. A command posted before a `render()` call takes effect in that call (at its first control boundary).
 - **No audio running.** When no audio callback has called `render()` for 50 ms — no audio device in the standalone, a host that stops processing, an audio context that failed to start, an editor opened before playback — the wrapper calls `render()` itself from a non-audio thread, at real-time pace, in blocks of at most the prepared maximum, and discards the output. Panel, display, LEDs, timers, files and state therefore behave exactly as with audio. When audio callbacks resume they take over. `render()` never runs on two threads at once, and the handover takes no lock inside `render()`. On the web, when the audio context fails, the page runs the same core outside the audio context (main thread or a Worker) in the same way.
 - **State calls.** `saveState` and `loadState` may be called from any thread at any time and never wait for the engine thread. `saveState` returns the more recent of the last state passed to `loadState` and the state as of the end of the last `render()` call. `loadState` replaces the state seen by `saveState` before it returns, and the sounding state at the start of the next `render()` call.
 - **Public API** (signatures binding; `Command`, `Event`, `StateBlob` contents are latitude):
 
 ```cpp
-namespace vjp8 {
+namespace vsx8 {
 enum class Routing { Mix, Split };
 struct Settings { int kcvBits = 14; int variationPct = 50; Routing routing = Routing::Mix;
                   bool velocityToVca = false; int extClockDiv = 6; int oversample = 2; };
@@ -987,7 +989,7 @@ English only; no network access or telemetry; no raster assets in the UI; fonts 
 
 ## 10. External services
 
-None. VJP8 uses no APIs, accounts or keys. Local platform services have defined fallbacks:
+None. VSX-8 uses no APIs, accounts or keys. Local platform services have defined fallbacks:
 
 | Service | Fallback |
 | --- | --- |
@@ -1001,20 +1003,20 @@ None. VJP8 uses no APIs, accounts or keys. Local platform services have defined 
 
 ## 11. Visual direction
 
-**Look.** One skin: a dark anodised-metal panel with black header bars carrying white legends, a thin orange accent line under each header bar, silver slide switches, colour-coded buttons with red LEDs, dark wood-tone end cheeks drawn as flat vector shapes, and a red 4-digit display in a recessed window.
+**Look** (tuned against a photo of the original panel, D-125). One skin: a near-black panel with a vent grille in the top strip and the wordmark at its right; orange header bars carrying dark legends over row 1, with a thin guide line and arrowhead from each bar down to each control's legend; thin grey rules between the rows and between the groups of a row (row 1: master | synthesizer, VCO-2 | mixer, VCA | envelopes); bracketed group legends in row 2, with RANGE and MODE brackets under the ARPEGGIO buttons; black slider caps with a white index line, knurled black knobs, silver slide switches; colour-coded buttons with the red LED in the top of the cap; brushed-metal end cheeks drawn as vector gradients; a red 4-digit display in a framed, recessed window; the performance box as a darker inset. The panel's own styling (fonts, wordmark, legend colours) stays VSX-8's: no maker's logo, model logo or lettering is copied.
 
-**Button colours.** From the owner's manual: ASSIGN MODE white, HOLD green, KEY MODE bright blue, PANEL MODE dark blue, PATCH NUMBER white, MANUAL green, TUNE red. Decided: ARPEGGIO RANGE yellow, ARPEGGIO MODE orange, PATCH PRESET yellow, WRITE red, TAPE MEMORY grey.
+**Button colours** (from the photo): ARPEGGIO RANGE orange, ARPEGGIO MODE yellow, ASSIGN MODE cream, HOLD green, KEY MODE teal, PANEL MODE blue, PATCH NUMBER cream, MANUAL green, PATCH PRESET A–D yellow and E–H orange, WRITE red, TAPE MEMORY teal (no LED), TUNE red.
 
-**Tokens**, frozen in `ui/src/theme.css`; final colour tuning against period photos is a human follow-up (§15.4):
+**Tokens**, in `ui/src/theme.css`:
 
 ```css
 :root {
-  --body: #1A1817;  --panel: #2E2C2B;  --header: #0C0C0C;  --accent: #E0662A;
-  --overlay: #24221F;  --tooltip: #0E0E0E;  --cheek: #4A2F1C;
+  --body: #141312;  --panel: #201F1E;  --header: #0C0C0C;  --accent: #DA662C;  --header-text: #15110E;
+  --overlay: #24221F;  --tooltip: #0E0E0E;  --cheek: #8C8A86;  --rule: #8A867F;  --perf: #171615;
   --legend: #ECE8DC;  --legend-dim: #A9A49A;
-  --cap-white: #EDEDEA;  --cap-green: #3FA35B;  --cap-blue: #3E8FD8;  --cap-navy: #24457F;
-  --cap-red: #D2382E;  --cap-yellow: #E5C540;  --cap-orange: #E8782E;  --cap-grey: #9A9A96;
-  --slider-track: #0E0E0E;  --slider-cap: #D9D9D6;  --switch: #C9C9C6;
+  --cap-white: #ECE4CB;  --cap-green: #46AE4E;  --cap-teal: #2F9A82;  --cap-blue: #3265B0;
+  --cap-red: #D2382E;  --cap-yellow: #EFCF3C;  --cap-orange: #EE7A2C;
+  --slider-track: #050505;  --slider-cap: #1A1A1A;  --switch: #C9C9C6;
   --led-on: #FF3B2F;  --led-off: #3A1512;  --digit-on: #FF3B2F;  --digit-off: #2A0F0D;
 }
 ```
@@ -1122,7 +1124,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-M1.1 | Channel 3, omni off / on | Notes on channels 1 and 3; notes 23 and 24 | Only 3 / both sound; 23 ignored with its note-off, 24 plays |
 | AC-M1.2 | Each R-M1 row; panel mode UPPER then LOWER (SPLIT) | Sent | The stated effect on the panel half only; CC74 64 → B10 = 129; CC12 100 → W0 = 3; CC19 0, 32, 64, 127 → W3 = 0, 1, 2, 3; CC65 127 / 0 → portamento ON / OFF; an unlisted CC → no change |
 | AC-M1.3 | Notes held and sustained by HOLD LOWER, the hold pedal down, arpeggio running | CC120; CC123; receive-channel change | Silence at once; release; release — in each case sustained notes and the note list are cleared, the pedal counts as up, the held keys are stale, and HOLD LOWER and the arpeggio mode are still on |
-| AC-M2.1 | Running-status notes; a 5000-byte system-exclusive message in 1-byte chunks with an interleaved F8; any input | Received; send attempts recorded | All notes play; the message is skipped and the F8 acted on; VJP8 never sends a MIDI message |
+| AC-M2.1 | Running-status notes; a 5000-byte system-exclusive message in 1-byte chunks with an interleaved F8; any input | Received; send attempts recorded | All notes play; the message is skipped and the F8 acted on; VSX-8 never sends a MIDI message |
 
 ### 13.3 Panel, flows, files
 
@@ -1147,14 +1149,14 @@ All file and import criteria run with memory protect off unless stated.
 | AC-F9.1 | Any key mode | Shift+click SPLIT, note 30, note 72; Shift+click SPLIT twice; Shift+click then a slider | `SP` shown; note 30 sounds and learning continues; split point 72, the note silent, learn ended; second Shift+click ends learn without change; the slider ends learn and applies |
 | AC-F11.1 | Assign POLY 1, range 2 selected earlier, a key held | ARPEGGIO UP clicked; assign set to POLY 1, then DOWN clicked; DOWN clicked again; `prepare()` then DOWN; assign POLY 1 and `f_arp_mode` set to UP by the host | Arpeggio UP, assign POLY 2, range 2, the held key silent and not in the note list; arpeggio DOWN, assign still POLY 1; arpeggio off, assign still POLY 1; range still 2; arpeggio UP with assign POLY 1 |
 | AC-F12.1 | — | TUNE | One computune pass at the next control boundary; TUNE LED lit 1 s |
-| AC-F13.1 | Bank manager | Load `.vjp8`; `.vjp8bank` protected / not; rename a row to `é😀abcdefghijklm` protected / not; drag row 2 → 9; drag a row → edit buffer; double-click a preset row; export bank and patch; with the bank manager closed, TAPE MEMORY SAVE, VERIFY, LOAD; a `.wav`; two files dropped; Cancel in the file dialog | Each as F-13/§4.4/§4.6/§5.5 with the stated notices, display messages and the DATA CHECK LED; each TAPE MEMORY button opens the bank manager, SAVE exports the bank and LOAD opens the file dialog; the name becomes `??abcdefghij`; Cancel changes nothing |
+| AC-F13.1 | Bank manager | Load `.vsx8`; `.vsx8bank` protected / not; rename a row to `é😀abcdefghijklm` protected / not; drag row 2 → 9; drag a row → edit buffer; double-click a preset row; export bank and patch; with the bank manager closed, TAPE MEMORY SAVE, VERIFY, LOAD; a `.wav`; two files dropped; Cancel in the file dialog | Each as F-13/§4.4/§4.6/§5.5 with the stated notices, display messages and the DATA CHECK LED; each TAPE MEMORY button opens the bank manager, SAVE exports the bank and LOAD opens the file dialog; the name becomes `??abcdefghij`; Cancel changes nothing |
 | AC-F14.1 | SPLIT, panel mode LOWER | Program change 9; 67; 100 | Lower slot 10 loads; preset D recalled; ignored |
-| AC-F15.1 | Standalone (test-overridden state directory) and web, protect off | A slider edit and a WRITE, quit within 1 s / reload; a failed standalone write; IndexedDB disabled | `state.bin` holds both and `bank.vjp8bank` equals the saved bank / the same state returns; the failed write leaves the previous `state.bin` intact and shows the status line; the banner shows |
+| AC-F15.1 | Standalone (test-overridden state directory) and web, protect off | A slider edit and a WRITE, quit within 1 s / reload; a failed standalone write; IndexedDB disabled | `state.bin` holds both and `bank.vsx8bank` equals the saved bank / the same state returns; the failed write leaves the previous `state.bin` intact and shows the status line; the banner shows |
 | AC-D1.1 | Every §4.7 field set to non-default values | `saveState` → `loadState` | All fields equal |
 | AC-D1.2 | Blobs with bad CRC, bad magic, truncated, version 0; a newer-version blob; a zero-length blob; a version-1 blob with B6 = 92, 90 and 135 | Loaded | First-run state and `rE`; bank, buffers and performance settings loaded, no message; first-run state, no message; loaded with B6 = 97, 90 and 133, no message |
-| AC-D3.1 | A `.vjp8bank` and a `.vjp8` written by VJP8; a hand-written bank with reordered keys; a version-1 `.vjp8` with B6 = 92, and with B6 = 90 | Import then export | Byte-identical; identical values in canonical form; B6 = 97 and 90, written as `"vjp8": 2` |
-| AC-D4.1 | Files of 0 bytes; 1 MiB + 1; `"vjp8": 3`; a missing key; 23 bytes; a byte of 256; a float; a preset slot of 65; a 20-character name; an extra key; a switch value of 9 | Loaded | `Er` for the first eight; name truncated to 12; extra key ignored; the switch is stored as 9 and read as 0 |
-| AC-D4.2 | Edit-buffer names `BRASS 1`, an empty name, `___`, `con` | Export patch | `BRASS 1.vjp8`, `patch.vjp8`, `patch.vjp8`, `con_.vjp8` |
+| AC-D3.1 | A `.vsx8bank` and a `.vsx8` written by VSX-8; a hand-written bank with reordered keys; a version-1 `.vsx8` with B6 = 92, and with B6 = 90 | Import then export | Byte-identical; identical values in canonical form; B6 = 97 and 90, written as `"vsx8": 2` |
+| AC-D4.1 | Files of 0 bytes; 1 MiB + 1; `"vsx8": 3`; a missing key; 23 bytes; a byte of 256; a float; a preset slot of 65; a 20-character name; an extra key; a switch value of 9 | Loaded | `Er` for the first eight; name truncated to 12; extra key ignored; the switch is stored as 9 and read as 0 |
+| AC-D4.2 | Edit-buffer names `BRASS 1`, an empty name, `___`, `con` | Export patch | `BRASS 1.vsx8`, `patch.vsx8`, `patch.vsx8`, `con_.vsx8` |
 | AC-D6.1 | Empty storage | Start | The R-D6 state, including the §4.3 and §4.5 defaults |
 | AC-D7.1 | The default bank | Slots 1–8 play note 60 in WHOLE; presets A–H recalled | Peak > −60 dBFS for each; names and presets as §15.3 |
 
@@ -1218,21 +1220,21 @@ These are yours to decide. Record every such choice in `DECISIONS.md`. Where a r
   - Queues: sizes and overflow policy. Recommended: 4096 entries each; coalesce slider moves per parameter on the producer side; when the event queue is full, drop display events first and count drops.
   - Messages: `Command`/`Event`/`StateBlob` structures. Recommended: ≤ 32-byte PODs, with bulk payloads (banks, files) in preallocated slot pools.
   - Host state save. Recommended: a double-buffered snapshot published by the engine thread, which also serves the §9.4 State calls.
-  - UI bridge. Recommended: desktop: JUCE `WebBrowserComponent` with `withNativeIntegrationEnabled`, a resource provider serving `ui/dist` from BinaryData, a native function `vjp8Command(json)` and a batched event `vjp8Events`; web: `AudioWorkletNode.port` with transferable typed arrays.
+  - UI bridge. Recommended: desktop: JUCE `WebBrowserComponent` with `withNativeIntegrationEnabled`, a resource provider serving `ui/dist` from BinaryData, a native function `vsx8Command(json)` and a batched event `vsx8Events`; web: `AudioWorkletNode.port` with transferable typed arrays.
 - **State blob field layout** (documented in `docs/STATE.md`).
 - **Build system details:** Pamplejuce or your own CMake; CI structure within the branches, triggers and two phases of §15.1.
 - **Repository layout.** Recommended:
 
   ```
-  vjp8/
+  vsx8/
     SPEC.md  KICKOFF.md
-    CMakeLists.txt            # options VJP8_BUILD_PLUGIN / VJP8_BUILD_WEB / VJP8_BUILD_TESTS
-    core/include/vjp8/ core/jp/ (vco.cpp mix.cpp hpf.cpp vcf.cpp vca.cpp env.cpp lfo.cpp tune.cpp voice.cpp half.cpp constants.h)
+    CMakeLists.txt            # options VSX8_BUILD_PLUGIN / VSX8_BUILD_WEB / VSX8_BUILD_TESTS
+    core/include/vsx8/ core/jp/ (vco.cpp mix.cpp hpf.cpp vcf.cpp vca.cpp env.cpp lfo.cpp tune.cpp voice.cpp half.cpp constants.h)
     core/assign/ (pools.cpp assign.cpp arp.cpp hold.cpp) core/panel/ core/files/
     third_party/JUCE (submodule)
     tests/ (engine/ assign/ panel/ golden/)  plugin/  web/ (worklet.cpp, build.sh)
     ui/src/ (panel/ display/ bank/ settings/ bridge.ts keyboard.ts theme.css fonts/)
-    banks/ (vjp8-default.vjp8bank, default/*.json)
+    banks/ (vsx8-default.vsx8bank, default/*.json)
     tools/ (make_default_bank.py, bench/, capture/)
     docs/  .github/workflows/
   ```
@@ -1245,24 +1247,24 @@ These are yours to decide. Record every such choice in `DECISIONS.md`. Where a r
 
 ### 15.1 How it is run
 
-The README documents configure, build and test for desktop with CMake ≥ 3.25 (options `VJP8_BUILD_PLUGIN`, `VJP8_BUILD_WEB`, `VJP8_BUILD_TESTS`), the WASM build (`web/build.sh`) and `npm run web`.
+The README documents configure, build and test for desktop with CMake ≥ 3.25 (options `VSX8_BUILD_PLUGIN`, `VSX8_BUILD_WEB`, `VSX8_BUILD_TESTS`), the WASM build (`web/build.sh`) and `npm run web`.
 
 **Branches.** `develop` is the integration branch. All work happens on short-lived branches cut from `develop`, and every pull request targets `develop`. A pull request into `develop` is opened only when the full local suite (§13, "Where criteria run") is green on its branch. `main` receives only release pull requests, opened once the full local suite is green on `develop` as a whole. Every pull request is squash-merged. A release is a pull request from `develop` into `main`; after it is merged, `develop` is cut again from the released commit, so the next release pull request does not conflict. Nothing is committed to `main` directly.
 
 **CI** (GitHub Actions) runs at two points only. No workflow triggers on pushes to working branches or `develop`, or on pull requests into `develop`.
 
-1. **Pull request into `main`** (`on: pull_request: branches: [main], types: [opened, reopened, synchronize]`, plus `workflow_dispatch` for a deliberate manual re-run). The matrix covers macOS (universal), Windows (MSVC), Ubuntu 24.04 (webkit2gtk-4.1) and wasm. It runs every §13 criterion, the licence check and the benchmarks, then builds the release packages: one archive per desktop platform with the Standalone app and that platform's plugin formats (§9.2), and one archive of the web build (`ui/dist` with `vjp8.wasm` and its loader). Signing and notarisation steps are present but skipped unless their secrets exist. The run fails if the tag `v` + `VERSION` (§9.3) already exists, so every release raises `VERSION`. Each push to the pull request re-runs the workflow, so fixes are batched into one push.
+1. **Pull request into `main`** (`on: pull_request: branches: [main], types: [opened, reopened, synchronize]`, plus `workflow_dispatch` for a deliberate manual re-run). The matrix covers macOS (universal), Windows (MSVC), Ubuntu 24.04 (webkit2gtk-4.1) and wasm. It runs every §13 criterion, the licence check and the benchmarks, then builds the release packages: one archive per desktop platform with the Standalone app and that platform's plugin formats (§9.2), and one archive of the web build (`ui/dist` with `vsx8.wasm` and its loader). Signing and notarisation steps are present but skipped unless their secrets exist. The run fails if the tag `v` + `VERSION` (§9.3) already exists, so every release raises `VERSION`. Each push to the pull request re-runs the workflow, so fixes are batched into one push.
 2. **Merge into `main`** (`on: push: branches: [main]`): the release job. It does not re-run the suite and does not rebuild. It takes the packages from the last successful run of the merged pull request, publishes them as a GitHub Release tagged `v` + `VERSION`, and smoke-tests the published Linux and web packages: the Standalone starts under xvfb and runs for 10 s without error, the VST3 passes pluginval at strictness 1, and the web build, served with COOP/COEP, gets past the start card (§5.7) in headless Chromium. If no such run exists or the tag already exists, the job fails without publishing.
 
 Which criteria must pass locally and which in CI is set out at the start of §13.
 
 ### 15.2 Web (local hosting)
 
-`web/build.sh` runs `emcc -O3 -msimd128 -sAUDIO_WORKLET -sWASM_WORKERS -sENVIRONMENT=web,worker,audioworklet` over `vjp8_core` plus `web/worklet.cpp`, producing `ui/public/vjp8.wasm` and its loader. `npm run web` starts the Vite dev server on `http://localhost:5173` with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, also for `vite preview`. Page states as §5.7.
+`web/build.sh` runs `emcc -O3 -msimd128 -sAUDIO_WORKLET -sWASM_WORKERS -sENVIRONMENT=web,worker,audioworklet` over `vsx8_core` plus `web/worklet.cpp`, producing `ui/public/vsx8.wasm` and its loader. `npm run web` starts the Vite dev server on `http://localhost:5173` with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, also for `vite preview`. Page states as §5.7.
 
 ### 15.3 Default bank
 
-`banks/vjp8-default.vjp8bank` is generated by `tools/make_default_bank.py` from readable JSON in `banks/default/*.json`.
+`banks/vsx8-default.vsx8bank` is generated by `tools/make_default_bank.py` from readable JSON in `banks/default/*.json`.
 
 | Slot | Display | Content |
 | --- | --- | --- |
@@ -1320,7 +1322,7 @@ Each row is a D constant or something CI cannot check. Measurements are made on 
 | Real devices and browsers | — | Safari, Web MIDI devices, audio devices in the standalone, Firefox (CI has none) |
 | Signed / notarised installers | — | Apple Developer ID / Windows signing credentials |
 | Public web hosting | — | A host that sets COOP/COEP |
-| Trade-dress and name check | `VJP8`, `com.marcofunk.vjp8`, four-character codes, panel likeness | Legal review before public release; replace the bundle ID with an owned reverse domain |
+| Trade-dress and name check | `VSX-8`, `com.marcofunk.vsx8`, four-character codes, panel likeness | Legal review before public release; replace the bundle ID with an owned reverse domain |
 | POLY 2 chord-settle window | kPoly2SettleSec = 8 ms | Logic probe on two gate lines while a chord is pressed: the firmware reassigns for 8 keyboard scans; the window is 8 × the scan period |
 
 ### 15.5 Sources

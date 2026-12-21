@@ -6,7 +6,7 @@
 
 #include "support/rig.h"
 
-using namespace vjp8;
+using namespace vsx8;
 using namespace tst;
 
 TEST_CASE("AC-M1.1 channel, omni and the note range", "[midi][M1]") {

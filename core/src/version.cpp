@@ -1,9 +1,9 @@
-#include "vjp8/version.h"
+#include "vsx8/version.h"
 
-#ifndef VJP8_VERSION_STRING
-#define VJP8_VERSION_STRING "0.2.1"
+#ifndef VSX8_VERSION_STRING
+#define VSX8_VERSION_STRING "0.2.2"
 #endif
 
-namespace vjp8 {
-const char* versionString() { return VJP8_VERSION_STRING; }
-}  // namespace vjp8
+namespace vsx8 {
+const char* versionString() { return VSX8_VERSION_STRING; }
+}  // namespace vsx8

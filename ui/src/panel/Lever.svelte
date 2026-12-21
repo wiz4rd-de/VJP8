@@ -79,5 +79,5 @@
     text-align: center; white-space: pre; }
   .track { position: relative; width: 120px; height: 46px; background: #151413; border-radius: 6px; cursor: ew-resize;
     touch-action: none; box-shadow: inset 0 2px 3px #000; pointer-events: auto; }
-  .stick { position: absolute; left: 52px; top: 4px; width: 16px; height: 38px; background: var(--slider-cap); border-radius: 4px; }
+  .stick { position: absolute; left: 52px; top: 4px; width: 16px; height: 38px; background: var(--switch); border-radius: 4px; }
 </style>

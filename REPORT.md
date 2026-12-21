@@ -1,5 +1,7 @@
 # VJP8 build report
 
+**Update (2026-12-21, 0.2.2):** 0.2.1 is released as `v0.2.1` (release pull request #192). 0.2.2 is the VSX-8 release, as `develop` holds it; see the section "0.2.2: VSX-8" at the end. The reports below are kept as written.
+
 **Update (2026-12-09, 0.2.1):** 0.2.0 is released as `v0.2.0` (release pull request #160). With this pull request merged, `develop` is ready for 0.2.1; see the section "0.2.1: open points of the firmware pass" at the end. The release pull request from `develop` into `main` waits for the owner's go (D-100). The reports below are kept as written.
 
 **Status (2026-12-05, `develop` at 387ae8e plus this report):** every slice is merged into `develop`, the full local suite passes, step 5 (manual testing) is complete, and pull request #11 (`develop` → `main`, "VJP8 0.1.0") is open and unmerged. Its CI run 47503861755 passed every job on macOS, Windows, Ubuntu and WASM, so every CI-only criterion below passed in CI. No criterion is reported as passed unless it ran.
@@ -752,3 +754,18 @@ This series ran on the Linux machine. Only macOS checks:
 - AU pluginval: the Mac's gate and CI's macOS job on the release pull request into `main`.
 - The `darwin` Playwright screenshots: only the Mac's gate. No UI look changed in the series (the only changes under `ui/` are the version in `ui/package.json` and `ui/package-lock.json`), so the `linux` and `darwin` baselines are untouched.
 - AC-PL3's report-only path (D-122) and AC-F15.1's timing on the virtual runner (D-121): only CI's macOS job on the release pull request into `main` can confirm them, since every local machine asserts AC-PL3.
+
+## 0.2.2: VSX-8
+
+The owner released 0.2.2 as `develop` held it on Dec 21, 2026 (D-127) and moved the eight issues planned for it (#183 to #190) to milestone 0.2.3. Merged since 0.2.1:
+
+| Pull request | Change |
+|---|---|
+| #195 | Panel look follows the original instrument (D-125) |
+| #196 | Rename to VSX-8, identifiers included (D-124, spec v1.8) |
+| #207 | Linux AC-SC1 screenshots from the `vsx8-u24` image |
+| #206 | README: old `.vjp8` files still load; the old repository URL redirects |
+| #209 | Panel moves are sent at the next frame or after 16 ms (D-126) |
+
+Goldens: no hash changed (`git diff v0.2.1 -- tests/golden/e13_renders.txt` is empty; `test_goldens.cpp` changes only names). The `darwin` screenshots of AC-SC1 follow the new panel only after they are regenerated on the Mac, before the release pull request into `main` is merged.
+

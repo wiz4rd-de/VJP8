@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 # Interactive or developer-only lines: getting the code, the dev server, the hardware capture tool.
-LOCAL_ONLY = ("git clone ", "cd ", "npm run web", "python3 tools/capture/", "cmake --build build --config Release --target vjp8_capture")
+LOCAL_ONLY = ("git clone ", "cd ", "npm run web", "python3 tools/capture/", "cmake --build build --config Release --target vsx8_capture")
 
 
 def read(path):
@@ -61,8 +61,8 @@ class Readme(unittest.TestCase):
         self.assertGreaterEqual(checked, 15)
 
     def test_AC_B1_readme_commands_refer_to_existing_files_options_and_scripts(self):
-        options = set(re.findall(r"option\((VJP8_\w+)", read("CMakeLists.txt")))
-        self.assertEqual(options, {"VJP8_BUILD_PLUGIN", "VJP8_BUILD_WEB", "VJP8_BUILD_TESTS"})  # SPEC §15.1
+        options = set(re.findall(r"option\((VSX8_\w+)", read("CMakeLists.txt")))
+        self.assertEqual(options, {"VSX8_BUILD_PLUGIN", "VSX8_BUILD_WEB", "VSX8_BUILD_TESTS"})  # SPEC §15.1
         scripts = {
             "": json.loads(read("package.json"))["scripts"],
             "ui": json.loads(read("ui/package.json"))["scripts"],
@@ -73,7 +73,7 @@ class Readme(unittest.TestCase):
         for c in readme_commands():
             with self.subTest(command=c):
                 words = c.split()
-                for opt in re.findall(r"-D(VJP8_\w+)=", c):
+                for opt in re.findall(r"-D(VSX8_\w+)=", c):
                     self.assertIn(opt, options)
                 for w in words:
                     if re.match(r"^(tools|web)/[\w./-]+\.(sh|py|mjs)$", w):

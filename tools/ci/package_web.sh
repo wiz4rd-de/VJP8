@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Packages the web build (SPEC §15.1, §15.2): ui/dist with vjp8.wasm and its loader, plus the
-# licence notices, as dist/vjp8-<VERSION>-Web.zip. Run after web/build.sh and `npm --prefix ui run build`.
+# Packages the web build (SPEC §15.1, §15.2): ui/dist with vsx8.wasm and its loader, plus the
+# licence notices, as dist/vsx8-<VERSION>-Web.zip. Run after web/build.sh and `npm --prefix ui run build`.
 # The page must be served with COOP/COEP (§15.2), e.g. by `npm run preview` or any server that sets
 #   Cross-Origin-Opener-Policy: same-origin
 #   Cross-Origin-Embedder-Policy: require-corp
@@ -10,10 +10,10 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
 version="$(tr -d '[:space:]' < VERSION)"
 dist="ui/dist"
-for f in index.html vjp8.wasm vjp8.js; do
+for f in index.html vsx8.wasm vsx8.js; do
   [ -f "$dist/$f" ] || { echo "missing $dist/$f: run web/build.sh, then npm --prefix ui run build" >&2; exit 1; }
 done
-name="vjp8-${version}-Web"
+name="vsx8-${version}-Web"
 stage="build-package-web/$name"
 rm -rf build-package-web
 mkdir -p "$stage" dist

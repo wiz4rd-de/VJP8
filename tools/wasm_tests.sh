@@ -2,10 +2,10 @@
 # Build the core test binary with Emscripten and run it in Node (SPEC §13: core
 # criteria run natively and under WASM with identical expectations).
 # Usage: tools/wasm_tests.sh [catch2 arguments...]
-# VJP8_NODE selects the Node binary (CI: Node 22). The build directory build-wasm uses CMake's default
+# VSX8_NODE selects the Node binary (CI: Node 22). The build directory build-wasm uses CMake's default
 # generator (emcmake picks a Makefile or Ninja generator); set CMAKE_GENERATOR (e.g. Ninja) to choose
-# another before build-wasm is first configured. VJP8_JOBS sets the parallel build level (default 4).
-# VJP8_WASM_SHARDS=N (default 1) runs the suite as N Catch2 shards in N Node processes side by side
+# another before build-wasm is first configured. VSX8_JOBS sets the parallel build level (default 4).
+# VSX8_WASM_SHARDS=N (default 1) runs the suite as N Catch2 shards in N Node processes side by side
 # (tools/gate.sh): every test case still runs exactly once. Each shard's output follows in shard order,
 # then one line with the summed counts; the exit status is non-zero if any shard failed.
 set -euo pipefail
@@ -17,11 +17,11 @@ if ! command -v emcc >/dev/null 2>&1; then
   fi
 fi
 command -v emcc >/dev/null || { echo "emcc not found: install and activate emsdk" >&2; exit 1; }
-emcmake cmake -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release -DVJP8_BUILD_TESTS=ON >/dev/null
-cmake --build build-wasm --target vjp8_tests --parallel "${VJP8_JOBS:-4}"
-shards="${VJP8_WASM_SHARDS:-1}"
+emcmake cmake -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release -DVSX8_BUILD_TESTS=ON >/dev/null
+cmake --build build-wasm --target vsx8_tests --parallel "${VSX8_JOBS:-4}"
+shards="${VSX8_WASM_SHARDS:-1}"
 if [ "$shards" -le 1 ]; then
-  exec "${VJP8_NODE:-node}" build-wasm/tests/vjp8_tests.js --order decl "$@"
+  exec "${VSX8_NODE:-node}" build-wasm/tests/vsx8_tests.js --order decl "$@"
 fi
 
 out="build-wasm/shards"
@@ -30,7 +30,7 @@ mkdir -p "$out"
 pids=""
 i=0
 while [ "$i" -lt "$shards" ]; do
-  "${VJP8_NODE:-node}" build-wasm/tests/vjp8_tests.js --order decl --shard-count "$shards" --shard-index "$i" "$@" \
+  "${VSX8_NODE:-node}" build-wasm/tests/vsx8_tests.js --order decl --shard-count "$shards" --shard-index "$i" "$@" \
     > "$out/$i.log" 2>&1 &
   pids="$pids $!"
   i=$((i + 1))

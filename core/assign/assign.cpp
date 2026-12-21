@@ -4,7 +4,7 @@
 
 #include "jp/laws.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 void Assigner::init(Engine* engine, Model* model) {
   eng_ = engine;
@@ -1006,4 +1006,4 @@ void Assigner::midiStart() {
   arpExtCount_ = 0;
 }
 
-}  // namespace vjp8
+}  // namespace vsx8

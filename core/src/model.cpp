@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-namespace vjp8 {
+namespace vsx8 {
 
 Patch initPatch() {
   Patch p;
@@ -66,4 +66,4 @@ Model firstRunModel(const Bank& bank, bool keyboardPlayDefault) {
   return m;
 }
 
-}  // namespace vjp8
+}  // namespace vsx8

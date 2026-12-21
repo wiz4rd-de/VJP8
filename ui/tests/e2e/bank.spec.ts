@@ -9,7 +9,7 @@ const bank = (page: Page) => page.getByRole('dialog', { name: 'Bank manager' });
 const notice = (page: Page) => bank(page).getByRole('status');
 // The name the page asked the browser to save; WebKit on Linux replaces spaces in its suggested name.
 async function exportName(page: Page, d: { suggestedFilename(): string }) {
-  const requested = await page.evaluate(() => (window as any).__vjp8Test.lastExport());
+  const requested = await page.evaluate(() => (window as any).__vsx8Test.lastExport());
   expect([requested, requested.replace(/ /g, '_')]).toContain(d.suggestedFilename());
   return requested;
 }
@@ -18,7 +18,7 @@ function patchFile(name: string, cutoff: number): string {
   const bytes = [128, 0, 0, 0, 0, 0, 85, 128, 0, 0, cutoff, 0, 0, 0, 0, 255, 0, 0, 255, 0, 0, 0, 255, 0];
   const sw = { lfo_wave: 0, mod_dest: 1, pwm_mode: 1, vco1_range: 1, vco1_wave: 1, sync: 0, vco2_mode: 0, vco2_wave: 1,
     vcf_slope: 1, vcf_env_sel: 0, vca_lfo: 0, env1_kf: 0, env1_pol: 0, env2_kf: 0 };
-  return JSON.stringify({ vjp8: 2, name, bytes, switches: sw }, null, 2) + '\n';
+  return JSON.stringify({ vsx8: 2, name, bytes, switches: sw }, null, 2) + '\n';
 }
 
 async function chooseFile(page: Page, open: () => Promise<void>, name: string, text: string | null) {
@@ -53,9 +53,9 @@ test('AC-F13.1 the bank manager and files', async ({ page }) => {
   await control(page, 'bank').click();
   await expect(bank(page)).toBeVisible();
 
-  // Load a .vjp8: the panel half's edit buffer, Manual, CLEAN; notice; DATA CHECK
-  await chooseFile(page, () => bank(page).getByRole('button', { name: 'Load file…' }).click(), 'lead.vjp8', patchFile('LEAD', 77));
-  await expect(notice(page)).toHaveText('Loaded lead.vjp8');
+  // Load a .vsx8: the panel half's edit buffer, Manual, CLEAN; notice; DATA CHECK
+  await chooseFile(page, () => bank(page).getByRole('button', { name: 'Load file…' }).click(), 'lead.vsx8', patchFile('LEAD', 77));
+  await expect(notice(page)).toHaveText('Loaded lead.vsx8');
   await expect.poll(async () => (await view(page)).upper.name).toBe('LEAD');  // the view follows the notice
   let v = await view(page);
   expect(v.upper.name).toBe('LEAD');
@@ -68,17 +68,17 @@ test('AC-F13.1 the bank manager and files', async ({ page }) => {
   const dl = page.waitForEvent('download');
   await bank(page).getByRole('button', { name: 'Export bank' }).click();
   const d = await dl;
-  expect(await exportName(page, d)).toBe('VJP8 bank.vjp8bank');
+  expect(await exportName(page, d)).toBe('VSX-8 bank.vsx8bank');
   const bankText = fs.readFileSync(await d.path(), 'utf8');
-  await expect(notice(page)).toHaveText('Exported VJP8 bank.vjp8bank');
+  await expect(notice(page)).toHaveText('Exported VSX-8 bank.vsx8bank');
   const changed = bankText.replace('"name": "BRASS"', '"name": "BRASSY"');
-  await chooseFile(page, () => bank(page).getByRole('button', { name: 'Load file…' }).click(), 'mine.vjp8bank', changed);
+  await chooseFile(page, () => bank(page).getByRole('button', { name: 'Load file…' }).click(), 'mine.vsx8bank', changed);
   await expect(notice(page)).toHaveText('Memory is protected.');
   await expect.poll(() => display(page)).toBe('__Pr');
   expect((await view(page)).names[1]).toBe('BRASS');
   await protect(page, false);
-  await chooseFile(page, () => bank(page).getByRole('button', { name: 'Load file…' }).click(), 'mine.vjp8bank', changed);
-  await expect(notice(page)).toHaveText('Loaded mine.vjp8bank');
+  await chooseFile(page, () => bank(page).getByRole('button', { name: 'Load file…' }).click(), 'mine.vsx8bank', changed);
+  await expect(notice(page)).toHaveText('Loaded mine.vsx8bank');
   await expect.poll(async () => (await view(page)).names[1]).toBe('BRASSY');
   expect((await view(page)).upper.name).toBe('LEAD');  // edit buffers unchanged
 
@@ -113,11 +113,11 @@ test('AC-F13.1 the bank manager and files', async ({ page }) => {
   // Export patch
   const dl2 = page.waitForEvent('download');
   await bank(page).getByRole('button', { name: 'Export patch' }).click();
-  expect(await exportName(page, await dl2)).toBe(`${(await view(page)).upper.name.replace(/[^A-Za-z0-9 _-]/g, '_') || 'patch'}.vjp8`);
+  expect(await exportName(page, await dl2)).toBe(`${(await view(page)).upper.name.replace(/[^A-Za-z0-9 _-]/g, '_') || 'patch'}.vsx8`);
 
-  // A .wav: not a VJP8 file, Er
+  // A .wav: not a VSX-8 file, Er
   await chooseFile(page, () => bank(page).getByRole('button', { name: 'Load file…' }).click(), 'sound.wav', 'RIFF....WAVE');
-  await expect(notice(page)).toHaveText('Not a VJP8 file: sound.wav');
+  await expect(notice(page)).toHaveText('Not a VSX-8 file: sound.wav');
   await expect.poll(() => display(page)).toBe('__Er');
   // Cancel in the file dialog changes nothing
   const v1 = await view(page);
@@ -130,9 +130,9 @@ test('AC-F13.1 the bank manager and files', async ({ page }) => {
   await expect(bank(page)).toBeHidden();
 
   // Two files dropped: only the first is used; the bank manager opens to show the result
-  await dropFiles(page, [{ name: 'first.vjp8', text: patchFile('FIRST', 11) }, { name: 'second.vjp8', text: patchFile('SECOND', 22) }]);
+  await dropFiles(page, [{ name: 'first.vsx8', text: patchFile('FIRST', 11) }, { name: 'second.vsx8', text: patchFile('SECOND', 22) }]);
   await expect(bank(page)).toBeVisible();
-  await expect(notice(page)).toHaveText('Loaded first.vjp8');
+  await expect(notice(page)).toHaveText('Loaded first.vsx8');
   await expect.poll(async () => (await view(page)).upper.name).toBe('FIRST');
   await page.keyboard.press('Escape');
 
@@ -140,14 +140,14 @@ test('AC-F13.1 the bank manager and files', async ({ page }) => {
   const dl3 = page.waitForEvent('download');
   await control(page, 'tapeSave').click();
   await expect(bank(page)).toBeVisible();
-  expect(await exportName(page, await dl3)).toBe('VJP8 bank.vjp8bank');
+  expect(await exportName(page, await dl3)).toBe('VSX-8 bank.vsx8bank');
   await page.keyboard.press('Escape');
   await control(page, 'tapeVerify').click();
   await expect(bank(page)).toBeVisible();
   await page.keyboard.press('Escape');
-  await chooseFile(page, () => control(page, 'tapeLoad').click(), 'tape.vjp8', patchFile('TAPE', 33));
+  await chooseFile(page, () => control(page, 'tapeLoad').click(), 'tape.vsx8', patchFile('TAPE', 33));
   await expect(bank(page)).toBeVisible();
-  await expect(notice(page)).toHaveText('Loaded tape.vjp8');
+  await expect(notice(page)).toHaveText('Loaded tape.vsx8');
   // a click outside the overlay closes it
   await page.mouse.click(30, 30);
   await expect(bank(page)).toBeHidden();
@@ -159,13 +159,13 @@ test('AC-F13.1 a file dropped while the bank manager is open', async ({ page }) 
   await start(page);
   await control(page, 'bank').click();
   await expect(bank(page)).toBeVisible();
-  await dropFiles(page, [{ name: 'open.vjp8', text: patchFile('OPEN', 44) }]);
-  await expect(notice(page)).toHaveText('Loaded open.vjp8');
+  await dropFiles(page, [{ name: 'open.vsx8', text: patchFile('OPEN', 44) }]);
+  await expect(notice(page)).toHaveText('Loaded open.vsx8');
   await expect.poll(async () => (await view(page)).upper.name).toBe('OPEN');
   expect((await view(page)).upper.b[10]).toBe(44);
   // a second drop into the still-open manager loads too
-  await dropFiles(page, [{ name: 'again.vjp8', text: patchFile('AGAIN', 55) }]);
-  await expect(notice(page)).toHaveText('Loaded again.vjp8');
+  await dropFiles(page, [{ name: 'again.vsx8', text: patchFile('AGAIN', 55) }]);
+  await expect(notice(page)).toHaveText('Loaded again.vsx8');
   await expect.poll(async () => (await view(page)).upper.name).toBe('AGAIN');
 });
 
@@ -194,17 +194,17 @@ test('AC-D4.1 malformed files show Er through the load path', async ({ page }) =
   await control(page, 'bank').click();
   const good = patchFile('OK', 10);
   const cases: [string, string][] = [
-    ['empty.vjp8', ''],
-    ['big.vjp8', good + ' '.repeat(1 << 20)],
-    ['v3.vjp8', good.replace('"vjp8": 2', '"vjp8": 3')],
-    ['missing.vjp8', good.replace('"lfo_wave": 0,', '')],
-    ['short.vjp8', good.replace('\n    10,', '')],
-    ['byte256.vjp8', good.replace('\n    10,', '\n    256,')],
-    ['float.vjp8', good.replace('\n    10,', '\n    1.5,')],
+    ['empty.vsx8', ''],
+    ['big.vsx8', good + ' '.repeat(1 << 20)],
+    ['v3.vsx8', good.replace('"vsx8": 2', '"vsx8": 3')],
+    ['missing.vsx8', good.replace('"lfo_wave": 0,', '')],
+    ['short.vsx8', good.replace('\n    10,', '')],
+    ['byte256.vsx8', good.replace('\n    10,', '\n    256,')],
+    ['float.vsx8', good.replace('\n    10,', '\n    1.5,')],
   ];
   for (const [name, text] of cases) {
     await chooseFile(page, () => bank(page).getByRole('button', { name: 'Load file…' }).click(), name, text);
-    await expect(notice(page), name).toHaveText(`Not a VJP8 file: ${name}`);
+    await expect(notice(page), name).toHaveText(`Not a VSX-8 file: ${name}`);
     await expect.poll(() => display(page), { message: name }).toBe('__Er');
   }
 });

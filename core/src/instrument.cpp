@@ -1,4 +1,4 @@
-#include "vjp8/instrument.h"
+#include "vsx8/instrument.h"
 
 #include <atomic>
 
@@ -6,13 +6,13 @@
 #include "src/core.h"
 #include "src/snapshot.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
 std::atomic<long> gTestLockCount{0};  // every lock the core takes (AC-E15.2)
-#define VJP8_COUNT_LOCK() gTestLockCount.fetch_add(1)
+#define VSX8_COUNT_LOCK() gTestLockCount.fetch_add(1)
 #else
-#define VJP8_COUNT_LOCK() (void)0
+#define VSX8_COUNT_LOCK() (void)0
 #endif
 
 namespace {
@@ -152,14 +152,14 @@ void Instrument::render(float* L, float* R, int n) {
 int Instrument::latencySamples() const { return impl_->latency.load(std::memory_order_relaxed); }
 
 void Instrument::snapshot(Snapshot& out) const {
-  VJP8_COUNT_LOCK();
+  VSX8_COUNT_LOCK();
   Guard lock(impl_->readerMutex);
   impl_->snaps.fetch();
   out = impl_->snaps.front();
 }
 
 void Instrument::saveState(StateBlob& b) const {
-  VJP8_COUNT_LOCK();
+  VSX8_COUNT_LOCK();
   Guard lock(impl_->readerMutex);
   impl_->snaps.fetch();
   const Snapshot& s = impl_->snaps.front();
@@ -169,7 +169,7 @@ void Instrument::saveState(StateBlob& b) const {
 }
 
 bool Instrument::loadState(const StateBlob& b) {
-  VJP8_COUNT_LOCK();
+  VSX8_COUNT_LOCK();
   Guard lock(impl_->readerMutex);
   impl_->snaps.fetch();
   const Snapshot& s = impl_->snaps.front();
@@ -224,9 +224,9 @@ void Instrument::setKeyboardPlayDefault(bool on) {
   impl_->publish();
 }
 
-#ifdef VJP8_TEST_BUILD
+#ifdef VSX8_TEST_BUILD
 Core& Instrument::core() { return impl_->core; }
 Engine& Instrument::engine() { return impl_->core.engine; }
 #endif
 
-}  // namespace vjp8
+}  // namespace vsx8

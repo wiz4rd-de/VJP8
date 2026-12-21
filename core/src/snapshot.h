@@ -6,7 +6,7 @@
 #include "panel/panel.h"
 #include "src/model.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 struct Snapshot {
   Model model;
@@ -25,4 +25,4 @@ struct Snapshot {
   uint32_t tunePasses = 0;      // computune passes run since construction (F-1)
 };
 
-}  // namespace vjp8
+}  // namespace vsx8

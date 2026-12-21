@@ -34,7 +34,7 @@ const server = createServer(async (req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://localhost:${server.address().port}/`;
 
-const card = 'Click or press any key to start VJP8';
+const card = 'Click or press any key to start VSX-8';
 let failed = false;
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 try {

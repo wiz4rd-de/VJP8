@@ -4,9 +4,9 @@
 
 #include <string>
 
-#include "vjp8/instrument.h"
+#include "vsx8/instrument.h"
 
-namespace vjp8 {
+namespace vsx8 {
 
 // A continuous control: a patch byte (B0..B23) or one of the performance controls below.
 enum class Ctl : int {
@@ -27,4 +27,4 @@ int parseTyped(Ctl c, const std::string& text);
 const char* switchValueName(int switchField, int value);
 int switchValueCount(int switchField);
 
-}  // namespace vjp8
+}  // namespace vsx8

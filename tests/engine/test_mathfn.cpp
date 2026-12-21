@@ -5,7 +5,7 @@
 
 #include "jp/mathfn.h"
 
-using namespace vjp8;
+using namespace vsx8;
 
 TEST_CASE("mathfn: exp2 and log2 match the reference to 1e-14 relative", "[math]") {
   double worst = 0.0;

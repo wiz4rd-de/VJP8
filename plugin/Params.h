@@ -3,9 +3,9 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include "vjp8/instrument.h"
+#include "vsx8/instrument.h"
 
-namespace vjp8plugin {
+namespace vsx8plugin {
 
 constexpr int kNumParams = 98;
 
@@ -15,10 +15,10 @@ std::vector<juce::RangedAudioParameter*> createParameters(juce::AudioProcessor& 
 // The core value of a parameter (a byte, or a choice index) and back.
 int valueOf(const juce::RangedAudioParameter& p);
 // The command a host write of `value` to parameter `index` becomes (applied at the next boundary).
-vjp8::Command hostWriteCommand(int index, int value);
+vsx8::Command hostWriteCommand(int index, int value);
 
 // The §4.8 ID suffixes of the 24 bytes (the 14 switch keys are those of §4.6).
 extern const char* const kByteIds[24];
 extern const char* const kPerfIds[22];
 
-}  // namespace vjp8plugin
+}  // namespace vsx8plugin

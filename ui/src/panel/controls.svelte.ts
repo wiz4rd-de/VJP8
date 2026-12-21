@@ -25,10 +25,13 @@ export function textOf(b: Binding): { v: string; e: string } {
   return { v: '', e: '' };
 }
 
-// Messages are coalesced per binding and sent once per animation frame.
+// Messages are coalesced per binding and sent once per animation frame, or after 16 ms when no
+// frame comes sooner: WebKit can hold the next frame back for 100 ms and more while it is busy
+// drawing, and a hidden page gets none (D-126).
 const pending = new Map<string, Record<string, unknown>>();
 let scheduled = false;
 function flush() {
+  if (!scheduled) return;
   scheduled = false;
   const msgs = [...pending.values()];
   pending.clear();
@@ -49,6 +52,7 @@ export function setByte(b: Binding, value: number) {
   if (!scheduled) {
     scheduled = true;
     requestAnimationFrame(flush);
+    setTimeout(flush, 16);
   }
 }
 export function flushNow() {

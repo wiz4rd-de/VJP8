@@ -29,7 +29,6 @@
 </script>
 
 <div class="btn" data-root={c.id} style="left:{c.x - 16}px; top:{c.y - 20}px">
-  <div class="led" class:on={lit} aria-hidden="true"></div>
   <div
     class="cap {c.cap}"
     class:disabled
@@ -42,19 +41,24 @@
     onkeydown={key}
     onpointerenter={(e) => tip.show(() => tooltip, e.clientX, e.clientY)}
     onpointerleave={() => tip.hide()}
-  ></div>
+  ><div class="led" class:on={lit} class:none={c.led === undefined || c.led < 0} aria-hidden="true"></div></div>
   <div class="caption" class:disabled>{c.legend}</div>
 </div>
 
 <style>
-  .btn { position: absolute; width: 32px; display: flex; flex-direction: column; align-items: center; }
-  .led { width: 6px; height: 6px; border-radius: 50%; background: var(--led-off); margin-bottom: 3px; }
+  /* The LED sits in the top of the cap, as on the hardware; the space above keeps §5.2's geometry. */
+  .btn { position: absolute; width: 32px; padding-top: 9px; display: flex; flex-direction: column; align-items: center; }
+  .cap { position: relative; width: 24px; height: 34px; border-radius: 2px; cursor: pointer;
+    background-image: linear-gradient(to bottom, rgba(255,255,255,0.16), rgba(255,255,255,0) 45%, rgba(0,0,0,0.12));
+    box-shadow: inset 0 -4px 0 rgba(0,0,0,0.28), 0 1px 0 #000, 0 0 0 1px rgba(0,0,0,0.6); }
+  .led { position: absolute; left: 9px; top: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--led-off);
+    box-shadow: inset 0 1px 1px rgba(0,0,0,0.5); }
   .led.on { background: var(--led-on); box-shadow: 0 0 4px var(--led-on); }
-  .cap { width: 24px; height: 34px; border-radius: 2px; cursor: pointer; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.3); }
-  .cap.white { background: var(--cap-white); } .cap.green { background: var(--cap-green); }
-  .cap.blue { background: var(--cap-blue); } .cap.navy { background: var(--cap-navy); }
-  .cap.red { background: var(--cap-red); } .cap.yellow { background: var(--cap-yellow); }
-  .cap.orange { background: var(--cap-orange); } .cap.grey { background: var(--cap-grey); }
+  .led.none { display: none; }
+  .cap.white { background-color: var(--cap-white); } .cap.green { background-color: var(--cap-green); }
+  .cap.teal { background-color: var(--cap-teal); } .cap.blue { background-color: var(--cap-blue); }
+  .cap.red { background-color: var(--cap-red); } .cap.yellow { background-color: var(--cap-yellow); }
+  .cap.orange { background-color: var(--cap-orange); }
   .disabled { opacity: 0.4; }
   .cap.disabled { cursor: default; }
   .caption { margin-top: 2px; font-size: 9px; font-weight: 600; white-space: nowrap; }

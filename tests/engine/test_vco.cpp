@@ -7,7 +7,7 @@
 #include "support/dsp.h"
 #include "support/rig.h"
 
-using namespace vjp8;
+using namespace vsx8;
 using namespace tst;
 
 TEST_CASE("AC-E4.1 VCO-1 pitch for each range", "[engine][E4]") {

@@ -15,7 +15,7 @@
 #include "src/snapshot.h"
 #include "support/rig.h"
 
-using namespace vjp8;
+using namespace vsx8;
 using namespace tst;
 
 TEST_CASE("AC-P4.1 core: value and engine texts for bytes 0, 128 and 255", "[format][P4]") {
@@ -229,27 +229,29 @@ TEST_CASE("AC-D4.1 the load path shows Er for malformed files", "[bridge][D4]") 
   Rig r(48000.0);
   const std::string good = writePatchFile(Slot{initPatch(), makeName("OK")});
   const std::string bad[] = {"", std::string(good) + std::string((1u << 20), ' '),
-                             std::string(good).replace(good.find("\"vjp8\": 2"), 9, "\"vjp8\": 3")};
+                             std::string(good).replace(good.find("\"vsx8\": 2"), 9, "\"vsx8\": 3")};
   for (const std::string& t : bad) {
     r.seconds(2.1);
-    CHECK(loadFileText(*r.inst, "x.vjp8", t, 1) == "malformed");
+    CHECK(loadFileText(*r.inst, "x.vsx8", t, 1) == "malformed");
     r.render(64);
     CHECK(r.display() == "__Er");
   }
   r.seconds(2.1);
-  CHECK(loadFileText(*r.inst, "sound.wav", good, 2) == "malformed");  // not a VJP8 file
+  CHECK(loadFileText(*r.inst, "sound.wav", good, 2) == "malformed");  // not a VSX-8 file
   r.render(64);
   CHECK(r.display() == "__Er");
   r.seconds(2.1);
-  CHECK(loadFileText(*r.inst, "ok.vjp8", good, 3) == "loaded");
+  CHECK(loadFileText(*r.inst, "ok.vsx8", good, 3) == "loaded");
   r.render(64);
   CHECK(std::string(r.core->model.half[kUpper].name.c) == "OK");
   CHECK(r.core->model.half[kUpper].manual);
+  r.seconds(2.1);
+  CHECK(loadFileText(*r.inst, "old.VJP8", good, 4) == "loaded");  // the extension from before the rename (D-124)
 }
 
 // The core's part of AC-K2.2: the build's keyboard-play default reaches the first-run state and the
 // UI's view, which the UI follows (ui/src/App.svelte). The plugin build sets it off (slice 6); the
-// web build sets it on (web/worklet.cpp vjp8_init).
+// web build sets it on (web/worklet.cpp vsx8_init).
 TEST_CASE("AC-K2.2 core: keyboard play starts from the build's default", "[bridge][K2]") {
   for (const bool on : {false, true}) {
     Instrument inst(48000.0, 256);

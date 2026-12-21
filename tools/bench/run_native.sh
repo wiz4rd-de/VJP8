@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 build="${1:-build}"
-cmake --build "$build" --target vjp8_bench --config Release >/dev/null
-exe="$build/tools/bench/vjp8_bench"
-[ -x "$exe" ] || exe="$build/tools/bench/Release/vjp8_bench.exe"
+cmake --build "$build" --target vsx8_bench --config Release >/dev/null
+exe="$build/tools/bench/vsx8_bench"
+[ -x "$exe" ] || exe="$build/tools/bench/Release/vsx8_bench.exe"
 if [ "${2:-}" = "--enforce" ]; then "$exe" --enforce 0.20; else "$exe"; fi

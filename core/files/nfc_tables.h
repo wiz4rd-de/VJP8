@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-namespace vjp8::nfc {
+namespace vsx8::nfc {
 
 struct Ccc { uint32_t cp; uint8_t ccc; };
 struct Decomp { uint32_t cp; uint16_t offset; uint8_t len; };
@@ -4232,4 +4232,4 @@ constexpr Comp kComp[] = {
     {0x11935, 0x11930, 0x11938},
 };
 
-}  // namespace vjp8::nfc
+}  // namespace vsx8::nfc
