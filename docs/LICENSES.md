@@ -22,7 +22,7 @@ These are compiled into, linked with or bundled in the released app, plugin or w
 | --- | --- | --- |
 | Catch2 v3 | Boost Software License 1.0 | Core and plugin test suites (vendored amalgamated sources in `third_party/catch2/`) |
 | Vite | MIT | UI dev server and bundler |
-| Vitest | MIT | Keyboard-map tests |
+| Vitest | MIT | UI unit tests (keyboard map, display, layout, theme contrast) |
 | Playwright | Apache-2.0 | End-to-end UI tests |
 | axe-core | MPL-2.0 | Accessibility checks in the end-to-end tests (test only, never bundled) |
 | TypeScript | Apache-2.0 | UI language |

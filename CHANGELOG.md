@@ -2,11 +2,28 @@
 
 What each VSX-8 release (called VJP8 up to 0.2.1) offers and what changed from one release to the next. Every release is a pull request from `develop` into `main`, a `v<version>` tag and a GitHub release with the desktop and web packages. `REPORT.md` has the details of every step, and `DECISIONS.md` gives the reasons (the D-numbers below).
 
-## 0.2.3 (unreleased)
+## 0.2.3 (December 22, 2026)
+
+**The arpeggio under HOLD.** One change to how the arpeggio holds its notes in UNISON and SOLO, and a cleanup of the spec, the tests and the documents. Spec v1.9.
 
 ### Changed
 
 - **Arpeggio with HOLD in UNISON and SOLO:** the held pattern now follows the same rules as held notes without the arpeggio. When the pattern is full (8 notes in WHOLE, 4 in SPLIT and DUAL), a key you press takes the place of the note whose key you lifted first; before, it stayed silent until all the other keys were up or HOLD ended. Pressing a key of the pattern again, while another one is down, keeps its place; before, the note was added a second time. POLY 1 and POLY 2 are unchanged. (#183, D-130)
+
+### Development
+
+- The plugin tests also run with Catch2's `-s` option (show passing checks); three of them failed with it. (#190)
+- New tests: the arpeggio starts again at the highest voice after it is turned on, after its last note goes and after a mode change (#185, D-128), and SOLO's velocity on the Lower half in SPLIT (#189).
+
+### Documentation
+
+- Spec v1.9: the arpeggio's rules for UNISON and SOLO under HOLD are written out. The restart of its voice turn is listed as our own decision, still to be checked on the original instrument, and so is how UNISON shares its voices between three keys, as read from the firmware. (#183 to #186, D-128 to D-130)
+- The firmware is named as a source of engine constants everywhere the others are, and outdated references are corrected. (#187, #188)
+- The README and the licence list say what the UI unit tests cover, and the README lists the review documents. (D-131)
+
+### Golden renders
+
+No golden hash changed: no golden render uses the arpeggio with HOLD.
 
 ## 0.2.2 (December 21, 2026)
 
