@@ -1,5 +1,7 @@
 # VJP8 build report
 
+**Update (2026-12-22, 0.2.3):** 0.2.2 is released as `v0.2.2` (release pull request #211). 0.2.3 holds milestone 0.2.3; see the section "0.2.3: the arpeggio under Hold, and cleanup" at the end. The reports below are kept as written.
+
 **Update (2026-12-21, 0.2.2):** 0.2.1 is released as `v0.2.1` (release pull request #192). 0.2.2 is the VSX-8 release, as `develop` holds it; see the section "0.2.2: VSX-8" at the end. The reports below are kept as written.
 
 **Update (2026-12-09, 0.2.1):** 0.2.0 is released as `v0.2.0` (release pull request #160). With this pull request merged, `develop` is ready for 0.2.1; see the section "0.2.1: open points of the firmware pass" at the end. The release pull request from `develop` into `main` waits for the owner's go (D-100). The reports below are kept as written.
@@ -769,3 +771,39 @@ The owner released 0.2.2 as `develop` held it on Dec 21, 2026 (D-127) and moved 
 
 Goldens: no hash changed (`git diff v0.2.1 -- tests/golden/e13_renders.txt` is empty; `test_goldens.cpp` changes only names). The `darwin` screenshots of AC-SC1 follow the new panel only after they are regenerated on the Mac, before the release pull request into `main` is merged.
 
+## 0.2.3: the arpeggio under Hold, and cleanup
+
+Milestone 0.2.3 is the eight issues moved out of 0.2.2 (D-127). The spec goes to v1.9. One behaviour changes: with HOLD on, the arpeggio's note list in UNISON and SOLO follows the rules of the voice lists (D-130). Decisions D-128 to D-131. Merged since 0.2.2:
+
+| Pull request | Issues | Change |
+|---|---|---|
+| #217 | #184 to #190 | Spec, document and test cleanup; the restart of the arpeggio's voice turn is listed and tested (D-128), the UNISON group split stays a hardware check (D-129) |
+| #218 | #183 | The arpeggio list in UNISON and SOLO under Hold: a re-pressed key keeps its place, a full list gives the place of the key that went up longest ago (D-130) |
+
+This release step raises the version (D-131) and brings the README, the user guide, the licence list and the changelog up to date.
+
+Goldens: no hash changed (`git diff v0.2.2 -- tests/golden` is empty).
+
+### Gate
+
+`tools/gate.sh` on `develop` at 573e315 plus the version and document changes, in an Ubuntu 24.04 container with the toolchain of `vsx8-u24` and the browsers of the Playwright 1.65.2 image:
+
+```
+gate: Linux x86_64, claude/project-thread-yc0xv7 @ 95e1d64, jobs 4, shards 2
+ui             PASS              2s
+configure      PASS             72s
+build          PASS            458s
+ctest          PASS            218s  100% tests passed, 0 tests failed out of 4
+pluginval      PASS              5s  100% tests passed, 0 tests failed out of 1
+wasm-tests     PASS            298s  All tests passed (38266 assertions in 119 test cases, 2 shards)
+web-build      PASS             15s
+vitest         PASS              1s  Tests  18 passed (18)
+svelte-check   PASS              4s
+e2e            PASS            345s  6 skipped 106 passed (5.7m)
+gate: PASS in 897s
+```
+
+### What only the other machine checks
+
+- AU pluginval: the Mac's gate and CI's macOS job on the release pull request into `main`.
+- The `darwin` screenshots of AC-SC1: only the Mac's gate. They still show the panel from before D-125, because 0.2.2 was released without regenerating them, so this step of the Mac's gate fails until they are regenerated there. CI does not compare them. Nothing under `ui/` changed since 0.2.2 except the version numbers.

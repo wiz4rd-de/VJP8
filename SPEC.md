@@ -938,7 +938,7 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 
 ```cmake
 juce_add_plugin(VSX8
-    PRODUCT_NAME "VSX-8"  PLUGIN_NAME "VSX-8"  VERSION 0.2.2
+    PRODUCT_NAME "VSX-8"  PLUGIN_NAME "VSX-8"  VERSION 0.2.3
     COMPANY_NAME "Marco Funk"  COMPANY_COPYRIGHT "© 2026 Marco Funk"
     BUNDLE_ID com.marcofunk.vsx8
     PLUGIN_MANUFACTURER_CODE Mfnk  PLUGIN_CODE Vsx8
