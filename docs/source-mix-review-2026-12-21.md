@@ -29,7 +29,7 @@ VCO-1 / VCO-2, each relative to its own end stop (calibration 12 trims both ends
 | 5 | 0.69 / 0.69 | 0.68 / 0.46 | 0.43 / 0.43 |
 | 7.5 | 0.32 / 0.86 | 0.25 / 0.73 | 0.15 / 0.71 |
 
-VSX-8 follows the revised board (R-E6). With its own control stage (R-E16) the centre comes out at 0.68.
+VSX-8 follows the revised board (R-E6). With its own control stage (R-E16) it comes out at 0.85 / 0.28, 0.68 / 0.68 and 0.30 / 0.85.
 
 ## Open
 
