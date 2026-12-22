@@ -657,3 +657,7 @@ The owner heard the level drop when mixing both VCOs (Dec 21, 2026). D-051 drove
 ## D-133 Default bank and recipes keep their VCO balance under the new source-mix law
 
 PAD, BASS and XMOD BELL move their SOURCE MIX byte (114 to 107, 107 to 98, 60 to 47) to the nearest one with the same VCO-2 share g2/(g1 + g2) as before D-132; the user guide's sync-lead and arpeggio recipes move from 7.3 to 8.0 and from 3.5 to 3.0. Patches at the centre or at an end are unchanged. The higher level (1.6 to 4 dB) is accepted: it brings the bank closer to INIT and SYNC LEAD and leaves more than 8 dB of headroom. User patches are not converted. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-134 The VCO-2 FINE TUNE pot's dead zone is recorded, not modelled (§4.1)
+
+FW 0B6E-0B82 turns FINE TUNE pot readings 7Bh-85h into 80h and moves all others 5 counts towards the centre, so the original stores only 5-250. It helps a mechanical pot find its centre. VSX-8's knob writes the stored byte itself, shows cents and reaches the OM's full +/-50 cents, so the dead zone is left out (D). The claim that VCO-2 RANGE is the only pot the firmware changes is corrected.
