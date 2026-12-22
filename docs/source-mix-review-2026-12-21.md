@@ -29,10 +29,10 @@ VCO-1 / VCO-2, each relative to its own end stop (calibration 12 trims both ends
 | 5 | 0.69 / 0.69 | 0.68 / 0.46 | 0.43 / 0.43 |
 | 7.5 | 0.32 / 0.86 | 0.25 / 0.73 | 0.15 / 0.71 |
 
-VSX-8 follows the revised board (R-E6). With its own control stage (R-E16) it comes out at 0.85 / 0.28, 0.68 / 0.68 and 0.30 / 0.85.
+VSX-8 follows the revised board (R-E6). With its own control stage (R-E16) it comes out at 0.85 / 0.27, 0.68 / 0.68 and 0.30 / 0.85.
 
 ## Open
 
-- No measurement of a real unit was found. On a revised board IC2 pins 1 and 7 should read about 3.24 V and 3.28 V at the knob's centre, on an early one about 3.30 V and 2.69 V.
+- No measurement of a real unit was found. On a revised board IC2 pins 1 and 7 should read about 3.24 V and 3.29 V at the knob's centre, on an early one about 3.30 V and 2.69 V.
 - The diode and transistor models are generic. With 5 % resistors, 90 % of units should land between about 0.64 and 0.70 per VCO at the centre.
 - Not modelled: with both VCOs at the centre, coincident peaks reach about 13.8 V at IC24, near its limit on +/-15 V, so the original may clip briefly there.
