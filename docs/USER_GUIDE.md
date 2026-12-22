@@ -557,7 +557,7 @@ VCO-2 square: two jumps per cycle
 
 Half a second of VCO-2 in LOW FREQ. Too slow to be a pitch, the wave itself is inaudible; only its sudden jumps get through, as clicks. With SOURCE MIX at 0 you hear none of it, only its effect on VCO-1 through CROSS MOD.
 
-**So, is the ticking normal?** Yes. With SOURCE MIX anywhere but fully left, you hear VCO-2 itself: a saw ticks once per cycle, a pulse or square twice; a sine has no jumps and just makes a faint, slow pulsing. Three related surprises:
+**So, is the ticking normal?** Yes. With SOURCE MIX turned up past about 0.8, you hear VCO-2 itself: a saw ticks once per cycle, a pulse or square twice; a sine has no jumps and just makes a faint, slow pulsing. Three related surprises:
 
 - **NOISE ignores LOW FREQ.** It is the half's ordinary noise source at any setting, so you get hiss, and through CROSS MOD a rough, noisy pitch rather than a slow random wander. For slow random steps use the LFO's RANDOM wave.
 - **SYNC ON defeats LOW FREQ.** VCO-1 restarts VCO-2 hundreds of times a second, so the slow wave never gets going; with CROSS MOD up you get a fixed pitch shift instead of a wobble.

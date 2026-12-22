@@ -1,6 +1,6 @@
 # VJP8 build report
 
-**Update (2026-12-22, 0.2.4):** 0.2.3 is released as `v0.2.3` (release pull request #220). `develop` holds the source-mix series and is ready for 0.2.4; see the section "0.2.4: source mix" at the end. The release pull request from `develop` into `main` waits for the owner's go (D-100). The reports below are kept as written.
+**Update (2026-12-22, 0.2.4):** 0.2.3 is released as `v0.2.3` (release pull request #220). 0.2.4 holds the source-mix series (milestone 0.2.4); see the section "0.2.4: source mix" at the end. The reports below are kept as written.
 
 **Update (2026-12-22, 0.2.3):** 0.2.2 is released as `v0.2.2` (release pull request #211). 0.2.3 holds milestone 0.2.3; see the section "0.2.3: the arpeggio under Hold, and cleanup" at the end. The reports below are kept as written.
 
