@@ -834,6 +834,36 @@ Step 04 (#216) raises the version, dates the changelog section and adds this sec
 
 16 of the 18 hashes changed since 0.2.3 (`git diff v0.2.3 -- tests/golden`); native and WASM agree. INIT's two (`slot1_poly1`, `slot1_unison`) are unchanged, because INIT plays VCO-1 alone. SYNC LEAD's two changed although it plays VCO-2 alone: each render starts 0.1 s after the patch change, while the knob's move from INIT's end is still settling. The difference to 0.2.3 peaks at about −110 dBFS in both renders and dies away in POLY 1 during the held chord.
 
+### Gate
+
+`tools/gate.sh` without filters on c455b98 (`develop` at d2558a1 plus the version and document changes), in an Ubuntu 24.04 cloud container with the gate's toolchain installed natively. The commit after it changes only this report; after that one, only the licence and document tests ran again.
+
+```
+gate: Linux x86_64, claude/project-thread-a2ff9j @ c455b98, jobs 4, shards 2
+ui             PASS              3s
+configure      PASS              1s
+build          PASS            548s
+ctest          PASS            278s  100% tests passed, 0 tests failed out of 4
+pluginval      PASS              5s  100% tests passed, 0 tests failed out of 1
+wasm-tests     PASS            393s  All tests passed (38286 assertions in 120 test cases, 2 shards)
+web-build      PASS              5s
+vitest         PASS              1s  Tests  18 passed (18)
+svelte-check   PASS              6s
+e2e            PASS            352s  6 skipped 106 passed (5.8m)
+gate: PASS in 916s
+```
+
+### Benchmark (§9.1, AC-N1.1)
+
+`tools/bench` in the same container (4 cores of an Intel Xeon at 2.10 GHz, GCC 13.3), 14 runs of the native benchmark for 0.2.4 and for 0.2.3, in alternation. Each run reports the median of 5:
+
+| Version | Median of the 14 runs | Range of the 14 runs |
+| --- | --- | --- |
+| 0.2.3 | 12.1 % of real time | 11.4 to 13.8 % |
+| 0.2.4 | 12.9 % of real time | 11.5 to 16.4 % |
+
+The host's own noise is larger than the difference, so a small extra cost of the shaper is likely but not pinned down: it adds two solves per half and control step. Every run is under the limit of 20 %, which AC-N1.1 defines for GitHub's `ubuntu-24.04` runner; CI checks it there on the release pull request. The WASM benchmark was not run.
+
 ### Open hardware check (§15.4)
 
 The gains are calculated from the schematics, not measured on an instrument, and the shaper's diode constants are decided (D). §15.4 therefore keeps the check: the VCO-1 and VCO-2 levels at SOURCE MIX 0, 2.5, 5, 7.5 and 10. On a board of S/N 202100 up, IC2 pins 1 and 7 should read about 3.24 V and 3.29 V at the knob's centre.
