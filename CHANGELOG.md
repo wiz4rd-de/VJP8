@@ -2,6 +2,12 @@
 
 What each VSX-8 release (called VJP8 up to 0.2.1) offers and what changed from one release to the next. Every release is a pull request from `develop` into `main`, a `v<version>` tag and a GitHub release with the desktop and web packages. `REPORT.md` has the details of every step, and `DECISIONS.md` gives the reasons (the D-numbers below).
 
+## 0.2.4 (unreleased)
+
+### Changed
+
+- **SOURCE MIX no longer drops in the middle:** both oscillators at 5.0 now play at 68 % each instead of 43 %, as the original's circuit does, so mixing two detuned oscillators keeps the loudness of one. Sounds with the knob away from its ends get up to about 4 to 5 dB louder and drive the filter a little harder. (D-132)
+
 ## 0.2.3 (December 22, 2026)
 
 **The arpeggio under HOLD.** One change to how the arpeggio holds its notes in UNISON and SOLO, and a cleanup of the spec, the tests and the documents. Spec v1.9.
