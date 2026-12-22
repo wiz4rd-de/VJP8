@@ -15,7 +15,7 @@ How to play and program it: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 - **Deterministic:** the same input renders bit-identically on every platform and in WebAssembly.
 - **Offline:** no network access, accounts or telemetry.
 
-The engine is a circuit model, not a clone of one particular unit or a bit-exact emulation. It is "exact where Roland is exact, parametric where the record is soft": every engine constant is tagged with its provenance (service notes, owner's manual, schematics, or decided). Every decided constant is one named value in `core/jp/constants.h`, so a later measurement on hardware can replace it without touching logic (SPEC §15.4).
+The engine is a circuit model, not a clone of one particular unit or a bit-exact emulation. It is "exact where Roland is exact, parametric where the record is soft": every engine constant is tagged with its provenance (service notes, owner's manual, schematics, firmware, or decided). Every decided constant is one named value in `core/jp/constants.h`, so a later measurement on hardware can replace it without touching logic (SPEC §15.4).
 
 VSX-8 ships its own default bank of seven original patches. It does not ship Roland's factory patches.
 
@@ -34,7 +34,7 @@ VSX-8 ships its own default bank of seven original patches. It does not ship Rol
 - **Plugin and standalone:** JUCE 9 `AudioProcessor` with a `WebBrowserComponent` editor.
 - **UI:** Svelte 5 and TypeScript, one bundle for all builds.
 - **Web:** the core compiled with Emscripten and run in a Wasm Audio Worklet.
-- **Tests:** Catch2 for the core (natively and under WASM in Node 22), Vitest for the keyboard map, Playwright for the UI (Chromium and WebKit), pluginval for the plugin formats.
+- **Tests:** Catch2 for the core (natively and under WASM in Node 22), Vitest for the keyboard map, the display, the layout and the theme contrast, Playwright for the UI (Chromium and WebKit), pluginval for the plugin formats.
 
 ## Building and testing
 
@@ -116,7 +116,7 @@ The page needs cross-origin isolation (`Cross-Origin-Opener-Policy: same-origin`
 UI tests (CI runs them on Ubuntu; `--with-deps` installs the browsers' system libraries on Linux):
 
 ```sh
-npm test --prefix ui                                                   # Vitest (keyboard map, display, theme contrast)
+npm test --prefix ui                                                   # Vitest (keyboard map, display, layout, theme contrast)
 npm run check --prefix ui                                              # svelte-check (types)
 npx --prefix ui playwright install --with-deps chromium webkit
 tools/ci/run_with_display.sh npm run e2e --prefix ui                   # Playwright, Chromium and WebKit
@@ -153,11 +153,11 @@ CI (SPEC §15.1) packages the builds with `tools/ci/package_desktop.sh <build di
 
 | File | Purpose |
 | --- | --- |
-| [`SPEC.md`](SPEC.md) | The product spec (v1.4) and single source of truth |
+| [`SPEC.md`](SPEC.md) | The product spec and single source of truth |
 | [`KICKOFF.md`](KICKOFF.md) | The prompt for the autonomous build: how to work, the definition of done, the final report |
 | [`.claude/`](.claude) | Claude Code setup for the build: Claude Opus 5.5 at `high` effort, plus two Claude Fable 5.2 agents that review each slice against the spec and take over stuck slices |
 
-Alongside the spec: `PLAN.md` (slices mapped to requirement IDs), `DECISIONS.md` (every choice the spec leaves open, every conflict and every retuned constant), `REPORT.md` (results and known gaps, written when the build is complete), `CHANGELOG.md` (what each release offers and what changed since the one before), `docs/LICENSES.md`, `docs/STATE.md`, and the source tree recommended in SPEC §14: `core/`, `plugin/`, `ui/`, `web/`, `tests/`, `banks/`, `tools/` and `third_party/JUCE`.
+Alongside the spec: `PLAN.md` (slices mapped to requirement IDs), `DECISIONS.md` (every choice the spec leaves open, every conflict and every retuned constant), `REPORT.md` (results and known gaps, written when the build is complete), `CHANGELOG.md` (what each release offers and what changed since the one before), `docs/LICENSES.md` (third-party licences), `docs/STATE.md` (the saved state's format), the reviews of the spec against the service notes (`docs/sn-review-2026-12-05.md`) and the firmware (`docs/fw-review-2026-12-06.md`), and the source tree recommended in SPEC §14: `core/`, `plugin/`, `ui/`, `web/`, `tests/`, `banks/`, `tools/` and `third_party/JUCE`.
 
 ### Reading the spec
 

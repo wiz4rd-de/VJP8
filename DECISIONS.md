@@ -86,7 +86,7 @@ VCOs run from `prepare()` regardless of gates. Before a voice has played its fir
 ## D-019 Voice assignment details (§7.2, F-8, F-10, F-11)
 
 - **Keys and sources.** A key is (source, note). Sources: each MIDI input port and channel (the wrapper's stream through `midi()` is port 16; the web page's Web MIDI inputs are ports 0–15, posted as `Midi` commands), the computer keyboard, and the host. Up to 256 keys can be down at once; a note-on beyond that is ignored. A key that no pool takes (a full POLY or UNISON pool) is still remembered as down, so a second note-on of the same key is ignored as a duplicate and its note-off does nothing. *(Superseded by D-102: such a key waits and takes the next voice that frees while it is down; its note-off removes it.)*
-- **POLY step 2 ties.** Among the voices whose key is up, never-used voices come first (lowest index), then the voice with the earliest gate-on; gate-on order is counted per event, so two gate-ons at the same control boundary keep their order. *(Superseded by D-103: the voice whose key went up longest ago.)*
+- **POLY step 2 ties.** Among the voices whose key is up, never-used voices come first (lowest index), then the voice with the earliest gate-on; gate-on order is counted per event, so two gate-ons at the same control boundary keep their order. *(Superseded by D-103 for POLY 1: the voice whose key went up longest ago; by D-104 for POLY 2: the highest-numbered voice whose key is up.)*
 - **UNISON.** Each voice plays its key with that key's velocity; only voices whose key changed, or whose gate was off, are re-gated. **SOLO.** The list holds up to 256 keys; the voice plays the lowest Kn, with the velocity of the key that gated it on.
 - **LFO delay triggers** are checked immediately before a gate-on in a pool that the arpeggio does not play (the WHOLE pool triggers both halves); for the arpeggio pool, when the note list becomes non-empty.
 - **Hold.** A pool's held state is recomputed after every change of the HOLD settings, the pedal or the key mode; a hold end processes the pool as R-A3 says. The pedal's two sources are Space (bit 0) and CC64 (bit 1). CC123 clears both without touching the HOLD settings.
@@ -531,7 +531,7 @@ FW 1239 sizes UNISON to the smallest power of two covering the keys down (capped
 
 FW 1606 and 15E4 play the arpeggio pool's voice slots, highest first. The list now has N slots (8 in WHOLE, 4 in SPLIT and DUAL), filled by the assign mode's slot rule; a refill takes the released key's position; under Hold a new key replaces one held note (FW 12E7), not the whole list. Further keys wait (step 02).
 
-Slot rule per assign mode: POLY 2 the highest slot whose key is up, with the chord settle of D-104 over the slots; POLY 1 the release queue of D-103 over the slots (a slot that last held the same note, then the slot whose key went up longest ago). UNISON and SOLO keep the former list: key-down order, a key-up closes the gap, and under Hold the first key-down after all keys are up replaces the list, as R-A3 does for their voices. `kArpMaxNotes` is removed; N is the pool's voice count.
+Slot rule per assign mode: POLY 2 the highest slot whose key is up, with the chord settle of D-104 over the slots; POLY 1 the release queue of D-103 over the slots (a slot that last held the same note, then the slot whose key went up longest ago). UNISON and SOLO keep the former list: key-down order, a key-up closes the gap, and under Hold the first key-down after all keys are up replaces the list, as R-A3 does for their voices. `kArpMaxNotes` is removed; N is the pool's voice count. *Extended by D-130 (0.2.3): under Hold the UNISON and SOLO list also follows R-A3's re-press and full-list rules.*
 
 ## D-108 Arpeggio steps on the next voice in turn, full-step gate (R-A4, AC-A4.2, AC-A4.3)
 
@@ -585,7 +585,7 @@ The owner confirmed these readings of 0.2.0 as implemented (decision E on #158, 
 
 ## D-118 UNISON under Hold: a full list gives a held key's group to a new or waiting key (R-A3, AC-A3.2)
 
-Owner's decision A on #158 (Dec 9, 2026). With the list full under Hold, a key-down (new, or waiting when a list key goes up) takes the list place and group of the list key that went up longest ago, and that group retriggers from its level, as POLY takes a held voice. It waits only while every list key is down. The first key-down after all keys are up still replaces the list. The firmware review did not trace UNISON under Hold, so R-A3's UNISON and SOLO rules are D, not FW. The arpeggio's UNISON list (D-107) is unchanged. No golden render uses Hold.
+Owner's decision A on #158 (Dec 9, 2026). With the list full under Hold, a key-down (new, or waiting when a list key goes up) takes the list place and group of the list key that went up longest ago, and that group retriggers from its level, as POLY takes a held voice. It waits only while every list key is down. The first key-down after all keys are up still replaces the list. The firmware review did not trace UNISON under Hold, so R-A3's UNISON and SOLO rules are D, not FW. The arpeggio's UNISON list (D-107) is unchanged. No golden render uses Hold. *The sentence on the arpeggio's list is superseded by D-130 (0.2.3): the list follows this rule too, in UNISON and SOLO.*
 
 ## D-119 Under Hold, a re-pressed list key keeps its entry (R-A3, AC-A3.2)
 
@@ -629,3 +629,21 @@ The panel coalesces slider, knob and switch moves per binding and sent them only
 ## D-127 Version 0.2.2 is released as it is (§9.3, §15.1)
 
 Owner's decision (Dec 21, 2026): 0.2.2 ships what `develop` holds since 0.2.1, the VSX-8 rename (D-124), the new panel (D-125), the README, the Linux screenshots from the `vsx8-u24` image and the panel send fix (D-126). The eight issues planned for 0.2.2 (#183 to #190: spec, doc and test cleanup and three owner decisions on the arpeggio and UNISON) move to milestone 0.2.3; none of them changes the sound. `VERSION` and the places that repeat it are raised to 0.2.2, the user guide's footer names spec v1.8, and `CHANGELOG.md`'s 0.2.2 section is dated, so it becomes the release notes (D-112). Files and state keep version 2, so this is a patch release. The `darwin` screenshots of AC-SC1 are regenerated on the Mac before the release pull request is merged.
+
+## D-128 The restart of the arpeggio's voice turn is listed as D and tested (R-A4, AC-A4.2, §15.4)
+
+Owner's decision on #185 (Dec 21, 2026). R-A4 says that the turn starts again at the highest voice when the arpeggio is turned on, when the note list becomes empty, and after a key-mode or assign-mode change or CC123. That rule is D, but it was named nowhere else. The preface's assign-and-arpeggio row and the §15.4 "Arpeggio details" row now list it, the latter as an open check on a real Jupiter-8. AC-A4.2 pins it: with voice 6 the last one played, each of these events followed by a new key gives voice 8, then voice 7. The behaviour is unchanged.
+
+## D-129 The UNISON group split stays a check on the original instrument (§15.4, R-A2)
+
+Owner's decision A on #186 (Dec 21, 2026). The §15.4 row "Assignment details" keeps UNISON as a check, and now says what to look for instead of "UNISON spread": three keys on 8 voices give 2 + 2 + 2 with two voices silent, as read from the firmware (FW 1239, 13B6; D-106). The split is FW, not D, so the preface rightly no longer lists it among the D details; it stays in §15.4 because the firmware was read by hand from a disassembly that was never run, and SOLO's priority (D-120) was such a misreading. An observation of the owner on the instrument would rank above the reading (D-115). Docs only; no behaviour change.
+
+## D-130 The arpeggio list in UNISON and SOLO follows R-A3 under Hold (R-A4, AC-A4.3)
+
+Owner's decision A on #183 (Dec 21, 2026). D-118 and D-119 changed only the voice lists, so with the arpeggio on in UNISON or SOLO a held list key pressed again got a second entry, and with the list full a new key waited until every list key was up or the hold ended. The arpeggio's list now follows the same rules: a list key pressed again while its key is up and another list key is down is set down again in its own place, with its new velocity; with the list full, a key-down of a key not in the list, new or waiting, takes the place of the list key that went up longest ago, and waits only while every list key is down. The first key-down after all keys are up still replaces the list, and that rule comes first.
+
+The full-list rule applies to SOLO too: its voice list has no limit, but the arpeggio's list holds N notes in both modes (D-107). A key that takes a place plays at that position; neither case changes the list's length, so the step counter goes on where it was. The step that is sounding is not cut short. POLY 1 and POLY 2 are unchanged. D, not FW: neither the manual nor the firmware fixes this list (D-117). No golden render uses the arpeggio with Hold.
+
+## D-131 Version 0.2.3 (§9.3, §15.1)
+
+The owner asked for the release on Dec 22, 2026, with README and every other document brought up to date first. 0.2.3 ships milestone 0.2.3 (#183 to #190). D-127 said that none of these issues changes the sound; the owner's decision on #183 (D-130) then changed which notes the arpeggio plays under Hold in UNISON and SOLO, which is audible. `VERSION` and the places that repeat it are raised to 0.2.3, the user guide's footer names spec v1.9, and `CHANGELOG.md`'s 0.2.3 section is dated, so it becomes the release notes (D-112). Files and state keep version 2, so this is a patch release. PLAN, KICKOFF, the reviews and the performance profile stay as they are, as records of their time (D-124). The SOURCE MIX series (#212) is planned for 0.2.4 and is not in this release.

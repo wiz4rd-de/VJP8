@@ -708,8 +708,10 @@ int Assigner::arpSlotAt(int i) const {
 
 // A key-down of the arpeggio pool takes a slot by the assign mode's rule for voices (R-A2, R-A4):
 // POLY 2 the highest slot whose key is up (an empty slot, or a held note: FW 12E7), with the chord
-// settle; POLY 1 the release queue of R-A2; UNISON and SOLO append to the list in key-down order,
-// and under Hold the first key-down after all keys are up replaces the list (R-A3, D-107).
+// settle; POLY 1 the release queue of R-A2. UNISON and SOLO append to the list in key-down order;
+// under Hold the list follows R-A3's rules for the voice lists (D-107, D-130): the first key-down
+// after all keys are up replaces it, a list key pressed again takes its own place back, and with
+// the list full another key takes the place of the list key that went up longest ago.
 bool Assigner::arpKeyDown(KeyRef key, int note, int vel, bool waiting) {
   const int n = arpSlotCount();
   const int assign = model_->perf.assign;
@@ -724,7 +726,17 @@ bool Assigner::arpKeyDown(KeyRef key, int note, int vel, bool waiting) {
         arpLen_ = 0;
       }
     }
-    if (arpLen_ < n) pick = n - 1 - arpLen_;  // the list is compacted to the highest slots
+    // Only under Hold is a slot occupied while its key is up.
+    int oldest = -1;
+    for (int i = 0; i < n; ++i) {
+      const ArpSlot& s = arpSlots_[i];
+      if (!s.occupied || s.down) continue;
+      if (s.key == key) pick = i;  // the key's own place, no second entry
+      if (oldest < 0 || s.upSeq < arpSlots_[oldest].upSeq) oldest = i;
+    }
+    // A key not in the list: the next slot (the list is compacted to the highest slots), or with
+    // every slot taken the place of the key that went up longest ago.
+    if (pick < 0) pick = arpLen_ < n ? n - 1 - arpLen_ : oldest;
   } else if (assign == AM_POLY2) {
     for (int i = n - 1; i >= 0 && pick < 0; --i)
       if (!arpSlots_[i].down) pick = i;
@@ -822,8 +834,8 @@ void Assigner::arpKeyUp(KeyRef key) {
   else arpCounter_ %= static_cast<uint32_t>(arpCycleLength());
 }
 
-// Keys that found no slot wait while they are down; whenever a slot frees, the lowest waiting key
-// (ties: earliest key-down) takes it (R-A2 step 3, FW 128F).
+// Keys that found no slot wait while they are down; whenever a slot's key goes up, also under Hold,
+// the lowest waiting key (ties: earliest key-down) takes the slot (R-A2 step 3, FW 128F).
 void Assigner::arpTakeWaiting() {
   for (;;) {
     KeyEntry* best = nullptr;

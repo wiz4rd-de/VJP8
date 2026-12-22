@@ -1,9 +1,9 @@
 // VSX-8 engine constants.
 //
 // Every constant decided by the spec (provenance D, SPEC preface) is one named
-// value in this file, tagged in its comment. Values with SN, OM or SCH provenance
+// value in this file, tagged in its comment. Values with SN, OM, SCH or FW provenance
 // that the engine needs are listed too, with their tag, so the whole model can be
-// read in one place. SN, OM and SCH values are never changed to make a test pass;
+// read in one place. SN, OM, SCH and FW values are never changed to make a test pass;
 // a retuned D constant carries its old value and the reason here and in
 // DECISIONS.md.
 #pragma once
