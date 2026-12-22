@@ -733,4 +733,4 @@ Open with **SETTINGS** or `Alt`+`,`. Changes apply at once and are saved.
 | `state.bin` | Standalone: everything (bank, both sounds, settings). Written automatically. |
 | `bank.vsx8bank` | Standalone: a copy of the bank written beside `state.bin`, for you to keep or share. |
 
-*Written for VSX-8 0.2.3, from its [specification](../SPEC.md) (v1.9). Slider-to-value figures are calculated from the specified engine laws; the recipe settings are suggestions to start from.*
+*Written for VSX-8 0.2.4, from its [specification](../SPEC.md) (v1.10). Slider-to-value figures are calculated from the specified engine laws; the recipe settings are suggestions to start from.*

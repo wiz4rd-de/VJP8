@@ -661,3 +661,7 @@ PAD, BASS and XMOD BELL move their SOURCE MIX byte (114 to 107, 107 to 98, 60 to
 ## D-134 The VCO-2 FINE TUNE pot's dead zone is recorded, not modelled (§4.1)
 
 FW 0B6E-0B82 turns FINE TUNE pot readings 7Bh-85h into 80h and moves all others 5 counts towards the centre, so the original stores only 5-250. It helps a mechanical pot find its centre. VSX-8's knob writes the stored byte itself, shows cents and reaches the OM's full +/-50 cents, so the dead zone is left out (D). The claim that VCO-2 RANGE is the only pot the firmware changes is corrected.
+
+## D-135 Version 0.2.4 (§9.3, §15.1)
+
+`VERSION` and the places that repeat it are raised to 0.2.4 for the source-mix law (tracking issue #212). Files and state keep version 2, and stored bytes keep their meaning as knob positions, so this is a patch release although sounds with a mixed SOURCE MIX get louder. `CHANGELOG.md`'s 0.2.4 section is dated, so it becomes the release notes (D-112). The release pull request into `main` is opened on the owner's go.
