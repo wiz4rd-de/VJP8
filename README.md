@@ -175,7 +175,7 @@ Alongside the spec: `PLAN.md` (slices mapped to requirement IDs), `DECISIONS.md`
 
 ## Testing
 
-Every acceptance criterion in SPEC §13 is an automated test with its ID (for example `AC-E8.1`) in the test name. Core criteria run natively and under WASM with identical expectations. Most criteria run locally. The macOS and Windows builds, AU, the cross-OS comparison of the golden renders and the benchmark thresholds run only in CI on GitHub Actions.
+Every acceptance criterion in SPEC §13 is an automated test with its ID (for example `AC-E8.1`) in the test name. Core criteria run natively and under WASM with identical expectations. Most criteria run locally. From a Linux machine, the macOS and Windows builds, AU, the cross-OS comparison of the golden renders and the benchmark thresholds run only in CI on GitHub Actions.
 
 ## Branches and releases
 

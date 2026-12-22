@@ -2,7 +2,7 @@
 
 What each VSX-8 release (called VJP8 up to 0.2.1) offers and what changed from one release to the next. Every release is a pull request from `develop` into `main`, a `v<version>` tag and a GitHub release with the desktop and web packages. `REPORT.md` has the details of every step, and `DECISIONS.md` gives the reasons (the D-numbers below).
 
-## 0.2.4 (December 22, 2026)
+## 0.2.4 (December 23, 2026)
 
 **SOURCE MIX like the original.** Mixing both oscillators no longer costs loudness. Spec v1.10.
 
