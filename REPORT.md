@@ -832,7 +832,7 @@ Step 04 (#216) raises the version, dates the changelog section and adds this sec
 
 ### Golden hashes (AC-E1.3)
 
-16 of the 18 hashes changed since 0.2.3 (`git diff v0.2.3 -- tests/golden`); native and WASM agree. INIT's two (`slot1_poly1`, `slot1_unison`) are unchanged, because INIT plays VCO-1 alone. SYNC LEAD's two changed although it plays VCO-2 alone: each render starts 0.1 s after the patch change, while the knob's move from INIT's end is still settling. The difference to 0.2.3 peaks at about −110 dBFS in both renders and dies away in POLY 1 during the held chord.
+16 of the 18 hashes changed since 0.2.3 (`git diff v0.2.3 -- tests/golden`); native and WASM agree. INIT's two (`slot1_poly1`, `slot1_unison`) are unchanged, because INIT plays VCO-1 alone. SYNC LEAD's two changed although it plays VCO-2 alone: each render starts 0.1 s after the patch change, while the knob's move from INIT's end is still settling. The difference to 0.2.3 peaks at about −110 dBFS in both renders and then falls to single float steps. A second, smaller cause remains after settling: at SOURCE MIX 10 VCO-1's gain is now about −213 dB instead of exactly 0, which alone changes a few samples by one float step.
 
 ### Gate
 

@@ -13,7 +13,7 @@ What each VSX-8 release (called VJP8 up to 0.2.1) offers and what changed from o
 
 ### Golden renders
 
-16 of the 18 golden hashes changed: every render except INIT's two, which play VCO-1 alone. BRASS, STRINGS, PAD, BASS, XMOD BELL, SWEEP and the two preset renders follow the new SOURCE MIX, and PAD, BASS and XMOD BELL also their moved knob. SYNC LEAD plays VCO-2 alone and keeps its level; its two hashes changed only through the settling after the patch change, a difference below −100 dBFS.
+16 of the 18 golden hashes changed: every render except INIT's two, which play VCO-1 alone. BRASS, STRINGS, PAD, BASS, XMOD BELL, SWEEP and the two preset renders follow the new SOURCE MIX, and PAD, BASS and XMOD BELL also their moved knob. SYNC LEAD plays VCO-2 alone and keeps its level; its two hashes changed through the settling after the patch change and a trace of VCO-1 at the knob's end stop (about −213 dB), a difference below −100 dBFS.
 
 ## 0.2.3 (December 22, 2026)
 
