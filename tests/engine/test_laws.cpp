@@ -74,3 +74,32 @@ TEST_CASE("AC-E16.2 control stage", "[engine][E16]") {
     if (!(law::ota(t) >= 0.0)) nonNegativeTiny = false;
   CHECK(nonNegativeTiny);
 }
+
+TEST_CASE("AC-E6.2 source mix shaper", "[engine][E6]") {
+  const double b[] = {0.0, 64.0, 127.5, 191.0, 255.0};
+  const double v1[] = {4.4522, 3.8603, 3.2361, 1.7703, 0.0179}, v2[] = {0.0, 1.6736, 3.2924, 3.9628, 4.5376};
+  for (int i = 0; i < 5; ++i) {
+    INFO("byte " << b[i]);
+    CHECK(law::mixLevel1V(b[i]) == Catch::Approx(v1[i]).margin(0.001));
+    CHECK(law::mixLevel2V(b[i]) == Catch::Approx(v2[i]).margin(0.001));
+  }
+  // Both gains are exactly 1 at their own end; VCO-2's is exactly 0 at byte 0, VCO-1's is negligible at 255.
+  CHECK(law::mixVco1(0.0) == 1.0);
+  CHECK(law::mixVco2(255.0) == 1.0);
+  CHECK(law::mixVco2(0.0) == 0.0);
+  CHECK(law::mixVco1(255.0) < 1e-9);
+  // Equal at the centre (SN change information, item 9).
+  CHECK(std::fabs(law::mixVco1(127.5) - law::mixVco2(127.5)) < 0.002);
+  // Monotonic, and the power sum stays within 1.1 dB of one VCO at full.
+  bool monotonic = true;
+  double least = 1.0, most = 0.0;
+  for (int i = 0; i <= 2550; ++i) {
+    const double x = i / 10.0, g1 = law::mixVco1(x), g2 = law::mixVco2(x), p = 10.0 * std::log10(g1 * g1 + g2 * g2);
+    if (i > 0 && (g1 > law::mixVco1(x - 0.1) || g2 < law::mixVco2(x - 0.1))) monotonic = false;
+    least = std::min(least, p);
+    most = std::max(most, p);
+  }
+  CHECK(monotonic);
+  CHECK(least > -1.1);
+  CHECK(most <= 0.0);
+}

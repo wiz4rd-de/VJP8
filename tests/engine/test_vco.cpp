@@ -67,12 +67,12 @@ TEST_CASE("AC-E5.1 waveform shapes at 100 Hz", "[engine][E5]") {
         r.capture(0, TAP_MIXER, a);
         r.capture(3, TAP_MIXER, b);
         r.seconds(0.1);
-        // The same noise; VCO-1's gain law::mixVco1 is 0 at a smoothed m near 255 (control stage below
-        // its threshold, R-E6), so only VCO-2's gain law::mixVco2 passes the shared noise.
+        // The same noise; VCO-1's gain law::mixVco1 is about 2e-11 at a smoothed m near 255 (its control
+        // stage is far below the knee, R-E6), so only VCO-2's gain law::mixVco2 passes the shared noise.
         REQUIRE(a.size() == b.size());
         double diff = 0.0;
         for (size_t i = 0; i < a.size(); ++i) diff = std::max(diff, std::fabs(a[i] - b[i]));
-        CHECK(diff < 1e-12);
+        CHECK(diff < 1e-9);
         CHECK(rms(a, 0, a.size()) == Catch::Approx(0.167).epsilon(0.1));
         continue;
       }
@@ -135,9 +135,9 @@ TEST_CASE("AC-E5.4 saw alias components below 20 kHz", "[engine][E5]") {
 }
 
 TEST_CASE("AC-E6.1 source mix gains", "[engine][E6]") {
-  const int mixes[4] = {0, 64, 128, 255};
-  const double g1[4] = {1.0, 0.7143, 0.4296, 0.0}, g2[4] = {0.0, 0.1525, 0.4340, 1.0};
-  for (int i = 0; i < 4; ++i) {
+  const int mixes[5] = {0, 64, 128, 191, 255};
+  const double g1[5] = {1.0, 0.8461, 0.6826, 0.3055, 0.0}, g2[5] = {0.0, 0.2746, 0.6856, 0.8537, 1.0};
+  for (int i = 0; i < 5; ++i) {
     Rig r(96000.0);
     r.setW(W_VCO1_WAVE, 3);
     r.setW(W_VCO2_WAVE, 0);

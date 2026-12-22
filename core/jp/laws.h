@@ -37,11 +37,11 @@ inline double otaS() {
   static const double s = (1.0 - k::kOtaVebFull) / (fm::exp(k::kOtaVebFull / k::kOtaSlope) - 1.0);
   return s;
 }
-// x(v) by Newton's method on w = ln(1 + x/s): the residual s (e^w - 1) + n w - v is convex and increasing
-// in w, and both start values are above the root, so the steps fall monotonically onto it.
-inline double otaX(double v) {
+// x(v) of v = x + n ln(1 + x/s) by Newton's method on w = ln(1 + x/s): the residual s (e^w - 1) + n w - v
+// is convex and increasing in w, and both start values are above the root, so the steps fall
+// monotonically onto it. Also solves the diodes of the source-mix shaper (R-E6).
+inline double kneeX(double v, double n, double s) {
   if (v <= 0.0) return 0.0;
-  const double n = k::kOtaSlope, s = otaS();
   const double wLog = fm::log(1.0 + v / s), wLin = v / n;
   double w = wLog < wLin ? wLog : wLin;
   for (int i = 0; i < k::kOtaNewtonSteps; ++i) {
@@ -52,6 +52,7 @@ inline double otaX(double v) {
   const double x = v - n * w;
   return x < 0.0 ? 0.0 : x;
 }
+inline double otaX(double v) { return kneeX(v, k::kOtaSlope, otaS()); }
 // g(u): 0 at u <= 0, exactly 1 at u >= 1, never negative.
 inline double ota(double u) { return u >= 1.0 ? 1.0 : otaX(u) / (1.0 - k::kOtaVebFull); }
 
@@ -114,8 +115,33 @@ inline double vco2RangeSemis(double b) { return vco2RangeStep(static_cast<int>(f
 inline double fineCents(double b) { return clamp((b - 128.0) * k::kFineCents / 127.0, -k::kFineCents, k::kFineCents); }
 
 // ---------------------------------------------------------------- mixer, HPF (R-E6, R-E7)
-inline double mixVco1(double b) { return ota(1.0 - b / 255.0); }  // VCO-1 gain
-inline double mixVco2(double b) { return ota(b / 255.0); }        // VCO-2 gain
+// The VCO LEVEL shaper (R-E6): the SOURCE MIX line voltage vm becomes two level voltages, VCO-1's
+// falling and VCO-2's rising. a is a line without its diode; e > 0 is the voltage that makes the
+// diode conduct, and x the part of it across the loop resistance, which pulls the line down.
+inline double mixLineV(double b) { return k::kMixFullScale * k::kMixLineLoad * (b / 255.0); }
+inline double mixLevel1V(double b) {
+  const double a = k::kMixSupply * k::kMixR17 / k::kMixR18 - mixLineV(b) * k::kMixR17 / k::kMixR19;
+  const double r = k::kMixR16 / k::kMixR14, loop = k::kMixR16 + k::kMixR17;
+  const double e = a - k::kMixSupply * r;
+  return a - kneeX(e, k::kMixDiodeNVt * (1.0 + r), k::kMixDiodeIs * loop) * k::kMixR17 / loop;
+}
+inline double mixLevel2V(double b) {
+  const double vp = mixLineV(b) * k::kMixR21 / (k::kMixR20 + k::kMixR21);
+  const double a = vp * (1.0 + k::kMixR23 / k::kMixR24);
+  const double r = k::kMixR25 / k::kMixR26, loop = k::kMixR25 + k::kMixR23;
+  const double e = a - vp * (1.0 + r) - k::kMixSupply * r;
+  return a - kneeX(e, k::kMixDiodeNVt * (1.0 + r), k::kMixDiodeIs * loop) * k::kMixR23 / loop;
+}
+// Each gain relative to its own end stop, as the trimmers VR13 and VR15 set it. The end-stop values
+// are computed once; updateHalfLaws calls both in the priming control step, so render() never does.
+inline double mixVco1(double b) {
+  static const double full = otaX(mixLevel1V(0.0) / k::kMixFullScale);
+  return otaX(mixLevel1V(b) / k::kMixFullScale) / full;
+}
+inline double mixVco2(double b) {
+  static const double full = otaX(mixLevel2V(255.0) / k::kMixFullScale);
+  return otaX(mixLevel2V(b) / k::kMixFullScale) / full;
+}
 inline double hpfHz(double b) { return k::kHpfMinHz + k::kHpfSpanHz * ota(b / 255.0); }
 
 // ---------------------------------------------------------------- VCF (R-E8)
