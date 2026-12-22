@@ -1,5 +1,7 @@
 # VJP8 build report
 
+**Update (2026-12-22, 0.2.4):** 0.2.3 is released as `v0.2.3` (release pull request #220). `develop` holds the source-mix series and is ready for 0.2.4; see the section "0.2.4: source mix" at the end. The release pull request from `develop` into `main` waits for the owner's go (D-100). The reports below are kept as written.
+
 **Update (2026-12-22, 0.2.3):** 0.2.2 is released as `v0.2.2` (release pull request #211). 0.2.3 holds milestone 0.2.3; see the section "0.2.3: the arpeggio under Hold, and cleanup" at the end. The reports below are kept as written.
 
 **Update (2026-12-21, 0.2.2):** 0.2.1 is released as `v0.2.1` (release pull request #192). 0.2.2 is the VSX-8 release, as `develop` holds it; see the section "0.2.2: VSX-8" at the end. The reports below are kept as written.
@@ -117,6 +119,7 @@ CI re-runs every local criterion on Ubuntu, and the Catch2 and plugin criteria a
 | AC-E5.1, AC-E5.4 | Local, native + WASM | `tests/engine/test_vco.cpp` | Passed locally |
 | AC-E5.2, AC-E5.3 | Local, native + WASM | `tests/engine/test_keycv.cpp` | Passed locally |
 | AC-E6.1 | Local, native + WASM | `tests/engine/test_vco.cpp` | Passed locally |
+| AC-E6.2 | Local, native + WASM | `tests/engine/test_laws.cpp` | Added in 0.2.4 (D-132); see the section "0.2.4: source mix" |
 | AC-E7.1 | Local, native + WASM | `tests/engine/test_filters.cpp` | Passed locally |
 | AC-E8.1 – AC-E8.4 | Local, native + WASM | `tests/engine/test_filters.cpp` | Passed locally |
 | AC-E9.1 | Local, native + WASM | `tests/engine/test_vca_env.cpp`, `tests/engine/test_halves.cpp` (velocity part) | Passed locally |
@@ -807,3 +810,65 @@ gate: PASS in 897s
 
 - AU pluginval: the Mac's gate and CI's macOS job on the release pull request into `main`.
 - The `darwin` screenshots of AC-SC1: only the Mac's gate. They still show the panel from before D-125, because 0.2.2 was released without regenerating them, so this step of the Mac's gate fails until they are regenerated there. CI does not compare them. Nothing under `ui/` changed since 0.2.2 except the version numbers.
+
+## 0.2.4: source mix
+
+The owner heard the level drop when mixing both VCOs. SOURCE MIX drove the two level stages straight from the knob, which left each VCO at 43 % at the centre; the original has a shaping circuit in front of them, the VCO LEVEL shaper of the module controller. 0.2.4 (tracking issue #212) models it. The spec goes to v1.10. Decisions D-132 to D-135.
+
+- **Law (R-E6, D-132):** each VCO plays at 68 % at the centre, and the power sum of the two stays within 1.1 dB over the travel. AC-E6.1 has the new gains; AC-E6.2 is new and pins the shaper.
+- **Default bank (D-133):** PAD, BASS and XMOD BELL move their SOURCE MIX byte, and two user-guide recipes their knob position, so the balance between the VCOs stays as it was. The patches that mix both VCOs come out 1.6 to 4 dB louder; this is accepted, and more than 8 dB of headroom remain.
+- **User patches** are not converted: with the knob away from its ends they get up to about 4 to 5 dB louder and drive the filter a little harder.
+- **Files, state and host parameters** are unchanged.
+
+### Merged pull requests (tracking issue #212)
+
+| Step | Issue | PR | What changed |
+| --- | --- | --- | --- |
+| 01 | #213 | #221 | SOURCE MIX through the VCO LEVEL shaper; spec, tests and goldens (D-132, supersedes D-051) |
+| 02 | #214 | #230 | Default bank and recipes keep their VCO balance; goldens (D-133) |
+| 03 | #215 | #231 | The review `docs/source-mix-review-2026-12-21.md`, the user guide, the VCO-2 FINE TUNE dead zone recorded and not modelled, spec v1.10 (docs only, D-134) |
+
+Step 04 (#216) raises the version, dates the changelog section and adds this section (D-135).
+
+### Golden hashes (AC-E1.3)
+
+16 of the 18 hashes changed since 0.2.3 (`git diff v0.2.3 -- tests/golden`); native and WASM agree. INIT's two (`slot1_poly1`, `slot1_unison`) are unchanged, because INIT plays VCO-1 alone. SYNC LEAD's two changed although it plays VCO-2 alone: each render starts 0.1 s after the patch change, while the knob's move from INIT's end is still settling. The difference to 0.2.3 peaks at about −110 dBFS in both renders and then falls to single float steps. A second, smaller cause remains after settling: at SOURCE MIX 10 VCO-1's gain is now about −213 dB instead of exactly 0, which alone changes a few samples by one float step.
+
+### Gate
+
+`tools/gate.sh` without filters on c455b98 (`develop` at d2558a1 plus the version and document changes), in an Ubuntu 24.04 cloud container with the gate's toolchain installed natively. The commit after it changes only this report; after that one, only the licence and document tests ran again.
+
+```
+gate: Linux x86_64, claude/project-thread-a2ff9j @ c455b98, jobs 4, shards 2
+ui             PASS              3s
+configure      PASS              1s
+build          PASS            548s
+ctest          PASS            278s  100% tests passed, 0 tests failed out of 4
+pluginval      PASS              5s  100% tests passed, 0 tests failed out of 1
+wasm-tests     PASS            393s  All tests passed (38286 assertions in 120 test cases, 2 shards)
+web-build      PASS              5s
+vitest         PASS              1s  Tests  18 passed (18)
+svelte-check   PASS              6s
+e2e            PASS            352s  6 skipped 106 passed (5.8m)
+gate: PASS in 916s
+```
+
+### Benchmark (§9.1, AC-N1.1)
+
+`tools/bench` in the same container (4 cores of an Intel Xeon at 2.10 GHz, GCC 13.3), 14 runs of the native benchmark for 0.2.4 and for 0.2.3, in alternation. Each run reports the median of 5:
+
+| Version | Median of the 14 runs | Range of the 14 runs |
+| --- | --- | --- |
+| 0.2.3 | 12.1 % of real time | 11.4 to 13.8 % |
+| 0.2.4 | 12.9 % of real time | 11.5 to 16.4 % |
+
+The host's own noise is larger than the difference, so a small extra cost of the shaper is likely but not pinned down: it adds two solves per half and control step. Every run is under the limit of 20 %, which AC-N1.1 defines for GitHub's `ubuntu-24.04` runner; CI checks it there on the release pull request. The WASM benchmark was not run.
+
+### Open hardware check (§15.4)
+
+The gains are calculated from the schematics, not measured on an instrument, and the shaper's diode constants are decided (D). §15.4 therefore keeps the check: the VCO-1 and VCO-2 levels at SOURCE MIX 0, 2.5, 5, 7.5 and 10. On a board of S/N 202100 up, IC2 pins 1 and 7 should read about 3.24 V and 3.29 V at the knob's centre.
+
+### What was not run
+
+- **macOS:** AU pluginval (the Mac's gate, and CI's macOS job on the release pull request) and the `darwin` screenshots of AC-SC1 (only the Mac's gate). The `darwin` baselines still show the panel from before D-125 (see the 0.2.3 section). Nothing under `ui/` changed since 0.2.3 except the version numbers.
+- **CI:** the full matrix (macOS, Windows, Ubuntu, WASM) did not run on this series. It runs on the release pull request into `main`.
