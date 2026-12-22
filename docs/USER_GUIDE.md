@@ -505,7 +505,7 @@ INIT is VCO-1 alone, a saw at 8′, with the filter wide open, no modulation and
 ### 3. Sync lead
 
 1. **VCO-2** SYNC ON, WAVEFORM saw, RANGE +7. VCO-1 (saw, 8′) now sets the pitch, and VCO-2's range sets the tone.
-2. **SOURCE MIX** 7.3: mostly VCO-2, the synced one.
+2. **SOURCE MIX** 8.0: mostly VCO-2, the synced one.
 3. **VCO MODULATOR** destination switch VCO-2, ENV MOD 4.4.
 4. **ENV-1** A 0, D 3.9, S 2.0, R 2.0: each note starts with a tearing sweep that settles.
 5. **VCF** CUTOFF FREQ 7.0, RES 2.0, ENV MOD 2.5 (ENV-1).
@@ -518,7 +518,7 @@ INIT is VCO-1 alone, a saw at 8′, with the filter wide open, no modulation and
 ### 4. Plucky arpeggio
 
 1. **VCO-1** WAVEFORM square.
-2. **VCO-2** RANGE +12 (4′), WAVEFORM sine. **SOURCE MIX** 3.5: a little clean octave on top.
+2. **VCO-2** RANGE +12 (4′), WAVEFORM sine. **SOURCE MIX** 3.0: a little clean octave on top.
 3. **VCF** CUTOFF FREQ 3.0, RES 4.3, ENV MOD 5.6 (ENV-1), KEY FOLLOW 5.8.
 4. **ENV-1** A 0, D 2.3, S 0, R 2.3.
 5. **ENV-2** A 0, D 3.3, S 0, R 2.7: every note dies away even while held, which is what makes it pluck.

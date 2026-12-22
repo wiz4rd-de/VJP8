@@ -7,6 +7,7 @@ What each VSX-8 release (called VJP8 up to 0.2.1) offers and what changed from o
 ### Changed
 
 - **SOURCE MIX no longer drops in the middle:** both oscillators at 5.0 now play at 68 % each instead of 43 %, as the original's circuit does, so mixing two detuned oscillators keeps the loudness of one. Sounds with the knob away from its ends get up to about 4 to 5 dB louder and drive the filter a little harder. (D-132)
+- **Default bank:** PAD, BASS and XMOD BELL keep their balance between the two oscillators under the new SOURCE MIX. Your own sounds are not converted: where the knob is off-centre, the quieter oscillator comes out a little stronger than before. (D-133)
 
 ## 0.2.3 (December 22, 2026)
 
