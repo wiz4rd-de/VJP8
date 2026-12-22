@@ -806,4 +806,4 @@ gate: PASS in 897s
 ### What only the other machine checks
 
 - AU pluginval: the Mac's gate and CI's macOS job on the release pull request into `main`.
-- The `darwin` screenshots of AC-SC1: only the Mac's gate. Nothing under `ui/` changed since 0.2.2 except the version numbers.
+- The `darwin` screenshots of AC-SC1: only the Mac's gate. They still show the panel from before D-125, because 0.2.2 was released without regenerating them, so this step of the Mac's gate fails until they are regenerated there. CI does not compare them. Nothing under `ui/` changed since 0.2.2 except the version numbers.
