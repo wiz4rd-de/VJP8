@@ -231,7 +231,7 @@ A slow wave that does nothing by itself; you hear it through the LFO MOD control
 
 ### SOURCE MIX (the knob between VCO-2 and HPF)
 
-Crossfades between the oscillators: fully left (0) VCO-1 only, fully right (10) VCO-2 only, centre both equally. VCO-2 keeps running and keeps modulating (sync, cross mod) even when it is mixed out.
+Crossfades between the oscillators: fully left (0) VCO-1 only, fully right (10) VCO-2 only, centre both equally. The loudness stays nearly the same on the way: at the centre each oscillator plays at about 68 %, which together sounds about as loud as one alone. Each oscillator stays silent for about the first 0.8 of travel from the other one's end. VCO-2 keeps running and keeps modulating (sync, cross mod) even when it is mixed out.
 
 ### HPF: high-pass filter
 

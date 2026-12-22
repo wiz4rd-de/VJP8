@@ -1,6 +1,6 @@
 # VSX-8 — Product Spec
 
-Dec 21, 2026 · Marco Funk · v1.9
+Dec 22, 2026 · Marco Funk · v1.10
 
 This is the single source of truth for building VSX-8. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
 
@@ -29,7 +29,7 @@ Every engine constant in §7 carries a provenance, and the provenance decides wh
 | Envelopes | two IR3R01 per voice; A 1 ms–6 s (calibration: ATTACK 10 = 6 s), exponential in the time voltage; key follow shortens A, D, R with pitch, with a duty that is linear in the key voltage | attack shape, key-follow amount, D and R maxima (12 s, scaled with the attack) |
 | LFO | one per half; sine, falling saw, square, random; exponential rate over 9.8 octaves, 30 Hz at slider 10 by calibration (0.034–30 Hz); delay time from a differential-pair exponential converter, 4 s at slider 10, 12.5 octaves, the LFO fading in along the delay ramp | delay converter balance (0.68 ms at slider 0), onset threshold, random distribution |
 | Assign, arpeggio | Solo (low-note priority), Unison, Poly 1, Poly 2; Dual / Split / Whole; arpeggio Up / Down / U&D / Random, 1–4 octaves, 1–20 Hz, notes from the arpeggio pool's voice slots (8 in WHOLE, 4 in SPLIT and DUAL), each step on the next voice in turn; Hold | details neither the manual nor the firmware fixes (the keyboard scan period of the POLY 2 chord settle, UNISON under Hold, the arpeggio list in UNISON and SOLO, the restart of the voice turn, the internal clock's rate law) |
-| Panel, memory | complete control inventory and legends; 64 patches (11–88), 8 patch presets, 4-digit display; all pots 10 kΩ linear read at 8 bits; nine of them loaded by resistors; depths and levels set through OTA control stages, each a common-base transistor fed through a resistor, with a soft knee near 0.6 V (R-E16); no firmware table between pot and DAC except VCO-2 RANGE (FW 032F, 0418; R-E4) | the position of the knee; colours not named in the manual |
+| Panel, memory | complete control inventory and legends; 64 patches (11–88), 8 patch presets, 4-digit display; all pots 10 kΩ linear read at 8 bits; nine of them loaded by resistors; depths and levels set through OTA control stages, each a common-base transistor fed through a resistor, with a soft knee near 0.6 V (R-E16); no firmware table between pot and DAC except VCO-2 RANGE (FW 032F, 0418; R-E4); the VCO-2 FINE TUNE pot has a dead zone at the centre (FW 0B6E, not modelled) | the position of the knee; colours not named in the manual |
 
 The engine is built "exact where Roland is exact, parametric where the record is soft". Every D constant is a single named value in `core/jp/constants.h`, so a later measurement replaces it without touching logic.
 
@@ -55,6 +55,8 @@ The engine is built "exact where Roland is exact, parametric where the record is
 **v1.8 (Dec 20, 2026).** The product is renamed VSX-8, identifiers included (D-124): product and plugin name, wordmark, UI texts, the plugin IDs of §9.3, the file extensions `.vsx8` and `.vsx8bank`, the state blob's magic `VSX8`, the standalone's state folder (R-D2), the code identifiers and the build options. Hosts see a new plugin. The files' version key is `"vsx8"`. Files with the old extensions `.vjp8` and `.vjp8bank` or the old key `"vjp8"` (exported again with `"vsx8"`), and blobs with the old magic `VJP8` are still read, and the standalone and the web page take over VJP8's saved state when they have none of their own.
 
 **v1.9 (Dec 21, 2026).** The open points of the assignment and arpeggio rules (0.2.3 series). Under Hold, the arpeggio's note list in UNISON and SOLO follows R-A3's rules for the voice lists: a re-pressed list key keeps its entry, and with a full list a new or waiting key takes the place of the list key that went up longest ago (R-A4, D-130). The restart of the arpeggio's voice turn at the highest voice is listed as a D detail and pinned by AC-A4.2, with its behaviour unchanged (D-128). The UNISON group split stays in §15.4 as a precisely worded check on the hardware (D-129). R-A3's full-list rule for UNISON says that it covers only keys not in the list. Files, state and host parameters are unchanged.
+
+**v1.10 (Dec 22, 2026).** SOURCE MIX follows the original's VCO LEVEL shaper (`docs/source-mix-review-2026-12-21.md`, tracking issue #212): R-E6 drives the two level stages with the shaper's voltages instead of m and 1 − m, so both VCOs are at 0.68 at the centre, and AC-E6.2 pins the shaper. The firmware's dead zone on the VCO-2 FINE TUNE pot is recorded and not modelled (§4.1).
 
 Sources are listed in §15.5.
 
@@ -164,7 +166,7 @@ A patch is 24 bytes plus 14 switch fields, in panel order from left to right. By
 | W12 | ENV-1 polarity | 0 normal, 1 inverted |
 | W13 | ENV-2 key follow | 0 off, 1 on |
 
-A switch field outside its range is read as 0. The hardware's panel pots are linear and are read, stored and sent to the voice at 8 bits. In VSX-8 the byte is the slider's travel: byte/255 is the position x of R-E16, which turns it into the control voltage (the pot stage) and, for depths and levels, into a control current (the control stage). There is no firmware table between pot and voltage (FW 032F: every other pot byte goes to the voice unchanged), except for VCO-2 RANGE (B6), which follows the firmware table of R-E4 (FW 0418).
+A switch field outside its range is read as 0. The hardware's panel pots are linear and are read, stored and sent to the voice at 8 bits. In VSX-8 the byte is the slider's travel: byte/255 is the position x of R-E16, which turns it into the control voltage (the pot stage) and, for depths and levels, into a control current (the control stage). There is no firmware table between pot and voltage (FW 032F: every other pot byte goes to the voice unchanged), except for VCO-2 RANGE (B6), which follows the firmware table of R-E4 (FW 0418). The firmware also gives the VCO-2 FINE TUNE pot (B7) a dead zone at the centre: readings 123–133 become 128 and all others move 5 counts towards it, so it stores only 5–250 (FW 0B6E–0B82). VSX-8 does not model this (D): its knob writes the stored byte itself over 0–255.
 
 ### 4.2 Patch preset
 
@@ -1335,7 +1337,7 @@ Each row is a D constant or something CI cannot check. Measurements are made on 
 
 ### 15.5 Sources
 
-- **Roland documents:** JP-8 Service Notes, Second Edition, December 1982 (specifications; module, module-controller, interface and panel board schematics; adjustment procedures 1–26; Part 2 change information for the 14-bit version, including the computune description); Jupiter-8 Owner's Manual (operation pages 9–23, Figure 1, specifications). Both read from scans supplied by the project owner. The separate "Circuit Description" booklet is not available. Jupiter-8 firmware v3.2 (ROMs A, B, C) and 3.4D (ROM D), read from a disassembly; see docs/fw-review-2026-12-06.md.
+- **Roland documents:** JP-8 Service Notes, Second Edition, December 1982 (specifications; module, module-controller, interface and panel board schematics; adjustment procedures 1–26; Part 2 change information for the 14-bit version, including the computune description); Jupiter-8 Owner's Manual (operation pages 9–23, Figure 1, specifications). Both read from scans supplied by the project owner. The separate "Circuit Description" booklet is not available. Jupiter-8 firmware v3.2 (ROMs A, B, C) and 3.4D (ROM D), read from a disassembly; see docs/fw-review-2026-12-06.md. The VCO LEVEL shaper of SOURCE MIX, calculated from the schematics; see docs/source-mix-review-2026-12-21.md.
 - **Project notes:** `Jupiter-8 research notes.md` (block-by-block transcription with provenance; corrected by the preface of this spec); `Juno-60 and 106 research notes.md` and `VJN6-SPEC.md` for the IR3109 and IR3R01 models that carry over.
 - **Secondary:** Electric Druid, "Roland filter designs with the IR3109" (the Jupiter-8 filter takes its outputs from stages 2 and 4); AS3109 datasheet (converter law); AMSynths AM8109 description (the original filter did not self-oscillate); Roland Jupiter-8 technical specifications (support.roland.com); Roland JUPITER-08 reference manual (VCO-2 range −12…+24 semitones); Cherry Audio Mercury-8 manual (retrofit system-exclusive files exist in two vendor formats whose layouts are not published; patches hold voice parameters only).
 - **Toolchain and licences:** JUCE 9 EULA and CMake API; VST3 SDK (MIT); Pamplejuce; pluginval; Emscripten Wasm Audio Worklets; MDN `KeyboardEvent.code`.
