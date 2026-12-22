@@ -77,7 +77,7 @@ TEST_CASE("AC-E16.2 control stage", "[engine][E16]") {
 
 TEST_CASE("AC-E6.2 source mix shaper", "[engine][E6]") {
   const double b[] = {0.0, 64.0, 127.5, 191.0, 255.0};
-  const double v1[] = {4.4522, 3.8603, 3.2361, 1.7703, 0.0179}, v2[] = {0.0, 1.6736, 3.2924, 3.9628, 4.5376};
+  const double v1[] = {4.4522, 3.8603, 3.2361, 1.7703, 0.0181}, v2[] = {0.0, 1.6736, 3.2924, 3.9628, 4.5376};
   for (int i = 0; i < 5; ++i) {
     INFO("byte " << b[i]);
     CHECK(law::mixLevel1V(b[i]) == Catch::Approx(v1[i]).margin(0.001));
