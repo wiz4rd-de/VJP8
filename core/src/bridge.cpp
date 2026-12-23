@@ -137,6 +137,31 @@ std::string ViewEncoder::encode(const Snapshot& s, bool complete) {
   cur["splitLearn"] = s.splitLearn ? "true" : "false";
   cur["writeArmed"] = s.writeArmed ? "true" : "false";
   cur["pending"] = std::to_string(s.pendingDigit);
+  {
+    std::string o = "{\"name\":" + q(m.midiMap.name) + ",\"map\":{";
+    int ccs[CTL_COUNT];
+    for (int& cc : ccs) cc = -1;
+    for (int cc = 0; cc < kNumCcs; ++cc)
+      if (m.midiMap.control[cc] < CTL_COUNT) ccs[m.midiMap.control[cc]] = cc;
+    bool first = true;
+    for (int c = CTL_NONE + 1; c < CTL_COUNT; ++c) {
+      if (ccs[c] < 0) continue;
+      o += (first ? "" : ",") + q(controlKey(c)) + ":{\"cc\":" + std::to_string(ccs[c]) +
+           ",\"mode\":" + q(midiModeKey(m.midiMap.mode[ccs[c]])) + "}";
+      first = false;
+    }
+    cur["midiMap"] = o + "}}";
+  }
+  {
+    const MidiLearn& l = s.learn;
+    std::string o = "{\"armed\":" + q(controlKey(l.armed)) + ",\"result\":";
+    if (l.control == CTL_NONE) o += "null";
+    else
+      o += "{\"n\":" + std::to_string(l.count) + ",\"control\":" + q(controlKey(l.control)) +
+           ",\"cc\":" + std::to_string(l.cc) + ",\"mode\":" + q(midiModeKey(l.mode)) +
+           ",\"lost\":" + q(controlKey(l.lost)) + "}";
+    cur["midiLearn"] = o + "}";
+  }
 
   if (complete) last_.clear();
   std::string out;
@@ -330,6 +355,19 @@ UiRequest handleUiMessage(Instrument& inst, const std::string& json) {
       c.b = n;
       inst.post(c);
     }
+  } else if (t == "midiLearn" || t == "midiClear" || t == "midiMode") {
+    const JVal* k = v.get("control");
+    const std::string key = str("control");
+    const int id = controlId(key.c_str());
+    const bool cancel = t == "midiLearn" && k && k->type == JVal::Str && key.empty();
+    c.type = t == "midiLearn" ? CmdType::LearnCc : t == "midiClear" ? CmdType::ClearCc : CmdType::CcMode;
+    c.a = id;
+    if (t == "midiMode") c.b = midiModeId(str("mode").c_str());
+    if ((id == CTL_NONE && !cancel) || (t == "midiMode" && !controlHasMode(id, c.b))) {
+      r.kind = UiRequest::Malformed;
+      return r;
+    }
+    inst.post(c);
   } else if (t == "fileError") {
     c.type = CmdType::FileError;
     inst.post(c);

@@ -17,6 +17,7 @@ struct Snapshot {
   bool splitLearn = false;
   bool writeArmed = false;
   int pendingDigit = 0;
+  MidiLearn learn;
   uint32_t modelGen = 0;
   uint32_t namesGen = 0;
   uint64_t samples = 0;         // the engine's sample counter at publication

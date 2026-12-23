@@ -210,7 +210,8 @@ TEST_CASE("AC-S3.2 core: the view is complete on connect, then only the changes"
   const std::string full = enc.encode(s, true);
   for (const char* key : {"\"upper\":", "\"lower\":", "\"perf\":", "\"perfText\":", "\"settings\":", "\"display\":",
                           "\"leds\":", "\"names\":", "\"presets\":", "\"lastPreset\":", "\"lever\":", "\"pad\":",
-                          "\"pedal\":", "\"splitLearn\":", "\"writeArmed\":", "\"pending\":"})
+                          "\"pedal\":", "\"splitLearn\":", "\"writeArmed\":", "\"pending\":",
+                          "\"midiMap\":", "\"midiLearn\":"})
     CHECK(full.find(key) != std::string::npos);
   CHECK(full.find("\"full\":true") != std::string::npos);
   r.inst->snapshot(s);
@@ -223,6 +224,73 @@ TEST_CASE("AC-S3.2 core: the view is complete on connect, then only the changes"
   CHECK(diff.find("\"upper\":") != std::string::npos);
   CHECK(diff.find("\"names\":") == std::string::npos);
   CHECK(r.core->model.half[kUpper].patch.b[B_VCF_FREQ] == 12);
+}
+
+TEST_CASE("AC-M4.1 core: the controller-map messages and view keys", "[bridge][M4][S3]") {
+  Rig r(48000.0);
+  MidiMap& m = r.core->model.midiMap;
+  m = MidiMap{};
+  std::strcpy(m.name, "A \"B\"");
+  m.control[85] = CTL_BUTTON1 + BTN_WRITE;
+  m.control[20] = CTL_PORTA_MODE;
+  m.mode[20] = MM_ONOFF;
+  m.control[74] = CTL_FIELD1 + B_VCF_FREQ;
+  ViewEncoder enc;
+  auto s = std::make_unique<Snapshot>();
+  auto view = [&](bool complete) {
+    r.render(256);
+    r.inst->snapshot(*s);
+    return enc.encode(*s, complete);
+  };
+  auto has = [](const std::string& v, const std::string& part) { return v.find(part) != std::string::npos; };
+  std::string v = view(true);
+  CHECK(has(v, "\"midiMap\":{\"name\":\"A \\\"B\\\"\",\"map\":{\"vcf_freq\":{\"cc\":74,\"mode\":\"value\"},"
+               "\"porta_mode\":{\"cc\":20,\"mode\":\"onoff\"},\"btn_write\":{\"cc\":85,\"mode\":\"value\"}}}"));
+  CHECK(has(v, "\"midiLearn\":{\"armed\":\"\",\"result\":null}"));
+  // learn, twice the same: the counter makes the second result a change
+  for (int n = 1; n <= 2; ++n) {
+    CHECK(handleUiMessage(*r.inst, "{\"t\":\"midiLearn\",\"control\":\"lfo_wave\"}").kind == UiRequest::None);
+    v = view(false);
+    CHECK(has(v, "\"midiLearn\":{\"armed\":\"lfo_wave\",\"result\":"));
+    CHECK(!has(v, "midiMap"));
+    r.midi({0xB0, 74, 127});
+    v = view(false);
+    CHECK(has(v, "\"midiLearn\":{\"armed\":\"\",\"result\":{\"n\":" + std::to_string(n) +
+                     ",\"control\":\"lfo_wave\",\"cc\":74,\"mode\":\"step\",\"lost\":\"" +
+                     (n == 1 ? "vcf_freq" : "") + "\"}}"));
+    CHECK(has(v, "\"lfo_wave\":{\"cc\":74,\"mode\":\"step\"}") == (n == 1));  // the map changes only once
+  }
+  // cancel: only `armed` changes
+  handleUiMessage(*r.inst, "{\"t\":\"midiLearn\",\"control\":\"tune\"}");
+  CHECK(has(view(false), "\"armed\":\"tune\""));
+  CHECK(handleUiMessage(*r.inst, "{\"t\":\"midiLearn\",\"control\":\"\"}").kind == UiRequest::None);
+  CHECK(has(view(false), "\"midiLearn\":{\"armed\":\"\",\"result\":{\"n\":2,"));
+  // mode and clear
+  CHECK(handleUiMessage(*r.inst, "{\"t\":\"midiMode\",\"control\":\"lfo_wave\",\"mode\":\"value\"}").kind ==
+        UiRequest::None);
+  CHECK(has(view(false), "\"lfo_wave\":{\"cc\":74,\"mode\":\"value\"}"));
+  CHECK(handleUiMessage(*r.inst, "{\"t\":\"midiClear\",\"control\":\"lfo_wave\"}").kind == UiRequest::None);
+  v = view(false);
+  CHECK(has(v, "\"midiMap\":"));
+  CHECK(!has(v, "lfo_wave"));
+  // none of them is panel input
+  r.btn(BTN_WRITE);
+  for (const char* msg : {"{\"t\":\"midiLearn\",\"control\":\"mix\"}", "{\"t\":\"midiClear\",\"control\":\"btn_write\"}",
+                          "{\"t\":\"midiMode\",\"control\":\"porta_mode\",\"mode\":\"step\"}"})
+    handleUiMessage(*r.inst, msg);
+  r.render(64);
+  CHECK(r.core->learn.armed == CTL_FIELD1 + B_MIX);
+  CHECK(r.core->panel.writeArmed);
+  const MidiMap before = m;
+  for (const char* bad :
+       {"{\"t\":\"midiLearn\"}", "{\"t\":\"midiLearn\",\"control\":\"bank\"}", "{\"t\":\"midiLearn\",\"control\":11}",
+        "{\"t\":\"midiClear\",\"control\":\"\"}", "{\"t\":\"midiClear\",\"control\":\"nothing\"}",
+        "{\"t\":\"midiMode\",\"control\":\"porta_mode\"}", "{\"t\":\"midiMode\",\"control\":\"porta_mode\",\"mode\":\"x\"}",
+        "{\"t\":\"midiMode\",\"control\":\"vcf_freq\",\"mode\":\"step\"}"})
+    CHECK(handleUiMessage(*r.inst, bad).kind == UiRequest::Malformed);
+  r.render(64);
+  CHECK(std::memcmp(&m, &before, sizeof m) == 0);
+  CHECK(r.core->learn.armed == CTL_FIELD1 + B_MIX);  // a malformed message does not cancel
 }
 
 TEST_CASE("AC-D4.1 the load path shows Er for malformed files", "[bridge][D4]") {

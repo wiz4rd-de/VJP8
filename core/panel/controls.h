@@ -1,4 +1,4 @@
-// The assignable panel controls and the controller map (SPEC R-M1, R-M3).
+// The assignable panel controls, the controller map and MIDI learn (SPEC R-M1, R-M3, R-M4).
 #pragma once
 
 #include <cstdint>
@@ -25,9 +25,17 @@ static_assert(BTN_ARP_RANGE1 == 0 && CTL_BUTTON1 + BTN_TUNE == CTL_COUNT - 1, "i
 
 // The stable key of a control id 1..95; "" for any other number.
 const char* controlKey(int control);
+// The control id of a key; CTL_NONE when no control has it.
+int controlId(const char* key);
+// The number of positions of a switch or rotary; 0 for every other control.
+int controlPositions(int control);
 
 // How a CC acts on its control (R-M3).
 enum MidiMode : uint8_t { MM_VALUE = 0, MM_STEP = 1, MM_ONOFF = 2 };
+// The key of a mode: "value", "step", "onoff"; "" for any other number.
+const char* midiModeKey(int mode);
+// The mode of a key; -1 when no mode has it.
+int midiModeId(const char* key);
 
 constexpr int kNumCcs = 128;
 constexpr int kMapNameMax = 24;
@@ -47,8 +55,24 @@ bool controlHasMode(int control, int mode);
 // Restores the invariants: each offending CC becomes unassigned; of two CCs for one control the lower
 // one stays.
 void sanitizeMidiMap(MidiMap& m);
+// The CC assigned to a control; -1 when it has none.
+int ccOfControl(const MidiMap& m, int control);
+// Assigns a CC to a control: the control's old CC is freed. Returns the other control that had the
+// CC until now, CTL_NONE when there was none. No effect (CTL_NONE) if the result would break an invariant.
+int assignCc(MidiMap& m, int cc, int control, int mode);
 
 // The factory map `VSX-8 classic` (R-M1).
 MidiMap classicMidiMap();
+
+// MIDI learn (R-M4); not saved.
+struct MidiLearn {
+  uint8_t armed = CTL_NONE;    // the control that takes the next CC
+  uint32_t count = 0;          // completed learns since construction
+  // The last completed learn; control CTL_NONE when there is none to show.
+  uint8_t control = CTL_NONE;
+  uint8_t cc = 0;
+  uint8_t mode = MM_VALUE;
+  uint8_t lost = CTL_NONE;     // the control that had the CC before
+};
 
 }  // namespace vsx8

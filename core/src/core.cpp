@@ -146,6 +146,7 @@ void Core::applyCommand(const Command& c) {
     case CmdType::Lever:
       if (fromPanel && (c.flags & 1) && !leverDrag) beginPanelInput(-1);  // a mouse-down on the lever
       leverDrag = (c.flags & 1) != 0;
+      leverFromCc_ = false;
       engine.setLever(std::max(-1.0, std::min(1.0, c.c / 1e6)));
       break;
     case CmdType::PadSource:
@@ -236,9 +237,26 @@ void Core::applyCommand(const Command& c) {
       assigner.releaseSource(kSrcKeyboard);
       for (int bit = 0; bit < 3; ++bit) setPadSource(bit, false);  // mouse, Enter, key 3
       assigner.pedal(0, false);                                    // Space
-      leverDrag = false;
+      leverDrag = leverFromCc_ = false;
       engine.setLever(0.0);
+      endLearn();
       break;
+    case CmdType::LearnCc:
+      if (c.a >= CTL_NONE && c.a < CTL_COUNT) learn.armed = static_cast<uint8_t>(c.a);
+      break;
+    case CmdType::ClearCc: {
+      const int cc = ccOfControl(model.midiMap, c.a);
+      if (cc < 0) break;
+      model.midiMap.control[cc] = CTL_NONE;
+      model.midiMap.mode[cc] = MM_VALUE;
+      releaseCcHold(c.a);
+      break;
+    }
+    case CmdType::CcMode: {
+      const int cc = ccOfControl(model.midiMap, c.a);
+      if (cc >= 0 && controlHasMode(c.a, c.b)) model.midiMap.mode[cc] = static_cast<uint8_t>(c.b);
+      break;
+    }
     case CmdType::ExportDone:
       panel.dataCheck = true;
       panel.dataCheckStart = engine.sampleCounter();
@@ -268,6 +286,7 @@ void Core::handleMidi(int port, uint8_t status, uint8_t d1, uint8_t d2) {
     case 0xE0:
       if (!leverDrag) {
         const int v = (d2 << 7) | d1;
+        leverFromCc_ = false;
         engine.setLever(std::max(-1.0, std::min(1.0, (v - 8192) / 8191.0)));
       }
       break;
@@ -302,30 +321,110 @@ void Core::setPadSource(int bit, bool held) {
 
 void Core::controlChange(int cc, int v) {
   if (cc < 0 || cc >= kNumCcs) return;
+  const bool rising = ccPrev_[cc] < 64 && v >= 64;
+  ccPrev_[cc] = static_cast<uint8_t>(v);  // also of a learned or unassigned CC: its release must not count later
   switch (cc) {  // fixed, never in a map (R-M1)
     case 64: assigner.pedal(1, v >= 64); return;
     case 120: assigner.allSoundOff(); return;
     case 123: assigner.allNotesOff(); return;
     default: break;
   }
+  if (isReservedCc(cc)) return;
+  if (learn.armed != CTL_NONE) {
+    learnCc(cc, v);
+    return;
+  }
   const int control = model.midiMap.control[cc];
-  const int mode = model.midiMap.mode[cc];
-  if (control == CTL_NONE || mode == MM_STEP) return;  // Step has no effect yet (R-M3)
-  if (control < CTL_FIELD1 + kNumFields) {
-    const int f = control - CTL_FIELD1;
-    setPatchField(panelHalf(), f, f < kNumBytes ? ccByte(v) : ccPosition(v, kSwitchPositions[f - kNumBytes]),
-                  Source::Midi);
+  if (control == CTL_NONE) return;
+  if (control >= CTL_BUTTON1) {  // exactly like a click: panel input (R-S2)
+    if (rising) panelButton(control - CTL_BUTTON1, false);
+    return;
+  }
+  const int n = controlPositions(control);
+  if (n > 0) {
+    switch (model.midiMap.mode[cc]) {
+      case MM_STEP:
+        if (rising) setSwitch(control, (switchPosition(control) + 1) % n);
+        break;
+      case MM_ONOFF: setSwitch(control, v >= 64 ? PORTA_ON : PORTA_OFF); break;  // only PORTAMENTO MODE has it
+      default: setSwitch(control, ccPosition(v, n)); break;
+    }
+    return;
+  }
+  if (control < CTL_FIELD1 + kNumBytes) {
+    setPatchField(panelHalf(), control - CTL_FIELD1, ccByte(v), Source::Midi);
     return;
   }
   switch (control) {
-    case CTL_PAD: setPadSource(3, v >= 64); break;
-    case CTL_PORTA_TIME: setPerf(PerfId::PortaTime, ccByte(v), Source::Midi); break;
-    case CTL_PORTA_MODE:
-      setPerf(PerfId::PortaMode, mode == MM_ONOFF ? (v >= 64 ? PORTA_ON : PORTA_OFF) : ccPosition(v, 3), Source::Midi);
-      break;
     case CTL_VOLUME: setPerf(PerfId::Volume, ccByte(v), Source::Midi); break;
     case CTL_BALANCE: setPerf(PerfId::Balance, ccByte(v), Source::Midi); break;
-    default: break;  // the other controls have no effect yet (R-M3)
+    case CTL_ARP_RATE: setPerf(PerfId::ArpRate, ccByte(v), Source::Midi); break;
+    case CTL_TUNE: setPerf(PerfId::Tune, ccByte(v), Source::Midi); break;
+    case CTL_BEND_VCO: setPerf(PerfId::BendVco, ccByte(v), Source::Midi); break;
+    case CTL_BEND_VCF: setPerf(PerfId::BendVcf, ccByte(v), Source::Midi); break;
+    case CTL_MOD_VCO: setPerf(PerfId::ModVco, ccByte(v), Source::Midi); break;
+    case CTL_MOD_VCF: setPerf(PerfId::ModVcf, ccByte(v), Source::Midi); break;
+    case CTL_MOD_RISE: setPerf(PerfId::ModRise, ccByte(v), Source::Midi); break;
+    case CTL_PORTA_TIME: setPerf(PerfId::PortaTime, ccByte(v), Source::Midi); break;
+    case CTL_PAD: setPadSource(3, v >= 64); break;
+    case CTL_LEVER:
+      if (!leverDrag) {  // as pitch bend (R-U1)
+        leverFromCc_ = true;
+        engine.setLever(std::max(-1.0, std::min(1.0, (v - 64) / 63.0)));
+      }
+      break;
+    default: break;
+  }
+}
+
+int Core::switchPosition(int control) const {
+  const Perf& f = model.perf;
+  switch (control) {
+    case CTL_ARP_CLOCK: return f.arpClock;
+    case CTL_BEND_VCO1_SW: return f.bendVco1Sw;
+    case CTL_BEND_VCO2_SW: return f.bendVco2Sw;
+    case CTL_BEND_VCF_SW: return f.bendVcfSw;
+    case CTL_MOD_VCO_SW: return f.modVcoSw;
+    case CTL_MOD_VCF_SW: return f.modVcfSw;
+    case CTL_PORTA_MODE: return f.portaMode;
+    default: return model.half[panelHalf()].patch.sw(control - CTL_FIELD1 - kNumBytes);
+  }
+}
+
+void Core::setSwitch(int control, int position) {
+  switch (control) {
+    case CTL_ARP_CLOCK: setPerf(PerfId::ArpClock, position, Source::Midi); break;
+    case CTL_BEND_VCO1_SW: setPerf(PerfId::BendVco1Sw, position, Source::Midi); break;
+    case CTL_BEND_VCO2_SW: setPerf(PerfId::BendVco2Sw, position, Source::Midi); break;
+    case CTL_BEND_VCF_SW: setPerf(PerfId::BendVcfSw, position, Source::Midi); break;
+    case CTL_MOD_VCO_SW: setPerf(PerfId::ModVcoSw, position, Source::Midi); break;
+    case CTL_MOD_VCF_SW: setPerf(PerfId::ModVcfSw, position, Source::Midi); break;
+    case CTL_PORTA_MODE: setPerf(PerfId::PortaMode, position, Source::Midi); break;
+    default: setPatchField(panelHalf(), control - CTL_FIELD1, position, Source::Midi); break;
+  }
+}
+
+void Core::learnCc(int cc, int v) {
+  const int control = learn.armed;
+  const int mode = v == 127 && controlHasMode(control, MM_STEP) ? MM_STEP : MM_VALUE;  // 127: a hardware button
+  const int lost = assignCc(model.midiMap, cc, control, mode);
+  releaseCcHold(control);
+  releaseCcHold(lost);
+  learn.armed = CTL_NONE;
+  ++learn.count;
+  learn.control = static_cast<uint8_t>(control);
+  learn.cc = static_cast<uint8_t>(cc);
+  learn.mode = static_cast<uint8_t>(mode);
+  learn.lost = static_cast<uint8_t>(lost);
+}
+
+void Core::endLearn() { learn.armed = learn.control = CTL_NONE; }
+
+void Core::releaseCcHold(int control) {
+  if (control == CTL_PAD) setPadSource(3, false);
+  if (control == CTL_LEVER && leverFromCc_) {
+    leverFromCc_ = false;
+    engine.setLever(0.0);
   }
 }
 

@@ -6,6 +6,10 @@ What each VSX-8 release (called VJP8 up to 0.2.1) offers and what changed from o
 
 Spec v1.11.
 
+### Added
+
+- **Every panel control can follow a MIDI CC,** 95 in all: sliders, knobs, switches, buttons, the bender and the pad. A CC on a switch can also step through its positions, one per press, and a CC on a button acts like a click. The synth can learn the next CC it receives for a control. The panel does not offer this yet, and the default assignments are unchanged. (#224, D-137)
+
 ### Changed
 
 - **MIDI CC assignments are saved with the project.** They are now a controller map in the saved state of the plugin, the standalone and the web page. Nothing changes in use yet: the map is always the known CC table, now called `VSX-8 classic`, and older projects load with it. (#223, D-136)
