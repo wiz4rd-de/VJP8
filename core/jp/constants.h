@@ -30,6 +30,20 @@ constexpr double kOtaSlope = 0.0051704;          // control stage: V_T / 5 V, V_
 constexpr double kOtaVebFull = 0.1276417;        // control stage: V_EB at full-scale current / 5 V (0.638 V); g(0.5) = 0.38/0.88 (D: knee at 0.12)
 constexpr int kOtaNewtonSteps = 8;               // Newton steps of the control-stage solve (R-E16, §9.4)
 
+// ---------------------------------------------------------------- source mix (R-E6)
+// The VCO LEVEL shaper of the module controller (service notes p.46, board OPH123A, S/N 202100 up).
+constexpr double kMixFullScale = 5.0;            // V, parameter voltage at byte 255 (SCH: "5v / 0v" at the DAC output)
+constexpr double kMixSupply = 15.0;              // V, magnitude of the -15 V rail behind R14, R18 and R26 (SCH)
+constexpr double kMixR100 = 1e3;                 // Ohm, sample-and-hold to the SOURCE MIX line (SCH)
+constexpr double kMixR19 = 39e3, kMixR18 = 120e3, kMixR17 = 56e3;    // VCO-1 half: input, offset, feedback (SCH)
+constexpr double kMixR16 = 27e3, kMixR14 = 150e3;                    // VCO-1 half: D1 network (SCH)
+constexpr double kMixR20 = 330e3, kMixR21 = 47e3;                    // VCO-2 half: input divider (SCH)
+constexpr double kMixR24 = 12e3, kMixR23 = 120e3;                    // VCO-2 half: gain (SCH)
+constexpr double kMixR25 = 39e3, kMixR26 = 220e3;                    // VCO-2 half: D2 network (SCH)
+constexpr double kMixLineLoad = 1.0 / (1.0 + kMixR100 / kMixR19 + kMixR100 / (kMixR20 + kMixR21));  // 0.9725: R100 loaded by both halves (SCH)
+constexpr double kMixDiodeIs = 2.52e-9;          // A, saturation current of D1 and D2 (D: a small-signal silicon diode; the part is a 1S2473)
+constexpr double kMixDiodeNVt = 0.045293;        // V, emission coefficient 1.752 x V_T 25.852 mV (D, as above)
+
 // ---------------------------------------------------------------- levels (R-E2)
 constexpr double kVcfPassbandGain = 0.4533;      // 68 kOhm / 150 kOhm (SCH)
 constexpr double kVcaConstant = 0.662;           // 3 Vp-p at TP6 for a 10 Vp-p square (SN)

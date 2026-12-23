@@ -2,6 +2,19 @@
 
 What each VSX-8 release (called VJP8 up to 0.2.1) offers and what changed from one release to the next. Every release is a pull request from `develop` into `main`, a `v<version>` tag and a GitHub release with the desktop and web packages. `REPORT.md` has the details of every step, and `DECISIONS.md` gives the reasons (the D-numbers below).
 
+## 0.2.4 (December 23, 2026)
+
+**SOURCE MIX like the original.** Mixing both oscillators no longer costs loudness. Spec v1.10.
+
+### Changed
+
+- **SOURCE MIX no longer drops in the middle:** both oscillators at 5.0 now play at 68 % each instead of 43 %, as the original's circuit does, so mixing two detuned oscillators keeps the loudness of one. Sounds with the knob away from its ends get up to about 4 to 5 dB louder and drive the filter a little harder. (D-132)
+- **Default bank:** PAD, BASS and XMOD BELL keep their balance between the two oscillators under the new SOURCE MIX. Your own sounds are not converted: where the knob is off-centre, the quieter oscillator comes out a little stronger than before. (D-133)
+
+### Golden renders
+
+16 of the 18 golden hashes changed: every render except INIT's two, which play VCO-1 alone. BRASS, STRINGS, PAD, BASS, XMOD BELL, SWEEP and the two preset renders follow the new SOURCE MIX, and PAD, BASS and XMOD BELL also their moved knob. SYNC LEAD plays VCO-2 alone and keeps its level; its two hashes changed through the settling after the patch change and a trace of VCO-1 at the knob's end stop (about −213 dB), a difference below −100 dBFS.
+
 ## 0.2.3 (December 22, 2026)
 
 **The arpeggio under HOLD.** One change to how the arpeggio holds its notes in UNISON and SOLO, and a cleanup of the spec, the tests and the documents. Spec v1.9.

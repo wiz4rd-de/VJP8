@@ -157,7 +157,7 @@ CI (SPEC §15.1) packages the builds with `tools/ci/package_desktop.sh <build di
 | [`KICKOFF.md`](KICKOFF.md) | The prompt for the autonomous build: how to work, the definition of done, the final report |
 | [`.claude/`](.claude) | Claude Code setup for the build: Claude Opus 5.5 at `high` effort, plus two Claude Fable 5.2 agents that review each slice against the spec and take over stuck slices |
 
-Alongside the spec: `PLAN.md` (slices mapped to requirement IDs), `DECISIONS.md` (every choice the spec leaves open, every conflict and every retuned constant), `REPORT.md` (results and known gaps, written when the build is complete), `CHANGELOG.md` (what each release offers and what changed since the one before), `docs/LICENSES.md` (third-party licences), `docs/STATE.md` (the saved state's format), the reviews of the spec against the service notes (`docs/sn-review-2026-12-05.md`) and the firmware (`docs/fw-review-2026-12-06.md`), and the source tree recommended in SPEC §14: `core/`, `plugin/`, `ui/`, `web/`, `tests/`, `banks/`, `tools/` and `third_party/JUCE`.
+Alongside the spec: `PLAN.md` (slices mapped to requirement IDs), `DECISIONS.md` (every choice the spec leaves open, every conflict and every retuned constant), `REPORT.md` (results and known gaps, written when the build is complete), `CHANGELOG.md` (what each release offers and what changed since the one before), `docs/LICENSES.md` (third-party licences), `docs/STATE.md` (the saved state's format), the reviews of the spec against the service notes (`docs/sn-review-2026-12-05.md`) and the firmware (`docs/fw-review-2026-12-06.md`), the review of the source mix (`docs/source-mix-review-2026-12-21.md`), and the source tree recommended in SPEC §14: `core/`, `plugin/`, `ui/`, `web/`, `tests/`, `banks/`, `tools/` and `third_party/JUCE`.
 
 ### Reading the spec
 
@@ -175,7 +175,7 @@ Alongside the spec: `PLAN.md` (slices mapped to requirement IDs), `DECISIONS.md`
 
 ## Testing
 
-Every acceptance criterion in SPEC §13 is an automated test with its ID (for example `AC-E8.1`) in the test name. Core criteria run natively and under WASM with identical expectations. Most criteria run locally. The macOS and Windows builds, AU, the cross-OS comparison of the golden renders and the benchmark thresholds run only in CI on GitHub Actions.
+Every acceptance criterion in SPEC §13 is an automated test with its ID (for example `AC-E8.1`) in the test name. Core criteria run natively and under WASM with identical expectations. Most criteria run locally. From a Linux machine, the macOS and Windows builds, AU, the cross-OS comparison of the golden renders and the benchmark thresholds run only in CI on GitHub Actions.
 
 ## Branches and releases
 

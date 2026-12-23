@@ -170,7 +170,7 @@ One voice. Each of the eight voices has this whole chain. The LFO and the noise 
 
 Both envelopes have the same four sliders. A, D and R are times; S is a level. An organ is A 0, S 10 and R short; a pluck is A 0, a short D and S 0; a pad is a slow A and a long R.
 
-**Reading the panel.** Hover a slider or knob and its tooltip shows the legend, the panel value (0.0 to 10.0) and what it means to the engine, for example *CUTOFF FREQ 4.0 = 442 Hz* or *A 5.0 = 355 ms*. This guide uses the same 0.0 to 10.0 numbers. Double-click any slider or knob to type a value. As on the original, the depth controls (LFO MOD, ENV MOD, PULSE WIDTH MOD, CROSS MOD, SOURCE MIX at either end, HPF, RES and KEY FOLLOW) do very little in the first part of their travel and come in smoothly around 1.0 to 1.2: their control transistors need about 0.6 V before much current flows. VCA LEVEL acts over its whole travel. The tooltip shows the exact value.
+**Reading the panel.** Hover a slider or knob and its tooltip shows the legend, the panel value (0.0 to 10.0) and what it means to the engine, for example *CUTOFF FREQ 4.0 = 442 Hz* or *A 5.0 = 355 ms*. This guide uses the same 0.0 to 10.0 numbers. Double-click any slider or knob to type a value. As on the original, the depth controls (LFO MOD, ENV MOD, PULSE WIDTH MOD, CROSS MOD, HPF, RES and KEY FOLLOW) do very little in the first part of their travel and come in smoothly around 1.0 to 1.2: their control transistors need about 0.6 V before much current flows. SOURCE MIX does the same at either end, over about the first 0.8. VCA LEVEL acts over its whole travel. The tooltip shows the exact value.
 
 **What belongs to a patch.** Everything in the top row except the leftmost box (volume, balance, arpeggio rate and clock). The buttons of the middle row and the whole performance box are performance settings: they are saved, but not with a patch.
 
@@ -231,7 +231,7 @@ A slow wave that does nothing by itself; you hear it through the LFO MOD control
 
 ### SOURCE MIX (the knob between VCO-2 and HPF)
 
-Crossfades between the oscillators: fully left (0) VCO-1 only, fully right (10) VCO-2 only, centre both equally. VCO-2 keeps running and keeps modulating (sync, cross mod) even when it is mixed out.
+Crossfades between the oscillators: fully left (0) VCO-1 only, fully right (10) VCO-2 only, centre both equally. The loudness stays nearly the same on the way: at the centre each oscillator plays at about 68 %, which together sounds about as loud as one alone. Each oscillator stays silent for about the first 0.8 of travel from the other one's end. VCO-2 keeps running and keeps modulating (sync, cross mod) even when it is mixed out.
 
 ### HPF: high-pass filter
 
@@ -505,7 +505,7 @@ INIT is VCO-1 alone, a saw at 8′, with the filter wide open, no modulation and
 ### 3. Sync lead
 
 1. **VCO-2** SYNC ON, WAVEFORM saw, RANGE +7. VCO-1 (saw, 8′) now sets the pitch, and VCO-2's range sets the tone.
-2. **SOURCE MIX** 7.3: mostly VCO-2, the synced one.
+2. **SOURCE MIX** 8.0: mostly VCO-2, the synced one.
 3. **VCO MODULATOR** destination switch VCO-2, ENV MOD 4.4.
 4. **ENV-1** A 0, D 3.9, S 2.0, R 2.0: each note starts with a tearing sweep that settles.
 5. **VCF** CUTOFF FREQ 7.0, RES 2.0, ENV MOD 2.5 (ENV-1).
@@ -518,7 +518,7 @@ INIT is VCO-1 alone, a saw at 8′, with the filter wide open, no modulation and
 ### 4. Plucky arpeggio
 
 1. **VCO-1** WAVEFORM square.
-2. **VCO-2** RANGE +12 (4′), WAVEFORM sine. **SOURCE MIX** 3.5: a little clean octave on top.
+2. **VCO-2** RANGE +12 (4′), WAVEFORM sine. **SOURCE MIX** 3.0: a little clean octave on top.
 3. **VCF** CUTOFF FREQ 3.0, RES 4.3, ENV MOD 5.6 (ENV-1), KEY FOLLOW 5.8.
 4. **ENV-1** A 0, D 2.3, S 0, R 2.3.
 5. **ENV-2** A 0, D 3.3, S 0, R 2.7: every note dies away even while held, which is what makes it pluck.
@@ -557,7 +557,7 @@ VCO-2 square: two jumps per cycle
 
 Half a second of VCO-2 in LOW FREQ. Too slow to be a pitch, the wave itself is inaudible; only its sudden jumps get through, as clicks. With SOURCE MIX at 0 you hear none of it, only its effect on VCO-1 through CROSS MOD.
 
-**So, is the ticking normal?** Yes. With SOURCE MIX anywhere but fully left, you hear VCO-2 itself: a saw ticks once per cycle, a pulse or square twice; a sine has no jumps and just makes a faint, slow pulsing. Three related surprises:
+**So, is the ticking normal?** Yes. With SOURCE MIX turned up past about 0.8, you hear VCO-2 itself: a saw ticks once per cycle, a pulse or square twice; a sine has no jumps and just makes a faint, slow pulsing. Three related surprises:
 
 - **NOISE ignores LOW FREQ.** It is the half's ordinary noise source at any setting, so you get hiss, and through CROSS MOD a rough, noisy pitch rather than a slow random wander. For slow random steps use the LFO's RANDOM wave.
 - **SYNC ON defeats LOW FREQ.** VCO-1 restarts VCO-2 hundreds of times a second, so the slow wave never gets going; with CROSS MOD up you get a fixed pitch shift instead of a wobble.
@@ -733,4 +733,4 @@ Open with **SETTINGS** or `Alt`+`,`. Changes apply at once and are saved.
 | `state.bin` | Standalone: everything (bank, both sounds, settings). Written automatically. |
 | `bank.vsx8bank` | Standalone: a copy of the bank written beside `state.bin`, for you to keep or share. |
 
-*Written for VSX-8 0.2.3, from its [specification](../SPEC.md) (v1.9). Slider-to-value figures are calculated from the specified engine laws; the recipe settings are suggestions to start from.*
+*Written for VSX-8 0.2.4, from its [specification](../SPEC.md) (v1.10). Slider-to-value figures are calculated from the specified engine laws; the recipe settings are suggestions to start from.*

@@ -300,6 +300,8 @@ The engine converts each patch byte to its voltage byte (`law::volt`) at the con
 
 The mixer uses `law::mixVco1 = g(1 - m)` and `law::mixVco2 = g(m)`; the voice keeps the two gains per control step and ramps each. At the centre both are 0.43 (0.498 and 0.502 before); the ends are unchanged. The complementary drive of the two stages is D. AC-E1.3 goldens regenerated (native = WASM).
 
+Superseded by D-132.
+
 ## D-052 HPF corner through the control stage (R-E7, R-E16, AC-E7.1)
 
 `law::hpfHz = 8 + 3992 g(u)` Hz. Bytes 0-30 stay at 8 Hz, byte 64 is 602 Hz (1010 Hz before), byte 255 is 4 kHz as before. AC-E1.3 goldens regenerated (native = WASM).
@@ -647,3 +649,19 @@ The full-list rule applies to SOLO too: its voice list has no limit, but the arp
 ## D-131 Version 0.2.3 (§9.3, §15.1)
 
 The owner asked for the release on Dec 22, 2026, with README and every other document brought up to date first. 0.2.3 ships milestone 0.2.3 (#183 to #190). D-127 said that none of these issues changes the sound; the owner's decision on #183 (D-130) then changed which notes the arpeggio plays under Hold in UNISON and SOLO, which is audible. `VERSION` and the places that repeat it are raised to 0.2.3, the user guide's footer names spec v1.9, and `CHANGELOG.md`'s 0.2.3 section is dated, so it becomes the release notes (D-112). Files and state keep version 2, so this is a patch release. PLAN, KICKOFF, the reviews and the performance profile stay as they are, as records of their time (D-124). The SOURCE MIX series (#212) is planned for 0.2.4 and is not in this release.
+
+## D-132 Source mix through the VCO LEVEL shaper (R-E6, AC-E6.1, AC-E6.2; supersedes D-051)
+
+The owner heard the level drop when mixing both VCOs (Dec 21, 2026). D-051 drove the two level stages with m and 1 - m (D), which put each VCO at 0.43 at the centre. The service notes (p.46, module controller OPH123A, S/N 202100 up) show a shaper between the SOURCE MIX sample-and-hold and the two level lines: IC2 with a diode break point per half, re-valued by Roland so that both VCO levels match at the knob's centre (p.48, item 9). `law::mixLevel1V` and `law::mixLevel2V` solve it with the control stage's Newton solve (`law::kneeX`), and each gain is normalised to its own end stop, as calibration 12 trims it. Each VCO is at 0.68 at the centre and the power sum stays within 1.1 dB. Resistors are SCH; the diode constants kMixDiodeIs and kMixDiodeNVt are D. The gains are calculated, not measured; §15.4 keeps the check. The earlier board's law stays out of scope (§12). AC-E1.3 goldens regenerated (native = WASM).
+
+## D-133 Default bank and recipes keep their VCO balance under the new source-mix law
+
+PAD, BASS and XMOD BELL move their SOURCE MIX byte (114 to 107, 107 to 98, 60 to 47) to the nearest one with the same VCO-2 share g2/(g1 + g2) as before D-132; the user guide's sync-lead and arpeggio recipes move from 7.3 to 8.0 and from 3.5 to 3.0. Patches at the centre or at an end are unchanged. The higher level (1.6 to 4 dB) is accepted: it brings the bank closer to INIT and SYNC LEAD and leaves more than 8 dB of headroom. User patches are not converted. AC-E1.3 goldens regenerated (native = WASM).
+
+## D-134 The VCO-2 FINE TUNE pot's dead zone is recorded, not modelled (§4.1)
+
+FW 0B6E-0B82 turns FINE TUNE pot readings 7Bh-85h into 80h and moves all others 5 counts towards the centre, so the original stores only 5-250. It helps a mechanical pot find its centre. VSX-8's knob writes the stored byte itself, shows cents and reaches the OM's full +/-50 cents, so the dead zone is left out (D). The claim that VCO-2 RANGE is the only pot the firmware changes is corrected.
+
+## D-135 Version 0.2.4 (§9.3, §15.1)
+
+`VERSION` and the places that repeat it are raised to 0.2.4 for the source-mix law (tracking issue #212). Files and state keep version 2, and stored bytes keep their meaning as knob positions, so this is a patch release although sounds with a mixed SOURCE MIX get louder. `CHANGELOG.md`'s 0.2.4 section is dated, so it becomes the release notes (D-112). The owner asked for the release pull request on Dec 22, 2026; README and the other documents were checked against the release first.
