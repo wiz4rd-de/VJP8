@@ -50,7 +50,7 @@ juce_add_plugin(VSX8
     COPY_PLUGIN_AFTER_BUILD TRUE)
 
 target_sources(VSX8 PRIVATE
-    Processor.cpp Editor.cpp Params.cpp StateStore.cpp)
+    Processor.cpp Editor.cpp Params.cpp StateStore.cpp MapFiles.cpp)
 target_include_directories(VSX8 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(VSX8 PUBLIC
     JUCE_WEB_BROWSER=1  JUCE_USE_CURL=0  JUCE_VST3_CAN_REPLACE_VST2=0

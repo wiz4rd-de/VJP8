@@ -58,7 +58,7 @@ The engine is built "exact where Roland is exact, parametric where the record is
 
 **v1.10 (Dec 22, 2026).** SOURCE MIX follows the original's VCO LEVEL shaper (`docs/source-mix-review-2026-12-21.md`, tracking issue #212): R-E6 drives the two level stages with the shaper's voltages instead of m and 1 − m, so both VCOs are at 0.68 at the centre, and AC-E6.2 pins the shaper. The firmware's dead zone on the VCO-2 FINE TUNE pot is recorded and not modelled (§4.1).
 
-**v1.11 (Dec 23, 2026).** MIDI CC assignments become data (0.3.0 series, tracking issue #222): the active controller map (R-M3) is part of the state, and the fixed CC table of R-M1 becomes the factory map `VSX-8 classic`. MIDI learn is no longer out of scope (§12). The state goes to version 3 (§4.7); older states load with `VSX-8 classic`, so every CC acts as before. Files and host parameters are unchanged. A CC can act on each of the 95 assignable controls, with a Step mode for switches and rotaries (R-M3); a CC on a button is a panel input (R-S2). New R-M4: a control learns the next CC received.
+**v1.11 (Dec 23, 2026).** MIDI CC assignments become data (0.3.0 series, tracking issue #222): the active controller map (R-M3) is part of the state, and the fixed CC table of R-M1 becomes the factory map `VSX-8 classic`. MIDI learn is no longer out of scope (§12). The state goes to version 3 (§4.7); older states load with `VSX-8 classic`, so every CC acts as before. Patch and bank files and host parameters are unchanged. A CC can act on each of the 95 assignable controls, with a Step mode for switches and rotaries (R-M3); a CC on a button is a panel input (R-S2). New R-M4: a control learns the next CC received. New R-M5: controller maps are saved as presets that all instances share, and exchanged as `.vsx8midi` files (§4.6, R-D2, R-D5).
 
 Sources are listed in §15.5.
 
@@ -243,12 +243,17 @@ The Settings overlay shows these plus the split point, MIDI receive channel, omn
 | --- | --- |
 | `.vsx8` patch | JSON: `{"vsx8":2, "name", "bytes":[24], "switches":{…}}` with the 14 switch fields keyed lfo\_wave, mod\_dest, pwm\_mode, vco1\_range, vco1\_wave, sync, vco2\_mode, vco2\_wave, vcf\_slope, vcf\_env\_sel, vca\_lfo, env1\_kf, env1\_pol, env2\_kf (integer values as §4.1). |
 | `.vsx8bank` | JSON: `{"vsx8":2, "patches":[64 × patch], "presets":[8 × {"key_mode", "lower", "upper"}]}`, each patch as in a `.vsx8` file without the `"vsx8"` key; `key_mode` 0–2 as §4.3; `lower` and `upper` 1–64. |
+| `.vsx8midi` controller map | JSON: `{"vsx8midi":1, "name", "map":[{"cc", "control", "mode"}]}`, one entry per assigned CC; `control` is the key and `mode` one of `value`, `step`, `onoff` (R-M3). |
 
 Files with `"vsx8": 1` are read, and each B6 equal to one of the 37 old snap bytes round(s × 255/36) is replaced by the new snap byte of the same s (R-E4); other B6 values are kept. Files are always written as version 2.
 
 **Reading.** Accepted only with `"vsx8": 1` or `2`, all keys present, arrays of the exact length and integer values in range (bytes 0–255, switches 0–255 with the §4.1 reading for out-of-range values, slots 1–64, key mode 0–2); names are normalised (§4.4); unknown keys are ignored. Anything else, and any file over 1 MiB, is malformed: `Er` (§5.4) and the bank-manager notice.
 
-**Export names.** Bank: `VSX-8 bank.vsx8bank`. Patch: the panel half's edit-buffer name with characters outside `A–Z a–z 0–9 - _ space` replaced by `_`; empty or only `_` → `patch`; a Windows reserved name (CON, PRN, AUX, NUL, COM1–9, LPT1–9, any case) gets `_` appended.
+A file with more than 100 000 JSON values is malformed too, because 1 MiB of small values needs more memory than the web build has.
+
+**Controller-map files.** A `.vsx8midi` file is accepted only with `"vsx8midi": 1`, a name that is not empty after normalisation (§4.4, with 24 characters instead of 12) and a list `map` in which every entry has an integer `cc`, a control key and a mode that keep the rules of R-M3: no reserved CC, no unknown control, no mode the control does not have, and no CC or control twice. The entries may be in any order, unknown keys are ignored, and the limits on size and number of values apply. Anything else is malformed: the whole file is refused, nothing changes, and the display shows no message.
+
+**Export names.** Bank: `VSX-8 bank.vsx8bank`. Patch: the panel half's edit-buffer name with characters outside `A–Z a–z 0–9 - _ space` replaced by `_`; empty or only `_` → `patch`; a Windows reserved name (CON, PRN, AUX, NUL, COM1–9, LPT1–9, any case) gets `_` appended. Controller map: the same rule for the map's name, with `MIDI map` in place of `patch`.
 
 ### 4.7 State
 
@@ -777,7 +782,7 @@ Changing the receive channel or omni, or a MIDI input disappearing, acts as CC12
 
 - **Rising edge.** The CC's previous value was below 64 and the new one is 64 or above. The previous value is kept per CC, for all channels and inputs together, from every CC that R-M1 accepts, also while the CC is unassigned or being learned. It starts at 0 and is not saved.
 - **Buttons.** A press through a CC acts exactly like a click without Shift: it is a panel input (R-S2). PANEL MODE LOWER does nothing in WHOLE (§5.2).
-- **Losing a CC.** When the pad's CC is learned, cleared or given to another control, the hold of the pad through that CC ends. When this happens to the bender's CC, the lever returns to 0 if that CC set it last; so it does when a state is loaded. A release that can no longer arrive leaves neither of them held.
+- **Losing a CC.** When the pad's CC is learned, cleared or given to another control, the hold of the pad through that CC ends. When this happens to the bender's CC, the lever returns to 0 if that CC set it last; so it does when a state is loaded. Loading a map (R-M5) lets go of both in the same way. A release that can no longer arrive leaves neither of them held.
 - **Controls.** The 95 assignable controls have a number and a key. Both are saved by users and never change: a control is never renumbered or renamed, a number is never reused, and a new control takes the next free number. 0 means unassigned.
 
 | Numbers | Keys, in the order of the numbers |
@@ -801,9 +806,20 @@ BANK, SETTINGS and the TAPE MEMORY buttons are not assignable, because they open
 - **Learning.** While a control is armed, the next CC that R-M1 accepts by receive channel and omni and that is not reserved (R-M3) is assigned to the control, and the learn ends. That message has no other effect than the assignment. All other messages act as usual and do not end the learn.
 - **Moving.** The CC the control had before becomes unassigned. If the learned CC belonged to another control, that control loses it, and the result names that control.
 - **Mode.** For a switch or rotary, a first value of 127 selects Step and any other value Value. Every other control gets Value.
-- **Ending.** Cancelling, loading a state and closing the editor end a pending learn without an assignment. It has no time limit and is not saved.
+- **Ending.** Cancelling, loading a state, loading a map (R-M5) and closing the editor end a pending learn without an assignment. It has no time limit and is not saved.
 - **Editing.** A control's assignment can be cleared, and its mode changed to another mode the control has. The map's name stays.
-- **Result.** The UI view (R-S3) holds the active map, the armed control and the result of the last learn: control, CC, mode, the control that lost the CC, and a count of the completed learns. Loading a state and closing the editor remove the result.
+- **Result.** The UI view (R-S3) holds the active map, the armed control and the result of the last learn: control, CC, mode, the control that lost the CC, and a count of the completed learns. Loading a state, loading a map and closing the editor remove the result.
+
+**R-M5 Map presets.** A map preset is a controller map saved under its name. The presets are a library that belongs to the player: all instances of the desktop builds share one, and all tabs of a browser share one (R-D2, R-D5). The active map belongs to the state (§4.7), and a change to the library never changes another instance's active map.
+
+- **Names** have 1 to 24 characters, normalised as in §4.4, and are unique without regard to case.
+- **Factory presets** are built in and listed first: `VSX-8 classic` (R-M1). They cannot be replaced, renamed or deleted, and no saved preset takes the name of one.
+- **Save** stores the active map under a name, and the active map takes that name. **Rename** gives a saved preset another name; an active map with the old name is renamed with it. **Delete** removes a saved preset; the active map stays.
+- **Load** makes a preset the active map, with its name. It is not panel input, makes no patch EDITED, ends a pending learn (R-M4) and lets go of what the old map's CCs hold (R-M3).
+- **Import** adds a `.vsx8midi` file (§4.6) to the library, under the name in the file or another one; the active map stays. **Export** writes a preset or the active map as such a file.
+- **No silent loss.** A save or import under the name of a saved preset replaces that preset only when the player has confirmed it; a rename to such a name is refused. An operation that fails changes nothing: neither the library nor the active map or its name.
+- **Damaged entries.** A stored preset that cannot be read as a controller-map file, or whose name a factory preset or an earlier entry already has, is not listed and is left as it is.
+- **Storage errors.** When the library cannot be read or written, the operation reports the place that failed. The active map, the factory presets and the export of the active map keep working.
 
 ### 7.4 Front panel
 
@@ -857,13 +873,13 @@ Formats: times under 1 s in ms without decimals, others in s with two decimals; 
 
 **R-D1** State as §4.7; one plugin instance = one blob, so DAW projects are self-contained.
 
-**R-D2** Standalone files live in `~/Library/Application Support/VSX-8/` (macOS), `%APPDATA%\VSX-8\` (Windows) or `~/.config/VSX-8/` (Linux), created if missing: `state.bin`, `state.bad` (if any) and `bank.vsx8bank`.
+**R-D2** Standalone files live in `~/Library/Application Support/VSX-8/` (macOS), `%APPDATA%\VSX-8\` (Windows) or `~/.config/VSX-8/` (Linux), created if missing: `state.bin`, `state.bad` (if any) and `bank.vsx8bank`. The folder `midi/` beside them holds the map presets (R-M5) of the standalone and of every plugin instance, one `.vsx8midi` file each. It is created by the first save and read again for every operation. The name inside a file is the preset's name. The file is named as in §4.6; when another file or folder already has that name in any case, a number is added (`-2`, `-3`, …), so no file of another preset is overwritten. Each file is written as a temporary file and renamed.
 
-**R-D3** A `.vsx8` or `.vsx8bank` file that VSX-8 wrote, imported then exported, is byte-identical; the canonical form is UTF-8, 2-space indent, keys in the order of §4.6 and §4.1, names without trailing spaces, LF line ends, a final newline. Files written by other tools round-trip with identical values. Both hold for version-2 files; a version-1 file is written back as version 2 with the B6 migration of §4.6.
+**R-D3** A `.vsx8` or `.vsx8bank` file that VSX-8 wrote, imported then exported, is byte-identical; the canonical form is UTF-8, 2-space indent, keys in the order of §4.6 and §4.1, names without trailing spaces, LF line ends, a final newline. The same holds for a `.vsx8midi` file, whose entries are sorted by CC and written on one line each (`{ "cc": 33, "control": "env1_a", "mode": "value" }`). Files written by other tools round-trip with identical values. Both hold for version-2 files; a version-1 file is written back as version 2 with the B6 migration of §4.6.
 
 **R-D4** File reading as §4.6.
 
-**R-D5** Web storage: IndexedDB database `vsx8`, store `state`, keys `current` (the state blob) and `devices` (§4.5). Two tabs each save on their own; the last write wins.
+**R-D5** Web storage: IndexedDB database `vsx8`, store `state`, keys `current` (the state blob), `devices` (§4.5) and `midi` (the map presets of R-M5: a list of `.vsx8midi` texts). Two tabs each save on their own; the last write wins. The map presets are read, changed and written in one transaction, so a tab never loses a preset that another tab saved.
 
 **R-D6** First run (and state reset): the default bank (§15.3), both halves on slot 1, CLEAN, defaults of §4.3 and §4.5, and the controller map `VSX-8 classic`.
 
@@ -977,7 +993,7 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 | No audio running (no audio device, a host that stops processing, a failed audio context) | Panel, display, LEDs, timers, files and state work as usual; only the sound is missing (§9.4). |
 | Corrupt or foreign state | Reset with `rE`; standalone keeps the old file as `state.bad` (F-1). |
 | Disk or IndexedDB unavailable | VSX-8 keeps running with the F-15 notice. |
-| Two standalone instances or tabs | Independent; last writer wins. |
+| Two standalone instances or tabs | Independent; last writer wins. The map presets are shared (R-M5). |
 | Long MIDI device names | One line, shortened in the middle with `…`, full name in a tooltip. |
 | Name with non-ASCII, emoji or RTL text | Each such character becomes one `?` (§4.4). |
 
@@ -1059,7 +1075,7 @@ None. VSX-8 uses no APIs, accounts or keys. Local platform services have defined
 | Web Audio | §5.7 and §9.4 |
 | Web MIDI | §5.6 |
 | WebView2 / WebKitGTK | §5.7 |
-| IndexedDB / file system | F-15 |
+| IndexedDB / file system | F-15; map presets: R-M5 |
 
 **For tests:** Web MIDI is mocked by a test double for `navigator.requestMIDIAccess` that can inject messages and records any attempt to send; audio is checked with an `AnalyserNode` tap exposed only in test builds.
 
@@ -1191,6 +1207,8 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-M3.1 | The control table of R-M3; the factory map | Read | The 95 numbers and keys equal a literal table and are unique; the map has exactly the 43 CCs of R-M1 with their controls and modes, no reserved CC is assigned, and it is the first-run map; each control has exactly the modes of R-M3; portamento mode in Value: 0, 43, 85, 127 → UPPER ONLY, OFF, OFF, ON |
 | AC-M3.2 | Each of the 95 controls in turn assigned to a CC; SPLIT, panel mode UPPER then LOWER; WRITE armed, split learn and a pending digit for the sliders and switches | Slider and knob: 0, 64, 100, 127. Switch and rotary: every value in Value; presses and releases in Step, once around and one further. Pad: 63, 64, 127, 0. Bender: 0, 1, 64, 127, also during a mouse drag. Button: 63, 64, 127, 64, 63, 0, three times, beside an instrument that is clicked. WRITE, PATCH NUMBER, TUNE and a slider through CCs; PANEL MODE LOWER in WHOLE | Bytes 0, 129, 201, 255; position `floor(v × n/128)`; one position per rising edge, wrapping; held at 64 and above; lever −1, −1, 0, 1, unchanged during the drag. These change the panel half or the setting only, report each change to the host once, and leave WRITE, split learn and the digit alone. A button gives the same state as the click, once per rising edge. WRITE arms, cancels on a second press and on TUNE but not on the slider, and writes the slot; PANEL MODE LOWER does nothing |
 | AC-M4.1 | `VSX-8 classic` or an empty map; a control armed | A free CC, for each of the 95 controls; the CC of another control; the same CC again; values 0, 64, 126, 127 for a switch; a press, its release and the next press; reserved CCs, a wrong channel, notes, pitch bend, a program change and a click; cancel, another control armed, editor close, state load; clear and mode changes; the pad and the bender held by their CC when it is learned, moved, cleared or replaced by a state; save and load; the UI messages and view | The CC is assigned and learn ends; the old CC is free and the other control is named as the loser; the result's count rises, nobody loses; Value, Value, Value, Step; the learned press and its release change no patch, setting or tuning and report nothing to the host, the next press acts; learn stays pending and those messages act as usual; learn ends unassigned or moves to the new control; the map changes accordingly, a mode the control lacks is refused, no patch becomes EDITED; pad released and lever 0, unless another source holds them; the map is saved, the pending learn is not; the view shows the map, the armed control and the result, and an equal result shows as a change |
+| AC-M5.1 | Files with some, no and all 43 assignments of `VSX-8 classic`; another tool's file with keys and entries in another order; malformed: 0 bytes, 1 MiB + 1, 500 000 values, no JSON object, version missing, 0 or 2, a patch file, name or list missing, of a wrong type or empty (name), an entry with a missing key or a wrong type, a CC of −1, 128, 0, 32, 64, 120 or 127, a CC or control twice, an unknown control or mode, a mode the control does not have; a map whose CCs hold the pad and the bender, with a learn pending and WRITE armed | Read, written and read again; loaded | Byte-identical; canonical form; each malformed file is refused, with the active map and the pending learn unchanged; a good file replaces the map and its name, pad released, lever 0, learn ended, WRITE still armed, no patch EDITED, the state counts as changed |
+| AC-M5.2 | An empty library, on the desktop and the web; two instances or tabs | Save, list, load, rename, delete, import, export; names in another case, names with the same file name, `../up`, `con`; a factory preset's name; a restart; both tabs saving at once; damaged entries; storage that cannot be read or written | As in R-M5: the list has factory presets first, then the saved ones by name, with their contents; an existing name is refused until replacing is asked for; no other preset's file changes and nothing is written outside the folder; factory presets stay; the presets are there after the restart and in the other instance; no tab's preset is lost; damaged entries stay and are not listed; the error names the place, and library, active map and its name are unchanged |
 
 ### 13.3 Panel, flows, files
 
@@ -1221,8 +1239,8 @@ All file and import criteria run with memory protect off unless stated.
 | AC-D1.1 | Every §4.7 field set to non-default values | `saveState` → `loadState` | All fields equal, including a controller map with its name and modes; the loaded map decides what a CC does, while CC64 and CC123 act as before |
 | AC-D1.2 | Blobs with bad CRC, bad magic, truncated, version 0; a newer-version blob; a zero-length blob; a version-1 blob with B6 = 92, 90 and 135; a version-2 blob written by 0.2.4; a version-3 blob whose map has unknown controls, reserved CCs, modes the control does not have and two CCs for one control | Loaded | First-run state and `rE`; bank, buffers and performance settings loaded, settings and controller map kept, no message; first-run state, no message; loaded with B6 = 97, 90 and 133 and `VSX-8 classic`, no message; every field loaded unchanged with `VSX-8 classic`, no message; each broken entry unassigned (of two CCs for one control the lower stays), everything else loaded, no message |
 | AC-D3.1 | A `.vsx8bank` and a `.vsx8` written by VSX-8; a hand-written bank with reordered keys; a version-1 `.vsx8` with B6 = 92, and with B6 = 90 | Import then export | Byte-identical; identical values in canonical form; B6 = 97 and 90, written as `"vsx8": 2` |
-| AC-D4.1 | Files of 0 bytes; 1 MiB + 1; `"vsx8": 3`; a missing key; 23 bytes; a byte of 256; a float; a preset slot of 65; a 20-character name; an extra key; a switch value of 9 | Loaded | `Er` for the first eight; name truncated to 12; extra key ignored; the switch is stored as 9 and read as 0 |
-| AC-D4.2 | Edit-buffer names `BRASS 1`, an empty name, `___`, `con` | Export patch | `BRASS 1.vsx8`, `patch.vsx8`, `patch.vsx8`, `con_.vsx8` |
+| AC-D4.1 | Files of 0 bytes; 1 MiB + 1; 500 000 values in an extra key; `"vsx8": 3`; a missing key; 23 bytes; a byte of 256; a float; a preset slot of 65; a 20-character name; an extra key; a switch value of 9 | Loaded | `Er` for the first nine; name truncated to 12; extra key ignored; the switch is stored as 9 and read as 0 |
+| AC-D4.2 | Edit-buffer names `BRASS 1`, an empty name, `___`, `con`; maps named `My Oxygen`, `a/b:c.d`, `???`, `nul` | Export patch; export map | `BRASS 1.vsx8`, `patch.vsx8`, `patch.vsx8`, `con_.vsx8`; `My Oxygen.vsx8midi`, `a_b_c_d.vsx8midi`, `MIDI map.vsx8midi`, `nul_.vsx8midi` |
 | AC-D6.1 | Empty storage | Start | The R-D6 state, including the §4.3 and §4.5 defaults |
 | AC-D7.1 | The default bank | Slots 1–8 play note 60 in WHOLE; presets A–H recalled | Peak > −60 dBFS for each; names and presets as §15.3 |
 
@@ -1261,10 +1279,10 @@ All file and import criteria run with memory protect off unless stated.
 | --- | --- |
 | R-E1 – R-E16 | AC-E1.x – AC-E16.x (matching numbers) |
 | R-A1 – R-A4 | AC-A1.1, A2.x, A3.x, A4.x |
-| R-M1 – R-M4 | AC-M1.x, AC-M2.1, AC-M3.x, AC-D1.1 and AC-D1.2 (R-M3 in the state), AC-M4.1 |
+| R-M1 – R-M5 | AC-M1.x, AC-M2.1, AC-M3.x, AC-D1.1 and AC-D1.2 (R-M3 in the state), AC-M4.1, AC-M5.x |
 | R-P1 – R-P6 | AC-P1.1, P2.1, P3.x, P4.1 (R-P4, R-P5), P6.1 |
 | R-S1 – R-S3 | AC-S1.1, AC-S2.1, AC-S3.1–S3.4, AC-PL3 |
-| R-D1 – R-D6 | AC-D1.x, AC-F15.1 (R-D2, R-D5), AC-D3.1, AC-D4.x, AC-D6.1 |
+| R-D1 – R-D6 | AC-D1.x, AC-F15.1 (R-D2, R-D5), AC-D3.1, AC-D4.x, AC-D6.1, AC-M5.1 (R-D3, R-D4) and AC-M5.2 (R-D2, R-D5) for the map presets |
 | R-K1, R-K2 | AC-K1.1, AC-K2.x |
 | R-U1, R-U1a, R-U2 – R-U4 | AC-U1.1 – U4.1 |
 | R-L1 – R-L5 | AC-L1.1 (R-L1 – R-L3), AC-L4.1, AC-L5.1 |

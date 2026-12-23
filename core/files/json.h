@@ -25,6 +25,10 @@ struct JVal {
   }
 };
 
+// A text with more values is refused: 1 MiB of small values would need more memory than the web build has.
+// The largest file VSX-8 writes, a bank, has fewer than 3000.
+constexpr int kMaxJsonValues = 100000;
+
 // One JSON value with surrounding whitespace; false when malformed.
 bool parseJson(const std::string& text, JVal& out);
 // A JSON string literal; bytes 0x00-0x1F, '"' and '\\' are escaped, other bytes copied (UTF-8).

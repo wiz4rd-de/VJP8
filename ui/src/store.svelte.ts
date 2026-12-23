@@ -9,6 +9,8 @@ export interface HalfView {
   edited: boolean;
   manual: boolean;
 }
+// Control key -> its CC and mode (core/src/bridge.h midiMapJson).
+export type MapAssignments = Record<string, { cc: number; mode: 'value' | 'step' | 'onoff' }>;
 export interface View {
   upper: HalfView;
   lower: HalfView;
@@ -26,6 +28,7 @@ export interface View {
   splitLearn: boolean;
   writeArmed: boolean;
   pending: number;
+  midiMap: { name: string; map: MapAssignments };  // the active controller map (R-M3)
 }
 
 class Store {

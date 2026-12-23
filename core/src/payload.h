@@ -1,10 +1,11 @@
-// Bulk payloads for commands (patch and bank loads): a fixed pool, filled by the
+// Bulk payloads for commands (patch, bank and controller-map loads): a fixed pool, filled by the
 // producer thread and released by the engine thread, so commands stay small and
 // nothing allocates on the engine thread (SPEC §9.4, §14 Messages).
 #pragma once
 
 #include <atomic>
 
+#include "panel/controls.h"
 #include "vsx8/types.h"
 
 namespace vsx8 {
@@ -13,6 +14,7 @@ struct Payload {
   std::atomic<int> state{0};  // 0 free, 1 being filled, 2 ready
   Slot slot;
   Bank bank;
+  MidiMap map;
 };
 
 constexpr int kPayloads = 4;

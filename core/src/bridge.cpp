@@ -70,6 +70,22 @@ int settingIdOf(const std::string& key) {
 
 }  // namespace
 
+std::string midiMapJson(const MidiMap& map) {
+  std::string o = "{\"name\":" + q(map.name) + ",\"map\":{";
+  int ccs[CTL_COUNT];
+  for (int& cc : ccs) cc = -1;
+  for (int cc = 0; cc < kNumCcs; ++cc)
+    if (map.control[cc] < CTL_COUNT) ccs[map.control[cc]] = cc;
+  bool first = true;
+  for (int c = CTL_NONE + 1; c < CTL_COUNT; ++c) {
+    if (ccs[c] < 0) continue;
+    o += (first ? "" : ",") + q(controlKey(c)) + ":{\"cc\":" + std::to_string(ccs[c]) +
+         ",\"mode\":" + q(midiModeKey(map.mode[ccs[c]])) + "}";
+    first = false;
+  }
+  return o + "}}";
+}
+
 std::string ViewEncoder::encode(const Snapshot& s, bool complete) {
   std::map<std::string, std::string> cur;
   const Model& m = s.model;
@@ -137,21 +153,7 @@ std::string ViewEncoder::encode(const Snapshot& s, bool complete) {
   cur["splitLearn"] = s.splitLearn ? "true" : "false";
   cur["writeArmed"] = s.writeArmed ? "true" : "false";
   cur["pending"] = std::to_string(s.pendingDigit);
-  {
-    std::string o = "{\"name\":" + q(m.midiMap.name) + ",\"map\":{";
-    int ccs[CTL_COUNT];
-    for (int& cc : ccs) cc = -1;
-    for (int cc = 0; cc < kNumCcs; ++cc)
-      if (m.midiMap.control[cc] < CTL_COUNT) ccs[m.midiMap.control[cc]] = cc;
-    bool first = true;
-    for (int c = CTL_NONE + 1; c < CTL_COUNT; ++c) {
-      if (ccs[c] < 0) continue;
-      o += (first ? "" : ",") + q(controlKey(c)) + ":{\"cc\":" + std::to_string(ccs[c]) +
-           ",\"mode\":" + q(midiModeKey(m.midiMap.mode[ccs[c]])) + "}";
-      first = false;
-    }
-    cur["midiMap"] = o + "}}";
-  }
+  cur["midiMap"] = midiMapJson(m.midiMap);
   {
     const MidiLearn& l = s.learn;
     std::string o = "{\"armed\":" + q(controlKey(l.armed)) + ",\"result\":";
@@ -367,6 +369,20 @@ UiRequest handleUiMessage(Instrument& inst, const std::string& json) {
       r.kind = UiRequest::Malformed;
       return r;
     }
+    inst.post(c);
+  } else if (t == "midiMapLoad") {
+    MidiMap m;
+    r.kind = UiRequest::LoadFile;
+    r.requestId = static_cast<int>(num("req"));
+    r.type = !readMidiMapFile(str("text"), m) ? "malformed" : inst.postMapLoad(m) ? "loaded" : "busy";
+  } else if (t == "midiMapName") {
+    MidiMap m;
+    if (!setMidiMapName(m, str("name"))) {
+      r.kind = UiRequest::Malformed;
+      return r;
+    }
+    c.type = CmdType::NameMap;
+    std::memcpy(c.text, m.name, kMapNameMax);
     inst.post(c);
   } else if (t == "fileError") {
     c.type = CmdType::FileError;

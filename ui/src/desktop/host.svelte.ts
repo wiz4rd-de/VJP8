@@ -2,6 +2,7 @@
 // native side receives UI messages as the "vsx8" event and sends the view and notices back as
 // "vsx8View" and "vsx8Notice" events.
 import type { Host } from '../bridge';
+import { midiPresets, type ChosenMidiFile } from '../midi/presets';
 import { store } from '../store.svelte';
 
 interface JuceBackend {
@@ -45,6 +46,11 @@ export function desktopHost(): Host | null {
       backend.emitEvent('vsx8', asciiJson({ id, msg }));
     });
   addEventListener('blur', () => void call({ t: 'uiBlur' }));
+  const saveExport: Host['saveExport'] = async (name, text) => {
+    const r = await call({ t: 'saveExport', name, text });
+    if (r?.ok === true) return { name: typeof r.name === 'string' ? r.name : name };  // the file chosen
+    return r?.error ? { error: String(r.error) } : null;
+  };
   void call({ t: 'connect' });  // the native side answers with the complete state (R-S3)
   return {
     platform: 'desktop',
@@ -52,11 +58,14 @@ export function desktopHost(): Host | null {
     send: call,
     onNotice: (cb) => (noticeCb = cb),
     openFile: async () => (await call({ t: 'openFile' })) as unknown as string | null,
-    saveExport: async (name, text) => {
-      const r = await call({ t: 'saveExport', name, text });
-      if (r?.ok === true) return { name: typeof r.name === 'string' ? r.name : name };  // the file chosen
-      return r?.error ? { error: String(r.error) } : null;
-    },
+    saveExport,
+    midiPresets: midiPresets({
+      request: call,
+      send: call,
+      chooseFile: async () => (await call({ t: 'midiOpenFile' })) as unknown as ChosenMidiFile | null,
+      saveExport,
+      activeName: () => store.view?.midiMap.name ?? '',
+    }),
     openDevices: () => {
       void call({ t: 'openDevices' });
       return true;

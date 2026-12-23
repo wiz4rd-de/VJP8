@@ -19,6 +19,7 @@
 #include "Processor.h"
 #include "StateStore.h"
 #include "files/files.h"
+#include "files/json.h"
 #include "files/state.h"
 #include "panel/format.h"
 #include "panel/panel.h"
@@ -1072,5 +1073,170 @@ TEST_CASE("§5.5 export: the reply names the file chosen; the dialog's start fol
   // Documents when it exists, otherwise the home folder
   CHECK(Editor::exportFolder(dir, juce::File("/")) == dir);
   CHECK(Editor::exportFolder(dir.getChildFile("Documents"), dir) == dir);
+  dir.deleteRecursively();
+}
+
+namespace {
+// One preset message through the editor, as the page sends it; the reply.
+juce::var presets(Editor& e, const char* op, std::initializer_list<std::pair<const char*, juce::String>> fields = {},
+                  bool replace = false) {
+  auto* msg = new juce::DynamicObject;
+  juce::var m(msg);
+  msg->setProperty("t", "midiPresets");
+  msg->setProperty("op", op);
+  if (replace) msg->setProperty("replace", true);
+  for (const auto& f : fields) msg->setProperty(f.first, f.second);
+  const juce::var reply = juce::JSON::parse(e.handleForTest("{\"id\":1,\"msg\":" + juce::JSON::toString(m, true) + "}"));
+  return reply["reply"];
+}
+// The saved presets' names, in the order of the list.
+juce::String savedNames(Editor& e) {
+  juce::StringArray names;
+  const juce::var list = presets(e, "list")["presets"];
+  for (const juce::var& p : *list.getArray())
+    if (!p["factory"]) names.add(p["name"].toString());
+  return names.joinIntoString(",");
+}
+juce::String filesIn(const juce::File& dir) {
+  juce::StringArray names;
+  for (const juce::File& f : dir.findChildFiles(juce::File::findFilesAndDirectories, false)) names.add(f.getFileName());
+  names.sort(false);
+  return names.joinIntoString(",");
+}
+void sendUi(Editor& e, const std::string& msg) { e.handleForTest("{\"id\":2,\"msg\":" + msg + "}"); }
+}  // namespace
+
+TEST_CASE("AC-M5.2 plugin: presets are files shared by the standalone and every instance", "[plugin][M5]") {
+  StandaloneEnv env;
+  NoWebView noWeb;
+  const juce::File midi = env.file("midi");
+  {
+    Processor p;
+    auto e = openEditor(p);
+    CHECK(savedNames(*e) == "");
+    CHECK(!presets(*e, "list").hasProperty("error"));
+    CHECK(!midi.exists());  // the folder is created by the first save
+    sendUi(*e, "{\"t\":\"midiClear\",\"control\":\"vcf_freq\"}");
+    REQUIRE(waitFor(p, [&] { return snap(p).model.midiMap.control[74] == CTL_NONE; }, 500));
+    CHECK(presets(*e, "save", {{"name", "My Oxygen"}})["name"] == "My Oxygen");
+    sendUi(*e, "{\"t\":\"midiMapName\",\"name\":\"My Oxygen\"}");
+    CHECK(waitFor(p, [&] { return std::string(snap(p).model.midiMap.name) == "My Oxygen"; }, 500));
+    CHECK(filesIn(midi) == "My Oxygen.vsx8midi");  // no temporary file left
+    CHECK(midi.getChildFile("My Oxygen.vsx8midi").loadFileAsString().toStdString() ==
+          writeMidiMapFile(snap(p).model.midiMap));
+    CHECK(savedNames(*e) == "My Oxygen");
+  }
+  // after a restart, in a plugin instance
+  juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
+  Processor a, b;
+  auto ea = openEditor(a), eb = openEditor(b);
+  CHECK(savedNames(*ea) == "My Oxygen");
+  CHECK(snap(a).model.midiMap.control[74] != CTL_NONE);  // the active map is each state's own
+  const juce::var got = presets(*ea, "get", {{"name", "my oxygen"}});
+  sendUi(*ea, "{\"t\":\"midiMapLoad\",\"text\":" + jsonQuote(got["text"].toString().toStdString()) + "}");
+  CHECK(waitFor(a, [&] { return snap(a).model.midiMap.control[74] == CTL_NONE; }, 500));
+  CHECK(std::string(snap(a).model.midiMap.name) == "My Oxygen");
+  CHECK(snap(b).model.midiMap.control[74] != CTL_NONE);
+  // a second open instance sees every change at its next request
+  CHECK(presets(*eb, "rename", {{"name", "My Oxygen"}, {"to", "Stage"}})["name"] == "Stage");
+  CHECK(filesIn(midi) == "Stage.vsx8midi");
+  CHECK(savedNames(*ea) == "Stage");
+  CHECK(presets(*ea, "get", {{"name", "My Oxygen"}})["error"] == "missing");
+  CHECK(presets(*ea, "delete", {{"name", "Stage"}})["name"] == "Stage");
+  CHECK(savedNames(*eb) == "");
+  CHECK(filesIn(midi) == "");
+}
+
+TEST_CASE("AC-M5.2 plugin: a name never overwrites another preset's file or leaves the folder", "[plugin][M5]") {
+  StandaloneEnv env;
+  NoWebView noWeb;
+  Processor p;
+  auto e = openEditor(p);
+  const juce::File midi = env.file("midi");
+  auto save = [&](const char* name, bool replace = false) { return presets(*e, "save", {{"name", name}}, replace); };
+  // names that differ only in characters a file name cannot have, or where the file system may ignore case
+  for (const char* n : {"A/B", "A:B", "a_b", "A_B-2"}) CHECK(save(n)["name"] == n);
+  CHECK(filesIn(midi) == "A_B-2-2.vsx8midi,A_B-2.vsx8midi,A_B.vsx8midi,a_b-3.vsx8midi");
+  CHECK(savedNames(*e) == "A/B,A:B,a_b,A_B-2");
+  for (const char* n : {"A/B", "A:B", "a_b", "A_B-2"}) CHECK(presets(*e, "get", {{"name", n}})["name"] == n);
+  CHECK(save("a/b")["error"] == "exists");
+  CHECK(save("a/b", true)["name"] == "a/b");  // replaced in its own file
+  CHECK(midi.getNumberOfChildFiles(juce::File::findFiles) == 4);
+  // another spelling of the own name keeps the file; another name takes a new one
+  CHECK(presets(*e, "rename", {{"name", "a/b"}, {"to", "A/b"}})["name"] == "A/b");
+  CHECK(presets(*e, "rename", {{"name", "a_b"}, {"to", "A?B"}})["name"] == "A?B");
+  CHECK(savedNames(*e) == "A/b,A:B,A?B,A_B-2");
+  CHECK(midi.getNumberOfChildFiles(juce::File::findFiles) == 4);
+  for (const char* n : {"A/b", "A:B", "A?B", "A_B-2"}) CHECK(presets(*e, "delete", {{"name", n}})["name"] == n);
+  CHECK(filesIn(midi) == "");
+  // paths and reserved names stay in the folder
+  const juce::String outside = filesIn(env.dir);
+  for (const char* n : {"../up", "/tmp/x", "~", "..", "C:\\x", "con"}) CHECK(save(n)["name"] == n);
+  CHECK(filesIn(midi) == "C__x.vsx8midi,MIDI map-2.vsx8midi,MIDI map.vsx8midi,___up.vsx8midi,_tmp_x.vsx8midi,con_.vsx8midi");
+  CHECK(filesIn(env.dir) == outside);
+  // damaged files and folders with a preset's file name are left as they are
+  REQUIRE(midi.getChildFile("Bad.vsx8midi").replaceWithText("damaged"));
+  REQUIRE(midi.getChildFile("Dir.vsx8midi").createDirectory());
+  REQUIRE(midi.getChildFile("big.vsx8midi").replaceWithText(juce::String::repeatedString(" ", (1 << 20) + 1)));
+  CHECK(!savedNames(*e).containsIgnoreCase("bad"));
+  CHECK(!presets(*e, "list").hasProperty("error"));
+  CHECK(save("Bad")["name"] == "Bad");
+  CHECK(save("Dir")["name"] == "Dir");
+  CHECK(midi.getChildFile("Bad.vsx8midi").loadFileAsString() == "damaged");
+  CHECK(midi.getChildFile("Dir.vsx8midi").isDirectory());
+  CHECK(midi.getChildFile("Bad-2.vsx8midi").existsAsFile());
+  CHECK(midi.getChildFile("Dir-2.vsx8midi").existsAsFile());
+}
+
+TEST_CASE("AC-M5.2 plugin: a folder that cannot be used reports an error, and the active map keeps working", "[plugin][M5]") {
+  StandaloneEnv env;
+  NoWebView noWeb;
+  Processor p;
+  auto e = openEditor(p);
+  const juce::File midi = env.file("midi");
+  REQUIRE(midi.replaceWithText("a file where the folder should be"));
+  const juce::var list = presets(*e, "list");
+  CHECK(list["error"] == "storage");
+  CHECK(list["detail"] == midi.getFullPathName());
+  CHECK(list["presets"].size() == 1);  // the factory preset
+  CHECK(presets(*e, "save", {{"name", "X"}})["error"] == "storage");
+  CHECK(presets(*e, "save", {{"name", "X"}})["detail"] == midi.getFullPathName());
+  CHECK(midi.loadFileAsString() == "a file where the folder should be");
+  sendUi(*e, "{\"t\":\"midi\",\"bytes\":[176,74,127]}");
+  CHECK(waitFor(p, [&] { return snap(p).model.half[kUpper].patch.b[B_VCF_FREQ] == 255; }, 500));
+  // a folder that can be read but not written (root may write everywhere)
+  REQUIRE(midi.deleteFile());
+  CHECK(presets(*e, "save", {{"name", "X"}})["name"] == "X");
+  const juce::File x = midi.getChildFile("X.vsx8midi");
+  const juce::String before = x.loadFileAsString();
+  REQUIRE(midi.setReadOnly(true));
+  if (!midi.hasWriteAccess()) {
+    CHECK(presets(*e, "save", {{"name", "Y"}})["error"] == "storage");
+    CHECK(presets(*e, "save", {{"name", "X"}}, true)["error"] == "storage");
+    CHECK(presets(*e, "rename", {{"name", "X"}, {"to", "Y"}})["error"] == "storage");
+    CHECK(presets(*e, "delete", {{"name", "X"}})["error"] == "storage");
+    CHECK(savedNames(*e) == "X");
+    CHECK(x.loadFileAsString() == before);
+  }
+  REQUIRE(midi.setReadOnly(false));
+}
+
+TEST_CASE("AC-M5.2 plugin: the file chosen for an import", "[plugin][M5]") {
+  const juce::File dir = juce::File::createTempFile("vsx8-import");
+  REQUIRE(dir.createDirectory());
+  auto read = [](const juce::File& f) { return juce::JSON::parse(Editor::readMidiMap(f)); };
+  const juce::File good = dir.getChildFile(juce::String::fromUTF8("Tast\xC3\xA4tur.vsx8midi"));
+  const std::string text = writeMidiMapFile(classicMidiMap());
+  REQUIRE(good.replaceWithText(juce::String(text)));
+  CHECK(read(good)["file"].toString() == good.getFileName());
+  CHECK(read(good)["text"].toString().toStdString() == text);
+  const char broken[] = {'{', '\0', static_cast<char>(0xFF), static_cast<char>(0xFE)};
+  const juce::File bad = dir.getChildFile("bad.vsx8midi");
+  REQUIRE(bad.replaceWithData(broken, sizeof broken));
+  CHECK(read(bad)["error"] == "malformed");
+  REQUIRE(bad.replaceWithText(juce::String(text) + juce::String::repeatedString(" ", 1 << 20)));
+  CHECK(read(bad)["error"] == "malformed");
+  CHECK(read(dir.getChildFile("missing.vsx8midi"))["error"] == "unreadable");
+  CHECK(Editor::readMidiMap(juce::File()) == "null");  // Cancel
   dir.deleteRecursively();
 }

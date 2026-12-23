@@ -142,28 +142,34 @@ std::vector<uint32_t> toNfc(const std::vector<uint32_t>& cps) {
   return out;
 }
 
+std::string normalizeText(const std::string& utf8, int max) {
+  std::string s;
+  for (uint32_t cp : toNfc(utf8Decode(utf8))) {
+    if (static_cast<int>(s.size()) == max) break;
+    s.push_back((cp >= 0x20 && cp <= 0x7E) ? static_cast<char>(cp) : '?');
+  }
+  while (!s.empty() && s.back() == ' ') s.pop_back();
+  return s;
+}
+
 Name normalizeName(const std::string& utf8) {
-  const std::vector<uint32_t> cps = toNfc(utf8Decode(utf8));
+  const std::string s = normalizeText(utf8, kNameMax);
   Name n;
   std::memset(n.c, 0, sizeof n.c);
-  int len = 0;
-  for (uint32_t cp : cps) {
-    if (len == kNameMax) break;
-    n.c[len++] = (cp >= 0x20 && cp <= 0x7E) ? static_cast<char>(cp) : '?';
-  }
-  while (len > 0 && n.c[len - 1] == ' ') n.c[--len] = 0;
+  std::memcpy(n.c, s.data(), s.size());
   return n;
 }
 
-std::string patchExportName(const Name& name) {
+std::string patchExportName(const Name& name) { return exportName(name.c, "patch"); }
+
+std::string exportName(const std::string& name, const char* fallback) {
   std::string s;
-  for (const char* p = name.c; *p; ++p) {
-    const char c = *p;
+  for (const char c : name) {
     const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' ||
                     c == '_' || c == ' ';
     s.push_back(ok ? c : '_');
   }
-  if (s.empty() || s.find_first_not_of('_') == std::string::npos) return "patch";
+  if (s.find_first_not_of('_') == std::string::npos) return fallback;
   std::string up;
   for (char c : s) up.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(c))));
   static const char* reserved[] = {"CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6",

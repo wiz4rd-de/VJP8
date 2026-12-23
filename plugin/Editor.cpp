@@ -63,7 +63,7 @@ bool webViewAvailable(const juce::WebBrowserComponent::Options& options) {
 }
 }  // namespace
 
-Editor::Editor(Processor& p) : AudioProcessorEditor(p), proc_(p) {
+Editor::Editor(Processor& p) : AudioProcessorEditor(p), proc_(p), mapFiles_(StateStore::defaultDirectory().getChildFile("midi")) {
   auto options = juce::WebBrowserComponent::Options{}
                      .withNativeIntegrationEnabled()
                      .withKeepPageLoadedWhenBrowserIsHidden()
@@ -230,6 +230,18 @@ juce::String Editor::writeExport(const juce::File& f, const std::string& content
   return "{\"error\":" + juce::String(vsx8::jsonQuote(f.getFullPathName().toStdString())) + "}";
 }
 
+juce::String Editor::readMidiMap(const juce::File& f) {
+  if (f == juce::File()) return "null";  // Cancel changes nothing
+  const std::string file = "{\"file\":" + vsx8::jsonQuote(f.getFileName().toStdString());
+  if (f.getSize() > static_cast<juce::int64>(vsx8::kMaxFileBytes)) return file + ",\"error\":\"malformed\"}";
+  juce::MemoryBlock data;
+  if (!f.loadFileAsData(data)) return file + ",\"error\":\"unreadable\"}";
+  vsx8::MidiMap map;
+  if (!vsx8::readMidiMapFile(std::string(static_cast<const char*>(data.getData()), data.getSize()), map))
+    return file + ",\"error\":\"malformed\"}";
+  return file + ",\"text\":" + vsx8::jsonQuote(vsx8::writeMidiMapFile(map)) + "}";
+}
+
 void Editor::paint(juce::Graphics& g) { g.fillAll(juce::Colour(0xff1a1817)); }
 
 void Editor::emit(const juce::Identifier& id, const juce::String& payload) {
@@ -392,6 +404,20 @@ juce::String Editor::handle(const juce::String& json) {
                           });
     return {};  // the reply follows from the dialog
   }
+  if (t == "midiPresets") {  // src/maplibrary.h
+    vsx8::Snapshot s;
+    proc_.instrument().snapshot(s);
+    return reply(vsx8::handleMapRequest(mapFiles_, s.model.midiMap, msgJson));
+  }
+  if (t == "midiOpenFile") {
+    chooser_ = std::make_unique<juce::FileChooser>("Import MIDI map", juce::File(), "*.vsx8midi");
+    chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [this, id](const juce::FileChooser& fc) {
+                            refocusAfterDialog();
+                            emit("vsx8Reply", "{\"id\":" + juce::String(id) + ",\"reply\":" + readMidiMap(fc.getResult()) + "}");
+                          });
+    return {};
+  }
   if (t == "saveExport") {
     const vsx8::JVal* name = msg.get("name");
     const vsx8::JVal* body = msg.get("text");
@@ -402,7 +428,9 @@ juce::String Editor::handle(const juce::String& json) {
     const juce::File folder = exportFolder(juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
                                            juce::File::getSpecialLocation(juce::File::userHomeDirectory));
     chooser_ = std::make_unique<juce::FileChooser>("Export", folder.getChildFile(fileName),
-                                                   fileName.endsWith(".vsx8bank") ? "*.vsx8bank" : "*.vsx8");
+                                                   fileName.endsWith(".vsx8bank")   ? "*.vsx8bank"
+                                                   : fileName.endsWith(".vsx8midi") ? "*.vsx8midi"
+                                                                                    : "*.vsx8");
     chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
                           [this, id, content](const juce::FileChooser& fc) {
                             refocusAfterDialog();

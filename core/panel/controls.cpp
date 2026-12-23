@@ -132,4 +132,6 @@ MidiMap classicMidiMap() {
   return m;
 }
 
+MidiMap factoryMidiMap(int /*index*/) { return classicMidiMap(); }
+
 }  // namespace vsx8

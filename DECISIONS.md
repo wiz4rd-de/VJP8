@@ -685,3 +685,16 @@ The second step of the 0.3.0 series (#224, tracking issue #222). Learn is a stat
 - **Commands and UI messages name the control**, also for the mode, not the CC. Because a control has at most one CC this is the same thing, and a window that shows an older map cannot change another control's mode by accident.
 - **The view's learn result carries a count**, so learning the same CC twice is visible as a change. A state load and the closing of the editor remove the result, so a newly opened editor does not announce an old one; the count goes on.
 - **The map keeps its name** when it is edited. Comparing it with the preset of that name is left to the MIDI window (#227).
+
+## D-138 Map presets: one library in the core, stored by each build (R-M5, §4.6, R-D2, R-D3, R-D5)
+
+The third step of the 0.3.0 series (#225, tracking issue #222).
+
+- **One implementation of the rules.** `core/src/maplibrary.cpp` checks names, factory presets and files for the desktop and the web. The builds supply only the storage: files (`plugin/MapFiles.cpp`) or an IndexedDB value (`ui/src/web/host.svelte.ts`). The library runs on the UI thread and never touches the instrument; a loaded map goes to the engine through the payload pool.
+- **The active map takes the new name only after the preset is stored**, as a separate command that carries the name alone. So a failed save leaves the name, and a CC learned in the meantime is not overwritten by an older copy of the map.
+- **File names.** Two names can give the same file name (`A/B` and `A:B`, or `a_b` on a file system that ignores case). The name inside the file counts, and a taken file name gets a number. Any file or folder in the way counts as taken, damaged ones too.
+- **Web: one transaction per operation**, with the core called inside it, so two tabs that save at once both keep their presets. The core names the one entry to change; entries it does not understand stay as they are.
+- **Import does not load.** The active map changes only by Load. An import under a taken name is refused and returns the file, so that the window can ask and repeat it with "replace" or another name.
+- **Listed with contents.** The list gives each preset's assignments in the same form and order as the view gives the active map, so the MIDI window (#227) can tell an edited map by comparing them.
+- **No display message for a malformed map file.** `Er` belongs to the bank manager and the TAPE MEMORY section; the MIDI window will show its own notice.
+- **A limit of 100 000 values per JSON text.** 1 MiB of small values made the web page hang, because the core's fixed memory ran out; patch and bank files were affected too. A bank has fewer than 3000 values.

@@ -219,6 +219,21 @@ bool Instrument::postBankLoad(const Bank& bank, int requestId) {
   return true;
 }
 
+bool Instrument::postMapLoad(const MidiMap& map) {
+  const int i = impl_->payloads.claim();
+  if (i < 0) return false;
+  impl_->payloads.items[i].map = map;
+  impl_->payloads.ready(i);
+  Command c;
+  c.type = CmdType::LoadMap;
+  c.a = i;
+  if (!post(c)) {
+    impl_->payloads.release(i);
+    return false;
+  }
+  return true;
+}
+
 void Instrument::setKeyboardPlayDefault(bool on) {
   impl_->core.setKeyboardPlayDefault(on);
   impl_->core.model.keyboardPlay = on ? 1 : 0;

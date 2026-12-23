@@ -106,6 +106,10 @@ TEST_CASE("AC-E15.2 no allocation, lock or log in render() and midi()", "[engine
     // MIDI learn over all 95 controls, one CC each, then mapped CCs pressing and releasing them (R-M3, R-M4)
     if (b < 95) inst.post(mapCmd(CmdType::LearnCc, 1 + b));
     if (b % 100 == 99) inst.post(mapCmd(CmdType::ClearCc, 1 + b % 95));
+    if (b > 95 && b % 200 == 0) {  // a loaded map (R-M5), and a new name for it
+      CHECK(inst.postMapLoad(classicMidiMap()));
+      inst.post(mapCmd(CmdType::NameMap, 0));
+    }
     if (b % 50 == 49) inst.post(mapCmd(CmdType::CcMode, CTL_PORTA_MODE, (b / 50) % 3));
     const uint8_t mapped = static_cast<uint8_t>(freeCcs[static_cast<size_t>((b < 95 ? b : b / 2) % 95)]);
     const uint8_t cc2[3] = {0xB0, mapped, static_cast<uint8_t>(b < 95 || b % 2 ? 127 : 0)};

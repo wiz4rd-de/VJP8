@@ -64,6 +64,10 @@ int assignCc(MidiMap& m, int cc, int control, int mode);
 // The factory map `VSX-8 classic` (R-M1).
 MidiMap classicMidiMap();
 
+// The factory presets (R-M5), in the order in which they are listed.
+constexpr int kNumFactoryMaps = 1;
+MidiMap factoryMidiMap(int index);
+
 // MIDI learn (R-M4); not saved.
 struct MidiLearn {
   uint8_t armed = CTL_NONE;    // the control that takes the next CC

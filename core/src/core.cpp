@@ -257,6 +257,20 @@ void Core::applyCommand(const Command& c) {
       if (cc >= 0 && controlHasMode(c.a, c.b)) model.midiMap.mode[cc] = static_cast<uint8_t>(c.b);
       break;
     }
+    case CmdType::LoadMap:
+      if (payloads_ && c.a >= 0 && c.a < kPayloads) {
+        model.midiMap = payloads_->items[c.a].map;
+        payloads_->release(c.a);
+        releaseCcHold(CTL_PAD);  // as after a state load: the new map may not have their CCs
+        releaseCcHold(CTL_LEVER);
+        endLearn();
+      }
+      break;
+    case CmdType::NameMap:
+      static_assert(sizeof c.text == kMapNameMax, "a map name fits a command");
+      std::memset(model.midiMap.name, 0, sizeof model.midiMap.name);
+      std::memcpy(model.midiMap.name, c.text, kMapNameMax);
+      break;
     case CmdType::ExportDone:
       panel.dataCheck = true;
       panel.dataCheckStart = engine.sampleCounter();
