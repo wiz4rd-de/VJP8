@@ -321,8 +321,13 @@ TEST_CASE("AC-M3.2 every slider, knob, switch and rotary reacts to its CC", "[mi
           CHECK(hostEvents(r) == 0);
         }
       } else {
+        set(0);
+        r.render(64);
+        hostEvents(r);
         for (int v = 0; v < 128; ++v) {  // Value: n equal zones of 128/n
+          const int before = get();
           sendCc(r, kCc, v);
+          if (hostEvents(r) != (get() == before ? 0 : 1)) FAIL_CHECK("value " << v << " is not reported once");
           if (get() != static_cast<int>(std::floor(v * n / 128.0))) FAIL_CHECK("value " << v << " gives " << get());
         }
         r.core->model.midiMap.mode[kCc] = MM_STEP;
@@ -421,12 +426,12 @@ TEST_CASE("AC-M3.2 every button fires like a click, once per rising edge", "[mid
         r->core->panel.splitLearn = true;
       }
       INFO(controlKey(CTL_BUTTON1 + b) << " panel mode " << pm);
-      sendCc(cc, kCc, 63);  // no edge
-      click.midi({0xB0, 51, 0});
-      REQUIRE(samePanel(cc, click));
-      CHECK(cc.core->panel.msg == Msg::Er);
       for (int press = 0; press < 3; ++press) {
-        sendCc(cc, kCc, press == 1 ? 127 : 64);
+        sendCc(cc, kCc, 63);  // no edge
+        click.midi({0xB0, 51, 0});
+        REQUIRE(samePanel(cc, click));
+        CHECK(cc.core->panel.msg == Msg::Er);
+        sendCc(cc, kCc, 64);
         click.btn(b);
         click.render(1);
         CHECK(samePanel(cc, click));
@@ -515,7 +520,7 @@ TEST_CASE("AC-M4.1 learn assigns, moves and clears", "[midi][M4]") {
   };
   const int cutoff = CTL_FIELD1 + B_VCF_FREQ, wave = CTL_FIELD1 + kNumBytes + W_LFO_WAVE;
 
-  SECTION("every control learns a CC and then follows it") {
+  SECTION("every control learns a free CC") {
     Rig r(48000.0);
     r.core->model.midiMap = MidiMap{};
     std::vector<uint8_t> free;
