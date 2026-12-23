@@ -31,6 +31,9 @@ const char* const kControlKeys[CTL_COUNT] = {
     "btn_preset_h",
     "btn_write", "btn_tune"};
 
+constexpr int kNumModes = 3;
+const char* const kModeKeys[kNumModes] = {"value", "step", "onoff"};
+
 struct Assignment {
   uint8_t cc, control;
 };
@@ -57,15 +60,33 @@ constexpr Assignment kClassic[] = {
 
 const char* controlKey(int control) { return control > CTL_NONE && control < CTL_COUNT ? kControlKeys[control] : ""; }
 
+int controlId(const char* key) {
+  for (int c = CTL_NONE + 1; c < CTL_COUNT; ++c)
+    if (std::strcmp(key, kControlKeys[c]) == 0) return c;
+  return CTL_NONE;
+}
+
+int controlPositions(int control) {
+  if (control >= W(0) && control < W(kNumSwitches)) return kSwitchPositions[control - W(0)];
+  if (control == CTL_ARP_CLOCK || (control >= CTL_BEND_VCO1_SW && control <= CTL_MOD_VCF_SW)) return 2;
+  return control == CTL_PORTA_MODE ? 3 : 0;
+}
+
+const char* midiModeKey(int mode) { return mode >= 0 && mode < kNumModes ? kModeKeys[mode] : ""; }
+
+int midiModeId(const char* key) {
+  for (int m = 0; m < kNumModes; ++m)
+    if (std::strcmp(key, kModeKeys[m]) == 0) return m;
+  return -1;
+}
+
 bool isReservedCc(int cc) { return cc == 0 || cc == 32 || cc == 64 || cc >= 120; }
 
 bool controlHasMode(int control, int mode) {
   if (control <= CTL_NONE || control >= CTL_COUNT) return false;
   switch (mode) {
     case MM_VALUE: return true;
-    case MM_STEP:
-      return (control >= W(0) && control < W(kNumSwitches)) || control == CTL_ARP_CLOCK ||
-             (control >= CTL_BEND_VCO1_SW && control <= CTL_MOD_VCF_SW) || control == CTL_PORTA_MODE;
+    case MM_STEP: return controlPositions(control) > 0;
     case MM_ONOFF: return control == CTL_PORTA_MODE;
     default: return false;
   }
@@ -82,6 +103,25 @@ void sanitizeMidiMap(MidiMap& m) {
     }
     used[c] = true;
   }
+}
+
+int ccOfControl(const MidiMap& m, int control) {
+  if (control <= CTL_NONE || control >= CTL_COUNT) return -1;
+  for (int cc = 0; cc < kNumCcs; ++cc)
+    if (m.control[cc] == control) return cc;
+  return -1;
+}
+
+int assignCc(MidiMap& m, int cc, int control, int mode) {
+  if (cc < 0 || cc >= kNumCcs || isReservedCc(cc) || !controlHasMode(control, mode)) return CTL_NONE;
+  const int before = m.control[cc], old = ccOfControl(m, control);
+  if (old >= 0) {
+    m.control[old] = CTL_NONE;
+    m.mode[old] = MM_VALUE;
+  }
+  m.control[cc] = static_cast<uint8_t>(control);
+  m.mode[cc] = static_cast<uint8_t>(mode);
+  return before == control ? CTL_NONE : before;
 }
 
 MidiMap classicMidiMap() {

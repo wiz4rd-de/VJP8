@@ -675,3 +675,13 @@ The first step of MIDI learn (#223, tracking issue #222). The CC numbers compile
 - **A damaged map name** in a state is repaired like a patch name (§4.4): a character outside ASCII 0x20–0x7E becomes `?`, trailing spaces go.
 - **Two CCs for one control** in a state: the lower CC stays, the simplest rule that does not depend on anything else.
 - **State version 3** appends the map to the version-2 fields. Versions 1 and 2 load with `VSX-8 classic`, not with the current map: those versions had exactly these assignments. `tests/panel/fixtures/state_v2_0.2.4.bin` was written by the unmodified 0.2.4 through `saveState` and is never regenerated.
+
+## D-137 All 95 controls take a CC, and learn runs in the core (R-M3, R-M4, R-S2)
+
+The second step of the 0.3.0 series (#224, tracking issue #222). Learn is a state of `Core`, not of the UI, so desktop and web share it and the learned message is caught before it acts. No golden changed.
+
+- **Previous values for rising edges** are kept per CC, not per channel and input, and are updated by every accepted CC, also by the learned one. So the release after a learned press does nothing and the next press fires. They survive `prepare()` and a state load, because they describe the hardware.
+- **Pad and bender let go when their CC is learned, moved or cleared** (D). Otherwise a pad stays held, or a lever off centre, when the CC that would release it no longer reaches it. The release itself can also be the learned message, so learning the same CC again lets go too. The lever returns only if the CC was the last to set it: pitch bend, the mouse and the computer keyboard can return their own values. A state load lets go of both in the same way.
+- **Commands and UI messages name the control**, also for the mode, not the CC. Because a control has at most one CC this is the same thing, and a window that shows an older map cannot change another control's mode by accident.
+- **The view's learn result carries a count**, so learning the same CC twice is visible as a change. A state load and the closing of the editor remove the result, so a newly opened editor does not announce an old one; the count goes on.
+- **The map keeps its name** when it is edited. Comparing it with the preset of that name is left to the MIDI window (#227).

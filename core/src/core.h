@@ -70,6 +70,7 @@ class Core {
   EngineInputs inputs;
   Assigner assigner;
   PanelState panel;
+  MidiLearn learn;            // R-M4
   bool leverDrag = false;     // the mouse drags the lever: pitch bend is ignored (R-U1)
   uint32_t modelGen = 0;      // bumped whenever the saved state may have changed
   uint32_t namesGen = 0;      // bumped whenever a slot name changed (host program names)
@@ -78,6 +79,15 @@ class Core {
   void controlBoundary(CommandQueue& q);
   void handleMidi(int port, uint8_t status, uint8_t d1, uint8_t d2);
   void controlChange(int cc, int v);
+  // The position of a switch or rotary (controlPositions() > 0), as read by §4.1.
+  int switchPosition(int control) const;
+  void setSwitch(int control, int position);
+  // Learns the CC for the armed control and ends the learn (R-M4).
+  void learnCc(int cc, int v);
+  // Drops the pending learn and the last result.
+  void endLearn();
+  // The control's CC is new or gone: what that CC holds is released, because its release may never come.
+  void releaseCcHold(int control);
   void programChange(int pc);
   void noteFromSource(uint16_t src, int note, int velocity);
   void setPadSource(int bit, bool held);
@@ -103,6 +113,8 @@ class Core {
   bool haveHead_ = false;
   Command head_;
   uint8_t padMask_ = 0;
+  uint8_t ccPrev_[kNumCcs] = {};  // the last accepted value of each CC, for rising edges (R-M3)
+  bool leverFromCc_ = false;      // the lever was last set by its assigned CC
   bool kbdPlayDefault_ = true;
   EventQueue* events_ = nullptr;
   PayloadPool* payloads_ = nullptr;

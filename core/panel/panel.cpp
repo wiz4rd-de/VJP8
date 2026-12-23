@@ -302,6 +302,8 @@ void Core::loadModel(const Model& m, bool resetMessage) {
   padMask_ = 0;
   engine.setPadHeld(false);
   leverDrag = false;
+  releaseCcHold(CTL_LEVER);  // the loaded map may not have its CC
+  endLearn();
   if (m.settings.variationPct != before.variationPct || m.settings.oversample != before.oversample) {
     resetEngine();  // acts like prepare(): voices stop, generators reseed, computune
   } else {

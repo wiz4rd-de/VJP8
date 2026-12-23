@@ -6,10 +6,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <memory>
 #include <new>
 #include <sstream>
+#include <vector>
 
+#include "panel/controls.h"
 #include "panel/panel.h"
+#include "src/snapshot.h"
 #include "support/rig.h"
 
 namespace vsx8 {
@@ -51,6 +55,13 @@ Command perfCmd(PerfId id, int v) {
   c.c = v;
   return c;
 }
+Command mapCmd(CmdType type, int control, int mode = 0) {
+  Command c;
+  c.type = type;
+  c.a = control;
+  c.b = mode;
+  return c;
+}
 Command btnCmd(int b) {
   Command c;
   c.type = CmdType::Button;
@@ -77,6 +88,9 @@ TEST_CASE("AC-E15.2 no allocation, lock or log in render() and midi()", "[engine
     locks += gTestLockCount.load() - l0;
   };
   const int blocks = static_cast<int>(10.0 * 48000 / 512);
+  std::vector<int> freeCcs;
+  for (int cc = 1; cc < 120; ++cc)
+    if (!isReservedCc(cc) && cc != 74) freeCcs.push_back(cc);
   for (int b = 0; b < blocks; ++b) {
     // commands, prepared outside the real-time calls
     switch (b % 40) {
@@ -89,6 +103,12 @@ TEST_CASE("AC-E15.2 no allocation, lock or log in render() and midi()", "[engine
       case 25: inst.post(perfCmd(PerfId::HoldLower, (b / 40) % 2)); break;
       default: break;
     }
+    // MIDI learn over all 95 controls, one CC each, then mapped CCs pressing and releasing them (R-M3, R-M4)
+    if (b < 95) inst.post(mapCmd(CmdType::LearnCc, 1 + b));
+    if (b % 100 == 99) inst.post(mapCmd(CmdType::ClearCc, 1 + b % 95));
+    if (b % 50 == 49) inst.post(mapCmd(CmdType::CcMode, CTL_PORTA_MODE, (b / 50) % 3));
+    const uint8_t mapped = static_cast<uint8_t>(freeCcs[static_cast<size_t>((b < 95 ? b : b / 2) % 95)]);
+    const uint8_t cc2[3] = {0xB0, mapped, static_cast<uint8_t>(b < 95 || b % 2 ? 127 : 0)};
     const uint8_t note = static_cast<uint8_t>(48 + (b * 7) % 30);
     const uint8_t on[3] = {0x90, note, 100}, off[3] = {0x80, static_cast<uint8_t>(48 + ((b - 3) * 7) % 30), 0};
     const uint8_t cc[3] = {0xB0, 74, static_cast<uint8_t>(b % 128)}, pb[3] = {0xE0, 0, static_cast<uint8_t>(b % 128)};
@@ -97,6 +117,7 @@ TEST_CASE("AC-E15.2 no allocation, lock or log in render() and midi()", "[engine
       inst.midi(off, 3, 200);
       inst.midi(cc, 3, 300);
       inst.midi(pb, 3, 400);
+      inst.midi(cc2, 3, 450);
       inst.render(L, R, 512);
     });
     Event e;
@@ -105,6 +126,9 @@ TEST_CASE("AC-E15.2 no allocation, lock or log in render() and midi()", "[engine
   }
   std::cout.rdbuf(coutBuf);
   std::cerr.rdbuf(cerrBuf);
+  auto s = std::make_unique<Snapshot>();
+  inst.snapshot(*s);
+  CHECK(s->learn.count == 95);
   CHECK(allocs == 0);
   CHECK(locks == 0);
   CHECK(sink.str().empty());

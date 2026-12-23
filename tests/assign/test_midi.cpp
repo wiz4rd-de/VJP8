@@ -1,13 +1,16 @@
-// R-M1 MIDI receive, R-M2 stream robustness, R-M3 the controller map.
+// R-M1 MIDI receive, R-M2 stream robustness, R-M3 the controller map, R-M4 learn.
 #include <catch_amalgamated.hpp>
 
 #include <cmath>
 #include <cstring>
+#include <memory>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "files/files.h"
 #include "panel/controls.h"
+#include "src/snapshot.h"
 #include "support/rig.h"
 
 using namespace vsx8;
@@ -166,6 +169,9 @@ TEST_CASE("AC-M3.1 control ids, keys and the factory map VSX-8 classic", "[midi]
   }
   CHECK(numbers.size() == 95);
   CHECK(keys.size() == 95);
+  for (const Id& i : ids) CHECK(controlId(i.key) == i.id);
+  CHECK(controlId("") == CTL_NONE);
+  CHECK(controlId("bank") == CTL_NONE);
   CHECK(std::string(controlKey(0)).empty());
   CHECK(std::string(controlKey(96)).empty());
   for (int i = 0; i < kNumSwitches; ++i) CHECK(std::string(controlKey(CTL_FIELD1 + kNumBytes + i)) == kSwitchKeys[i]);
@@ -225,6 +231,12 @@ TEST_CASE("AC-M3.1 the modes a control has", "[midi][M3]") {
     CHECK(controlHasMode(c, MM_ONOFF) == (c == 56));
     CHECK(!controlHasMode(c, 3));
   }
+  const char* const modes[3] = {"value", "step", "onoff"};  // saved in map files: never change one
+  for (int m = 0; m < 3; ++m) {
+    CHECK(std::string(midiModeKey(m)) == modes[m]);
+    CHECK(midiModeId(modes[m]) == m);
+  }
+  CHECK(midiModeId("") == -1);
   CHECK(!controlHasMode(CTL_NONE, MM_VALUE));
   CHECK(!controlHasMode(CTL_COUNT, MM_VALUE));
   // PORTAMENTO MODE in Value takes the three positions of its switch.
@@ -234,6 +246,531 @@ TEST_CASE("AC-M3.1 the modes a control has", "[midi][M3]") {
   for (int i = 0; i < 4; ++i) {
     r.midi({0xB0, 65, static_cast<uint8_t>(in[i])});
     CHECK(r.core->model.perf.portaMode == out[i]);
+  }
+}
+
+namespace {
+constexpr uint8_t kCc = 50;  // not in VSX-8 classic
+// A map with one assignment.
+void only(Rig& r, int control, int mode = MM_VALUE, int cc = kCc) {
+  r.core->model.midiMap = MidiMap{};
+  r.core->model.midiMap.control[cc] = static_cast<uint8_t>(control);
+  r.core->model.midiMap.mode[cc] = static_cast<uint8_t>(mode);
+}
+void sendCc(Rig& r, int cc, int v) { r.midi({0xB0, static_cast<uint8_t>(cc), static_cast<uint8_t>(v)}); }
+int hostEvents(Rig& r) {
+  int n = 0;
+  Event e;
+  while (r.inst->pollEvent(e)) n += e.type == EvType::HostParam;
+  return n;
+}
+struct PerfRow {
+  int control;
+  uint8_t Perf::*field;
+  int positions;  // 0: a slider or knob
+};
+const PerfRow kPerfRows[] = {{CTL_VOLUME, &Perf::volume, 0},         {CTL_BALANCE, &Perf::balance, 0},
+                             {CTL_ARP_RATE, &Perf::arpRate, 0},      {CTL_ARP_CLOCK, &Perf::arpClock, 2},
+                             {CTL_TUNE, &Perf::tune, 0},             {CTL_BEND_VCO1_SW, &Perf::bendVco1Sw, 2},
+                             {CTL_BEND_VCO2_SW, &Perf::bendVco2Sw, 2}, {CTL_BEND_VCF_SW, &Perf::bendVcfSw, 2},
+                             {CTL_MOD_VCO_SW, &Perf::modVcoSw, 2},   {CTL_MOD_VCF_SW, &Perf::modVcfSw, 2},
+                             {CTL_BEND_VCO, &Perf::bendVco, 0},      {CTL_BEND_VCF, &Perf::bendVcf, 0},
+                             {CTL_MOD_VCO, &Perf::modVco, 0},        {CTL_MOD_VCF, &Perf::modVcf, 0},
+                             {CTL_MOD_RISE, &Perf::modRise, 0},      {CTL_PORTA_TIME, &Perf::portaTime, 0},
+                             {CTL_PORTA_MODE, &Perf::portaMode, 3}};
+bool samePanel(const Rig& a, const Rig& b) {
+  const Model &x = a.core->model, &y = b.core->model;
+  const PanelState &p = a.core->panel, &q = b.core->panel;
+  for (int h = 0; h < 2; ++h)
+    if (x.half[h].patch != y.half[h].patch || x.half[h].name != y.half[h].name || x.half[h].slot != y.half[h].slot ||
+        x.half[h].edited != y.half[h].edited || x.half[h].manual != y.half[h].manual)
+      return false;
+  return std::memcmp(&x.perf, &y.perf, sizeof(Perf)) == 0 && x.lastPreset == y.lastPreset && p.msg == q.msg &&
+         p.writeArmed == q.writeArmed && p.splitLearn == q.splitLearn && p.pendingDigit == q.pendingDigit &&
+         p.tuneLed == q.tuneLed && a.eng->computunePasses() == b.eng->computunePasses();
+}
+}  // namespace
+
+TEST_CASE("AC-M3.2 every slider, knob, switch and rotary reacts to its CC", "[midi][M3]") {
+  std::set<int> seen;
+  for (int pm : {PM_UPPER, PM_LOWER}) {
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::KeyMode, KM_SPLIT);
+    r.cmdPerf(PerfId::PanelMode, pm);
+    r.render(64);
+    r.core->panel.writeArmed = true;
+    r.core->panel.splitLearn = true;
+    r.core->panel.pendingDigit = 3;
+    const int half = pm == PM_UPPER ? kUpper : kLower, other = pm == PM_UPPER ? kLower : kUpper;
+    // `get` reads the control, `set` puts it at a start value; n positions, 0 for a slider or knob.
+    auto check = [&](int control, int n, auto get, auto set) {
+      INFO("control " << controlKey(control) << " panel mode " << pm);
+      seen.insert(control);
+      only(r, control);
+      const Patch otherBefore = r.patch(other);
+      if (n == 0) {
+        const int in[4] = {0, 64, 100, 127}, out[4] = {0, 129, 201, 255};  // round(v x 255/127)
+        set(7);
+        r.render(64);
+        hostEvents(r);
+        for (int i = 0; i < 4; ++i) {
+          sendCc(r, kCc, in[i]);
+          CHECK(get() == out[i]);
+          CHECK(hostEvents(r) == (control == CTL_VOLUME ? 0 : 1));  // R-S3; volume is no host parameter
+          sendCc(r, kCc, in[i]);
+          CHECK(hostEvents(r) == 0);
+        }
+      } else {
+        set(0);
+        r.render(64);
+        hostEvents(r);
+        for (int v = 0; v < 128; ++v) {  // Value: n equal zones of 128/n
+          const int before = get();
+          sendCc(r, kCc, v);
+          if (hostEvents(r) != (get() == before ? 0 : 1)) FAIL_CHECK("value " << v << " is not reported once");
+          if (get() != static_cast<int>(std::floor(v * n / 128.0))) FAIL_CHECK("value " << v << " gives " << get());
+        }
+        r.core->model.midiMap.mode[kCc] = MM_STEP;
+        sendCc(r, kCc, 0);
+        set(0);
+        r.render(64);
+        hostEvents(r);
+        for (int i = 1; i <= n + 1; ++i) {  // once around and one further
+          sendCc(r, kCc, i % 2 ? 64 : 127);
+          CHECK(get() == i % n);
+          CHECK(hostEvents(r) == 1);
+          sendCc(r, kCc, 100);  // still pressed
+          CHECK(get() == i % n);
+          sendCc(r, kCc, 63);
+          sendCc(r, kCc, 0);
+          CHECK(get() == i % n);
+          CHECK(hostEvents(r) == 0);
+        }
+      }
+      CHECK(r.patch(other) == otherBefore);
+      // an external change (R-S2): not panel input
+      CHECK(r.core->panel.writeArmed);
+      CHECK(r.core->panel.splitLearn);
+      CHECK(r.core->panel.pendingDigit == 3);
+      r.core->panel.writeStart = r.core->panel.splitStart = r.core->panel.pendingStart = r.eng->sampleCounter();
+    };
+    for (int f = 0; f < kNumFields; ++f) {
+      Patch& p = r.patch(half);
+      uint8_t& x = f < kNumBytes ? p.b[f] : p.w[f - kNumBytes];
+      r.core->model.half[half].edited = false;
+      check(CTL_FIELD1 + f, f < kNumBytes ? 0 : kSwitchPositions[f - kNumBytes], [&] { return static_cast<int>(x); },
+            [&](int v) { x = static_cast<uint8_t>(v); });
+      CHECK(r.core->model.half[half].edited);
+    }
+    r.core->model.half[half].edited = false;
+    for (const PerfRow& row : kPerfRows) {
+      uint8_t& x = r.core->model.perf.*row.field;
+      check(row.control, row.positions, [&] { return static_cast<int>(x); },
+            [&](int v) { x = static_cast<uint8_t>(v); });
+    }
+    CHECK(!r.core->model.half[kUpper].edited);
+    CHECK(!r.core->model.half[kLower].edited);
+    CHECK(r.core->model.perf.panelMode == pm);
+
+    // A stored value out of range reads as position 0 (§4.1) and steps to 1.
+    only(r, CTL_FIELD1 + kNumBytes + W_LFO_WAVE, MM_STEP);
+    r.patch(half).w[W_LFO_WAVE] = 9;
+    sendCc(r, kCc, 0);
+    sendCc(r, kCc, 127);
+    CHECK(r.patch(half).w[W_LFO_WAVE] == 1);
+
+    // Pad: held at 64 and above.
+    only(r, CTL_PAD);
+    seen.insert(CTL_PAD);
+    for (int v : {63, 64, 127, 0}) {
+      sendCc(r, kCc, v);
+      CHECK(r.eng->padHeld == (v >= 64));
+    }
+    // Bender: -1..+1 around 64; ignored while the mouse drags it.
+    only(r, CTL_LEVER);
+    seen.insert(CTL_LEVER);
+    const int in[5] = {0, 1, 64, 127, 85};
+    const double out[5] = {-1.0, -1.0, 0.0, 1.0, 21.0 / 63.0};
+    for (int i = 0; i < 5; ++i) {
+      sendCc(r, kCc, in[i]);
+      CHECK(r.eng->lever == Catch::Approx(out[i]).margin(1e-12));
+    }
+    Command drag;
+    drag.type = CmdType::Lever;
+    drag.c = 500000;
+    drag.flags = 1;
+    r.cmd(drag);
+    sendCc(r, kCc, 127);
+    CHECK(r.eng->lever == 0.5);
+    drag.c = 0;
+    drag.flags = 0;
+    r.cmd(drag);
+    sendCc(r, kCc, 127);
+    CHECK(r.eng->lever == 1.0);
+  }
+  CHECK(seen.size() == 95 - 38);  // the buttons follow
+}
+
+TEST_CASE("AC-M3.2 every button fires like a click, once per rising edge", "[midi][M3]") {
+  for (int pm : {PM_UPPER, PM_LOWER}) {
+    for (int b = BTN_ARP_RANGE1; b <= BTN_TUNE; ++b) {
+      Rig cc(48000.0), click(48000.0);
+      for (Rig* r : {&cc, &click}) {
+        r->core->model.perf.keyMode = KM_SPLIT;
+        r->core->model.perf.panelMode = static_cast<uint8_t>(pm);
+        r->core->model.perf.assign = b == BTN_ASSIGN_SOLO ? AM_POLY2 : AM_SOLO;
+        r->core->model.perf.arpRange = b == BTN_ARP_RANGE1 ? 2 : 1;
+        only(*r, CTL_BUTTON1 + b);
+        r->render(64);
+        r->core->panel.msg = Msg::Er;  // any panel input dismisses it (§5.4)
+        r->core->panel.splitLearn = true;
+      }
+      INFO(controlKey(CTL_BUTTON1 + b) << " panel mode " << pm);
+      for (int press = 0; press < 3; ++press) {
+        sendCc(cc, kCc, 63);  // no edge
+        click.midi({0xB0, 51, 0});
+        REQUIRE(samePanel(cc, click));
+        CHECK(cc.core->panel.msg == Msg::Er);
+        sendCc(cc, kCc, 64);
+        click.btn(b);
+        click.render(1);
+        CHECK(samePanel(cc, click));
+        CHECK(hostEvents(cc) == hostEvents(click));
+        CHECK(cc.core->panel.msg == Msg::None);
+        CHECK(!cc.core->panel.splitLearn);
+        cc.core->panel.msg = click.core->panel.msg = Msg::Er;
+        for (int v : {127, 64, 63, 0}) {  // held, then released
+          sendCc(cc, kCc, v);
+          click.midi({0xB0, 51, static_cast<uint8_t>(v)});
+        }
+        CHECK(samePanel(cc, click));
+        CHECK(cc.core->panel.msg == Msg::Er);
+      }
+    }
+  }
+}
+
+TEST_CASE("AC-M3.2 WRITE and PANEL MODE through CCs", "[midi][M3]") {
+  Rig r(48000.0);
+  MidiMap& m = r.core->model.midiMap;
+  m = MidiMap{};
+  const int assigned[][2] = {{40, CTL_BUTTON1 + BTN_WRITE},       {41, CTL_BUTTON1 + BTN_PATCH4},
+                             {42, CTL_BUTTON1 + BTN_PATCH5},      {43, CTL_BUTTON1 + BTN_TUNE},
+                             {44, CTL_BUTTON1 + BTN_PANEL_LOWER}, {45, CTL_FIELD1 + B_VCF_FREQ},
+                             {46, CTL_BUTTON1 + BTN_PRESET_B}};
+  for (const auto& a : assigned) m.control[a[0]] = static_cast<uint8_t>(a[1]);
+  auto press = [&](int cc) {
+    sendCc(r, cc, 127);
+    sendCc(r, cc, 0);
+  };
+  r.core->model.perf.memProtect = 0;
+  press(40);
+  CHECK(r.core->panel.writeArmed);
+  press(40);  // WRITE again cancels
+  CHECK(!r.core->panel.writeArmed);
+  press(40);
+  press(45);  // a slider's CC is no panel input
+  CHECK(r.core->panel.writeArmed);
+  REQUIRE(r.core->model.perf.keyMode == KM_WHOLE);
+  press(44);  // disabled in WHOLE: no effect, no panel input
+  CHECK(r.core->panel.writeArmed);
+  CHECK(r.core->model.perf.panelMode == PM_UPPER);
+  press(43);  // another button cancels
+  CHECK(!r.core->panel.writeArmed);
+  sendCc(r, 45, 64);
+  press(40);
+  press(41);
+  CHECK(r.core->panel.pendingDigit == 4);
+  press(42);
+  CHECK(!r.core->panel.writeArmed);
+  CHECK(r.core->model.bank.slots[28].patch.b[B_VCF_FREQ] == 129);
+  CHECK(r.core->model.half[kUpper].slot == 28);
+  CHECK(r.display() == "__ok");
+  press(40);
+  press(46);
+  CHECK(r.core->model.lastPreset == 1);
+  CHECK(r.core->model.bank.presets[1].keyMode == KM_WHOLE);
+  CHECK(r.core->model.bank.presets[1].upper == 29);
+}
+
+TEST_CASE("AC-M4.1 learn assigns, moves and clears", "[midi][M4]") {
+  auto arm = [](Rig& r, int control) {
+    Command c;
+    c.type = CmdType::LearnCc;
+    c.a = control;
+    r.cmd(c);
+  };
+  auto clear = [](Rig& r, int control) {
+    Command c;
+    c.type = CmdType::ClearCc;
+    c.a = control;
+    r.cmd(c);
+  };
+  auto setMode = [](Rig& r, int control, int mode) {
+    Command c;
+    c.type = CmdType::CcMode;
+    c.a = control;
+    c.b = mode;
+    r.cmd(c);
+  };
+  auto valid = [](const Rig& r) {
+    MidiMap m = r.core->model.midiMap;
+    sanitizeMidiMap(m);
+    return std::memcmp(&m, &r.core->model.midiMap, sizeof m) == 0;
+  };
+  const int cutoff = CTL_FIELD1 + B_VCF_FREQ, wave = CTL_FIELD1 + kNumBytes + W_LFO_WAVE;
+
+  SECTION("every control learns a free CC") {
+    Rig r(48000.0);
+    r.core->model.midiMap = MidiMap{};
+    std::vector<uint8_t> free;
+    for (int cc = 0; cc < 128; ++cc)
+      if (!isReservedCc(cc)) free.push_back(static_cast<uint8_t>(cc));
+    REQUIRE(free.size() >= 95);
+    for (int c = 1; c < CTL_COUNT; ++c) {
+      INFO(controlKey(c));
+      arm(r, c);
+      CHECK(r.core->learn.armed == c);
+      sendCc(r, free[static_cast<size_t>(c)], 127);
+      CHECK(r.core->learn.armed == CTL_NONE);
+      CHECK(ccOfControl(r.core->model.midiMap, c) == free[static_cast<size_t>(c)]);
+      CHECK(r.core->model.midiMap.mode[free[static_cast<size_t>(c)]] == (controlPositions(c) ? MM_STEP : MM_VALUE));
+      CHECK(r.core->learn.count == static_cast<uint32_t>(c));
+    }
+    CHECK(valid(r));
+  }
+
+  SECTION("the learned message has no other effect; its release does nothing; the next press fires") {
+    Rig r(48000.0);
+    r.render(64);
+    hostEvents(r);
+    const Model before = r.core->model;
+    const uint32_t passes = r.eng->computunePasses();
+    for (int control : {CTL_BUTTON1 + BTN_TUNE, wave}) {
+      const int cc = control == wave ? 51 : 50;
+      arm(r, control);
+      sendCc(r, cc, 127);
+      sendCc(r, cc, 0);
+      CHECK(r.core->learn.armed == CTL_NONE);
+    }
+    // a CC in use: its control does not move either
+    arm(r, cutoff + 1);
+    sendCc(r, 74, 10);
+    CHECK(r.core->model.midiMap.control[74] == cutoff + 1);
+    CHECK(r.core->learn.lost == cutoff);
+    CHECK(r.eng->computunePasses() == passes);
+    for (int h = 0; h < 2; ++h) {
+      CHECK(r.core->model.half[h].patch == before.half[h].patch);
+      CHECK(!r.core->model.half[h].edited);
+    }
+    CHECK(std::memcmp(&r.core->model.perf, &before.perf, sizeof(Perf)) == 0);
+    CHECK(hostEvents(r) == 0);
+    sendCc(r, 50, 127);
+    CHECK(r.eng->computunePasses() == passes + 1);
+    sendCc(r, 51, 127);
+    CHECK(r.patch(kUpper).w[W_LFO_WAVE] == (before.half[kUpper].patch.w[W_LFO_WAVE] + 1) % 4);
+  }
+
+  SECTION("a press learned and still held does not fire again") {
+    Rig r(48000.0);
+    const uint32_t passes = r.eng->computunePasses();
+    arm(r, CTL_BUTTON1 + BTN_TUNE);
+    sendCc(r, 50, 127);
+    sendCc(r, 50, 100);
+    CHECK(r.eng->computunePasses() == passes);
+  }
+
+  SECTION("moving: the old CC is freed, the other control loses its CC and is reported") {
+    Rig r(48000.0);
+    const MidiMap classic = classicMidiMap();
+    arm(r, cutoff);
+    sendCc(r, 26, 5);  // SOURCE MIX's CC
+    MidiMap want = classic;
+    want.control[74] = CTL_NONE;
+    want.control[26] = static_cast<uint8_t>(cutoff);
+    CHECK(std::memcmp(&r.core->model.midiMap, &want, sizeof want) == 0);
+    const MidiLearn& l = r.core->learn;
+    CHECK((l.control == cutoff && l.cc == 26 && l.mode == MM_VALUE && l.lost == CTL_FIELD1 + B_MIX && l.count == 1));
+    // the same again: nothing lost, but a new result
+    arm(r, cutoff);
+    sendCc(r, 26, 5);
+    CHECK((l.control == cutoff && l.cc == 26 && l.lost == CTL_NONE && l.count == 2));
+    const Patch p = r.patch(kUpper);
+    sendCc(r, 74, 100);  // freed
+    CHECK(r.patch(kUpper) == p);
+    sendCc(r, 26, 100);
+    CHECK(r.patch(kUpper).b[B_VCF_FREQ] == 201);
+    CHECK(r.patch(kUpper).b[B_MIX] == p.b[B_MIX]);
+  }
+
+  SECTION("a switch takes Step from 127, Value from any other value; the mode can be changed") {
+    Rig r(48000.0);
+    for (int control : {wave, static_cast<int>(CTL_PORTA_MODE)})
+      for (int v : {0, 64, 126, 127}) {
+        arm(r, control);
+        sendCc(r, 50, v);
+        CHECK(r.core->learn.mode == (v == 127 ? MM_STEP : MM_VALUE));
+        CHECK(r.core->model.midiMap.mode[50] == r.core->learn.mode);
+      }
+    setMode(r, CTL_PORTA_MODE, MM_ONOFF);
+    CHECK(r.core->model.midiMap.mode[50] == MM_ONOFF);
+    setMode(r, CTL_PORTA_MODE, 3);  // no such mode
+    CHECK(r.core->model.midiMap.mode[50] == MM_ONOFF);
+    setMode(r, cutoff, MM_STEP);  // a slider has no Step
+    CHECK(r.core->model.midiMap.mode[74] == MM_VALUE);
+    setMode(r, wave, MM_STEP);  // lost its CC above
+    CHECK(valid(r));
+  }
+
+  SECTION("clear") {
+    Rig r(48000.0);
+    clear(r, CTL_PORTA_MODE);
+    MidiMap want = classicMidiMap();
+    want.control[65] = CTL_NONE;
+    want.mode[65] = MM_VALUE;
+    CHECK(std::memcmp(&r.core->model.midiMap, &want, sizeof want) == 0);
+    clear(r, CTL_PORTA_MODE);  // nothing assigned
+    clear(r, CTL_NONE);
+    clear(r, 200);
+    CHECK(std::memcmp(&r.core->model.midiMap, &want, sizeof want) == 0);
+  }
+
+  SECTION("what does not end a learn: reserved CCs, a wrong channel, notes and other messages") {
+    Rig r(48000.0);
+    r.cmdPerf(PerfId::Omni, 0);
+    r.cmdPerf(PerfId::MidiChannel, 3);
+    arm(r, cutoff + 1);
+    r.midi({0xB0, 50, 127});  // channel 1
+    for (int cc : {0, 32, 64, 120, 121, 122, 123, 124, 125, 126, 127}) {
+      r.midi({0xB2, static_cast<uint8_t>(cc), 127});
+      CHECK(r.core->assigner.pedalDown() == (cc == 64));  // CC64 and CC120 act as usual
+    }
+    r.midi({0x92, 60, 100});
+    CHECK(r.gated().size() == 1);
+    r.midi({0xE2, 0x7F, 0x7F});
+    CHECK(r.eng->lever == 1.0);
+    r.midi({0xC2, 9});
+    CHECK(r.core->model.half[kUpper].slot == 9);
+    r.btn(BTN_MANUAL);
+    CHECK(r.core->learn.armed == cutoff + 1);
+    const MidiMap classic = classicMidiMap();
+    CHECK(std::memcmp(&r.core->model.midiMap, &classic, sizeof classic) == 0);
+    r.midi({0xB2, 50, 1});
+    CHECK(r.core->learn.armed == CTL_NONE);
+    CHECK(r.core->model.midiMap.control[50] == cutoff + 1);
+  }
+
+  SECTION("what ends a learn without an assignment") {
+    for (int how = 0; how < 4; ++how) {
+      INFO("case " << how);
+      Rig r(48000.0);
+      arm(r, wave);
+      sendCc(r, 50, 1);
+      arm(r, cutoff);
+      if (how == 0) arm(r, CTL_NONE);
+      if (how == 1) arm(r, CTL_TUNE);  // another control takes over
+      if (how == 2) {
+        Command c;
+        c.type = CmdType::ReleaseUi;
+        r.cmd(c);
+      }
+      if (how == 3) {
+        auto b = std::make_unique<StateBlob>();
+        r.inst->saveState(*b);
+        CHECK(r.inst->loadState(*b));
+        r.render(64);
+      }
+      CHECK(r.core->learn.armed == (how == 1 ? CTL_TUNE : CTL_NONE));
+      CHECK(r.core->learn.control == (how < 2 ? wave : CTL_NONE));  // the last result goes with 2 and 3
+      CHECK(r.core->learn.count == 1);
+      sendCc(r, 51, 1);
+      CHECK(r.core->model.midiMap.control[51] == (how == 1 ? CTL_TUNE : CTL_NONE));
+      CHECK(r.core->model.midiMap.control[74] == cutoff);
+    }
+  }
+
+  SECTION("a pad or bender that loses its CC, or learns one, is released") {
+    for (int control : {static_cast<int>(CTL_PAD), static_cast<int>(CTL_LEVER)})
+      for (int how = 0; how < 5; ++how) {
+        INFO(controlKey(control) << " case " << how);
+        Rig r(48000.0);
+        only(r, control);
+        sendCc(r, kCc, 127);
+        CHECK(r.eng->padHeld == (control == CTL_PAD));
+        CHECK(r.eng->lever == (control == CTL_LEVER ? 1.0 : 0.0));
+        if (how == 0) clear(r, control);
+        if (how == 1) {  // moved to another CC
+          arm(r, control);
+          sendCc(r, 51, 127);
+        }
+        if (how == 2) {  // the CC goes to another control
+          arm(r, cutoff);
+          sendCc(r, kCc, 100);
+        }
+        if (how == 3) {  // the release itself is learned
+          arm(r, control);
+          sendCc(r, kCc, 0);
+        }
+        if (how == 4) {  // a state without the assignment
+          StateBlob empty;
+          empty.size = 0;
+          r.inst->loadState(empty);
+        }
+        r.render(64);
+        CHECK(!r.eng->padHeld);
+        CHECK(r.eng->lever == 0.0);
+      }
+    // Another source keeps its hold: the mouse on the pad, pitch bend on the bender.
+    Rig r(48000.0);
+    Command c;
+    c.type = CmdType::PadSource;
+    c.c = 1;
+    r.cmd(c);
+    sendCc(r, 1, 127);
+    clear(r, CTL_PAD);
+    CHECK(r.eng->padHeld);
+    only(r, CTL_LEVER);
+    sendCc(r, kCc, 0);
+    r.midi({0xE0, 0x7F, 0x7F});
+    clear(r, CTL_LEVER);
+    r.render(64);
+    CHECK(r.eng->lever == 1.0);
+  }
+
+  SECTION("a learned map is saved and marks no patch EDITED; the pending learn is not saved") {
+    Rig r(48000.0);
+    r.render(256);
+    auto s = std::make_unique<Snapshot>();
+    r.inst->snapshot(*s);
+    uint32_t gen = s->modelGen;
+    auto changed = [&] {  // the standalone and the web page save when modelGen changes
+      r.render(256);
+      r.inst->snapshot(*s);
+      const bool c = s->modelGen != gen;
+      gen = s->modelGen;
+      return c;
+    };
+    CHECK(!changed());
+    arm(r, wave);
+    changed();
+    sendCc(r, 50, 127);
+    CHECK(changed());
+    clear(r, CTL_PAD);
+    CHECK(changed());
+    setMode(r, CTL_PORTA_MODE, MM_STEP);
+    CHECK(changed());
+    CHECK(!s->model.half[kUpper].edited);
+    CHECK(!s->model.half[kLower].edited);
+    arm(r, cutoff);
+    r.render(256);
+    auto b = std::make_unique<StateBlob>();
+    r.inst->saveState(*b);
+    Rig other(48000.0);
+    CHECK(other.inst->loadState(*b));
+    other.render(64);
+    CHECK(std::memcmp(&other.core->model.midiMap, &r.core->model.midiMap, sizeof(MidiMap)) == 0);
+    CHECK(other.core->model.midiMap.control[50] == wave);
+    CHECK(other.core->learn.armed == CTL_NONE);
   }
 }
 

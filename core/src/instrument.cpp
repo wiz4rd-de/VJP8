@@ -98,6 +98,7 @@ struct Instrument::Impl {
     s.splitLearn = core.panel.splitLearn;
     s.writeArmed = core.panel.writeArmed;
     s.pendingDigit = core.panel.pendingDigit;
+    s.learn = core.learn;
     s.modelGen = core.modelGen;
     s.namesGen = core.namesGen;
     s.samples = core.engine.sampleCounter();

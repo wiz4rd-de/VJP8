@@ -51,7 +51,11 @@ enum class CmdType : uint8_t {
   LoadBank,     // a: payload index (a Bank); c: request id
   FileError,    // a file could not be read or was malformed: Er
   ExportDone,   // an export succeeded: the DATA CHECK LED
-  ReleaseUi,    // the editor closed: computer-keyboard notes, the pad, the Space pedal and the lever are released
+  ReleaseUi,    // the editor closed: computer-keyboard notes, the pad, the Space pedal and the lever are released,
+                // a pending MIDI learn ends
+  LearnCc,      // a: control id (panel/controls.h) that takes the next CC, 0 cancels (R-M4); not panel input
+  ClearCc,      // a: control id that loses its CC; not panel input
+  CcMode,       // a: control id, b: MidiMode of its CC; no effect without a CC or if the control lacks the mode
 };
 
 struct Command {

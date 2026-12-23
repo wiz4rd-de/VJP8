@@ -58,7 +58,7 @@ The engine is built "exact where Roland is exact, parametric where the record is
 
 **v1.10 (Dec 22, 2026).** SOURCE MIX follows the original's VCO LEVEL shaper (`docs/source-mix-review-2026-12-21.md`, tracking issue #212): R-E6 drives the two level stages with the shaper's voltages instead of m and 1 − m, so both VCOs are at 0.68 at the centre, and AC-E6.2 pins the shaper. The firmware's dead zone on the VCO-2 FINE TUNE pot is recorded and not modelled (§4.1).
 
-**v1.11 (Dec 23, 2026).** MIDI CC assignments become data (0.3.0 series, tracking issue #222): the active controller map (R-M3) is part of the state, and the fixed CC table of R-M1 becomes the factory map `VSX-8 classic`. MIDI learn is no longer out of scope (§12). The state goes to version 3 (§4.7); older states load with `VSX-8 classic`, so every CC acts as before. Files and host parameters are unchanged. Step mode and the remaining controls follow in later steps of the same series.
+**v1.11 (Dec 23, 2026).** MIDI CC assignments become data (0.3.0 series, tracking issue #222): the active controller map (R-M3) is part of the state, and the fixed CC table of R-M1 becomes the factory map `VSX-8 classic`. MIDI learn is no longer out of scope (§12). The state goes to version 3 (§4.7); older states load with `VSX-8 classic`, so every CC acts as before. Files and host parameters are unchanged. A CC can act on each of the 95 assignable controls, with a Step mode for switches and rotaries (R-M3); a CC on a button is a panel input (R-S2). New R-M4: a control learns the next CC received.
 
 Sources are listed in §15.5.
 
@@ -111,8 +111,9 @@ Every term below is used with exactly this meaning in the rest of the spec.
 | **Pad** | The LFO MODULATION touch pad of the performance box: on while any of its sources holds it (R-E12). |
 | **Computune** | The auto-tune of R-E3: a two-point fit of each VCO's key-CV line. |
 | **WRITE armed** | The state between pressing WRITE and its completion or cancellation (F-6). |
+| **MIDI learn** | The state in which a control waits for a CC (R-M4). |
 | **Split learn** | The state between Shift+click on SPLIT and the next note-on (F-9). |
-| **Panel input** | A mouse-down, wheel or typed action on a front-panel control, or one of the shortcuts Alt+M, Alt+W, Alt+1…8. Not panel input: hovering, mouse movement without a pressed button, moving keyboard focus, opening or using an overlay, the computer-keyboard map of §7.7, MIDI, host automation, and any action on a disabled control (§5.2). |
+| **Panel input** | A mouse-down, wheel or typed action on a front-panel control, one of the shortcuts Alt+M, Alt+W, Alt+1…8, or a press through a CC assigned to a button (R-M3). Not panel input: hovering, mouse movement without a pressed button, moving keyboard focus, opening or using an overlay, the computer-keyboard map of §7.7, every other MIDI message, host automation, and any action on a disabled control (§5.2). |
 | **Front panel** | The UI reproducing the hardware panel and performance box (§5). |
 | **Overlay** | The bank manager or Settings modal. |
 | **Display message** | A 2-second notice on the display (§5.4). |
@@ -251,7 +252,7 @@ Files with `"vsx8": 1` are read, and each B6 equal to one of the 37 old snap byt
 
 ### 4.7 State
 
-State contains the bank, both edit buffers with their names, current slots and EDITED and Manual flags, the last recalled patch preset (or none), the performance settings (§4.3), the §4.5 settings marked "state" and the active controller map with its name (R-M3). Panel transients (display messages, WRITE armed, split learn, a pending first digit, held notes, Hold-sustained notes, the arpeggio note list) are not saved.
+State contains the bank, both edit buffers with their names, current slots and EDITED and Manual flags, the last recalled patch preset (or none), the performance settings (§4.3), the §4.5 settings marked "state" and the active controller map with its name (R-M3). Panel transients (display messages, WRITE armed, split learn, a pending MIDI learn (R-M4), a pending first digit, held notes, Hold-sustained notes, the arpeggio note list) are not saved.
 
 The blob begins with the magic `"VSX8"` (`"VJP8"` is also read, from blobs written before the rename) and a u16 version (3), and ends with a CRC32 (IEEE 802.3) of everything before it. The field layout is latitude (§14) and documented in `docs/STATE.md`. The version-1 fields form a prefix that later versions only append to; version 2 has the same fields, and a version-1 blob is read with the B6 migration of §4.6 (bank and both edit buffers); version 3 appends the controller map. A version-1 or version-2 blob loads with the factory map `VSX-8 classic`. A map entry that breaks a rule of R-M3 is read as unassigned: an unknown control id, a reserved CC, a mode the control does not have, or a control that a lower CC already has. Newer version: load bank, buffers and performance settings, ignore the rest (settings and controller map stay as they are), no message. Bad magic, CRC, truncation or unknown older version: discard, first-run state, display message `rE`. Zero-length blob (a new plugin instance): first-run state, no message.
 
@@ -448,7 +449,7 @@ Pressing PATCH PRESET *X* (or a double-click on its row): set the key mode; load
 
 ### F-6 Write
 
-1. WRITE arms (LEDs blink, §5.2). WRITE again cancels. Any other panel input except PATCH NUMBER and PATCH PRESET cancels and then acts. Notes, MIDI, host automation and overlays do not cancel.
+1. WRITE arms (LEDs blink, §5.2). WRITE again cancels. Any other panel input except PATCH NUMBER and PATCH PRESET cancels and then acts. Notes, MIDI, host automation and overlays do not cancel, except a press through a CC assigned to a button, which is a panel input (R-S2).
 2. **Patch:** two PATCH NUMBER presses (as F-4 step 1; the 5 s timeout drops the first digit and keeps WRITE armed) → target slot.
 3. **Patch preset:** one PATCH PRESET press → target preset.
 4. Memory protect on → `Pr`, nothing written, disarm.
@@ -467,7 +468,7 @@ A toggle in the bank manager and in Settings; on by default; saved. It blocks WR
 
 ### F-9 Split point
 
-Shift+click on SPLIT (keyboard: Shift+Enter) starts split learn in any key mode (`SP`, the SPLIT LED blinks). The next note-on in 37–96 from any source sets the split point to that note, does not sound, and ends split learn; notes outside 37–96 play as usual and learning continues. Shift+click again or any other panel input ends split learn without change (the other input then acts). MIDI and host changes, including a key-mode change, do not end it. The split point can also be typed in Settings. A split-point change acts on notes played afterwards.
+Shift+click on SPLIT (keyboard: Shift+Enter) starts split learn in any key mode (`SP`, the SPLIT LED blinks). The next note-on in 37–96 from any source sets the split point to that note, does not sound, and ends split learn; notes outside 37–96 play as usual and learning continues. Shift+click again or any other panel input ends split learn without change (the other input then acts). MIDI and host changes, including a key-mode change, do not end it, except a press through a CC assigned to a button, which is a panel input (R-S2). The split point can also be typed in Settings. A split-point change acts on notes played afterwards.
 
 ### F-10 Hold
 
@@ -637,7 +638,7 @@ fc = 36.80 · 2^( 8.966·F/255 + 6.0·g(E/255)·esel + 3.0·g(L/255)·lfo·g_del
 
 **R-E12 Bender and pad.**
 
-- **Lever:** −1…+1. MIDI pitch bend v = 0…16383 → `clamp((v − 8192)/8191, −1, 1)`.
+- **Lever:** −1…+1. MIDI pitch bend v = 0…16383 → `clamp((v − 8192)/8191, −1, 1)`; the CC assigned to it as in R-M3.
 - **Pad gain g_pad:** the pad is held while any of its sources holds it: the mouse or Enter (§5.2), key 3, or a last received value ≥ 64 of the CC assigned to it (R-M3; CC1 in `VSX-8 classic`). While it is held, `g_pad = 1 − e^(−t/τ)`, with t the time since the first source pressed and `τ = (3.3 kΩ + 500 kΩ × A(rise/255)) × 2.2 µF`, `A(x) = (32.11^x − 1)/31.11` (SCH: the pad switch charges 2.2 µF through 3.3 kΩ and the 500 kΩ audio-taper rise-time pot, and that voltage sets the gain of the pad's VCAs; the taper, 15 % at the centre, is D). τ runs from 7.3 ms at rise 0 to 1.11 s at rise 255, so the gain reaches 95 % after 22 ms to 3.3 s. It is 0 once the last source has released. The pad path uses each half's own LFO at full level.
 
 **R-E13 Output stage.** `U` = sum of voices 1–4, `L` = sum of voices 5–8. Balance gains from the balance value v: in SPLIT and DUAL `gL = min(1, (255 − v)/127)`, `gU = min(1, v/128)`; in WHOLE both are 1 (OM: inoperative in WHOLE). Routing MIX: left = right = `0.210 × (gU·U + gL·L)`. Routing SPLIT: left = `0.210 × gL·L`, right = `0.210 × gU·U` (the hardware's separate Upper and Lower outputs). Then the master volume gain (§4.3) and a hard clip to ±1.0. A mono host bus gets (left + right)/2. Eight in-phase voices at full level reach −6 dBFS; master volume is the remedy for clipping.
@@ -758,7 +759,7 @@ Pitch changes always pass through the portamento lag (R-E3). Stale keys (F-8) ta
 | 102, 103, 104, 105, 106, 107 | ENV-1 A, D, S, R, key follow, polarity |
 | 73, 75, 76, 72, 77 | ENV-2 A, D, S, R, key follow |
 
-A CC that changes a patch field is an external change (R-S2). Changing the receive channel or omni, or a MIDI input disappearing, acts as CC123. The CC numbers are VSX-8's own (the hardware has no MIDI).
+Changing the receive channel or omni, or a MIDI input disappearing, acts as CC123. The CC numbers are VSX-8's own (the hardware has no MIDI).
 
 **R-M2 Stream robustness.** Running status is supported. System-exclusive messages are skipped whole, of any length and across `midi()` calls; realtime bytes (0xF8–0xFF) inside them are acted on.
 
@@ -770,10 +771,13 @@ A CC that changes a patch field is an external change (R-S2). Changing the recei
 
 | Mode | Id | Controls | Effect |
 | --- | --- | --- | --- |
-| Value | 0 | all | Slider or knob: the byte `round(v × 255/127)`. Switch or rotary with n positions: position `min(n − 1, v × n div 128)`. Pad: held for v ≥ 64, released for v < 64 (R-E12). |
-| Step | 1 | switches and rotaries | None yet (a later step of the 0.3.0 series) |
+| Value | 0 | all | Slider or knob: the byte `round(v × 255/127)`. Switch or rotary with n positions: position `min(n − 1, v × n div 128)`. Pad: held for v ≥ 64, released for v < 64 (R-E12). Bender: lever `clamp((v − 64)/63, −1, 1)`, ignored while the mouse drags the lever (R-U1). Button: a rising edge presses it. |
+| Step | 1 | switches and rotaries | A rising edge moves to the next position in the order of §4.1 or §4.3, and from the last to the first |
 | On/Off | 2 | portamento mode | ON for v ≥ 64, OFF for v < 64 |
 
+- **Rising edge.** The CC's previous value was below 64 and the new one is 64 or above. The previous value is kept per CC, for all channels and inputs together, from every CC that R-M1 accepts, also while the CC is unassigned or being learned. It starts at 0 and is not saved.
+- **Buttons.** A press through a CC acts exactly like a click without Shift: it is a panel input (R-S2). PANEL MODE LOWER does nothing in WHOLE (§5.2).
+- **Losing a CC.** When the pad's CC is learned, cleared or given to another control, the hold of the pad through that CC ends. When this happens to the bender's CC, the lever returns to 0 if that CC set it last; so it does when a state is loaded. A release that can no longer arrive leaves neither of them held.
 - **Controls.** The 95 assignable controls have a number and a key. Both are saved by users and never change: a control is never renumbered or renamed, a number is never reused, and a new control takes the next free number. 0 means unassigned.
 
 | Numbers | Keys, in the order of the numbers |
@@ -789,7 +793,17 @@ A CC that changes a patch field is an external change (R-S2). Changing the recei
 | 77–85 | `btn_patch1` … `btn_patch8`, `btn_manual` |
 | 86–95 | `btn_preset_a` … `btn_preset_h`, `btn_write`, `btn_tune` |
 
-BANK, SETTINGS and the TAPE MEMORY buttons are not assignable. A CC acts on the controls 1–40 and 54–56; an assignment to any other control is kept and has no effect yet (a later step of the 0.3.0 series).
+BANK, SETTINGS and the TAPE MEMORY buttons are not assignable, because they open overlays or file dialogs.
+
+**R-M4 Learn.** MIDI learn assigns a CC to a control by receiving it.
+
+- **Arming.** One control at a time is armed. Arming another control moves the learn to it. Arming, cancelling, clearing and changing a mode are not panel input.
+- **Learning.** While a control is armed, the next CC that R-M1 accepts by receive channel and omni and that is not reserved (R-M3) is assigned to the control, and the learn ends. That message has no other effect than the assignment. All other messages act as usual and do not end the learn.
+- **Moving.** The CC the control had before becomes unassigned. If the learned CC belonged to another control, that control loses it, and the result names that control.
+- **Mode.** For a switch or rotary, a first value of 127 selects Step and any other value Value. Every other control gets Value.
+- **Ending.** Cancelling, loading a state and closing the editor end a pending learn without an assignment. It has no time limit and is not saved.
+- **Editing.** A control's assignment can be cleared, and its mode changed to another mode the control has. The map's name stays.
+- **Result.** The UI view (R-S3) holds the active map, the armed control and the result of the last learn: control, CC, mode, the control that lost the CC, and a count of the completed learns. Loading a state and closing the editor remove the result.
 
 ### 7.4 Front panel
 
@@ -831,7 +845,7 @@ Formats: times under 1 s in ms without decimals, others in s with two decimals; 
 
 **R-S1** Panel, host automation and MIDI CC change the same core state and produce identical results for the same field and value, with one parameter-changed event per actual change.
 
-**R-S2** External parameter changes (host automation, CC) never change a current slot or the Manual state, and never cancel an armed WRITE or split learn; they set EDITED when a patch field changes. They leave the panel mode and a pending digit alone, with one exception: a host write that sets the key mode to WHOLE sets the panel mode to UPPER, which drops a pending digit (F-8).
+**R-S2** External parameter changes (host automation, and a CC assigned to anything but a button) never change a current slot or the Manual state, and never cancel an armed WRITE or split learn; they set EDITED when a patch field changes. They leave the panel mode and a pending digit alone, with one exception: a host write that sets the key mode to WHOLE sets the panel mode to UPPER, which drops a pending digit (F-8). A press through a CC assigned to a button (R-M3) is not an external change but a panel input: it can cancel an armed WRITE, end split learn, drop a pending digit and dismiss a message, as a click does.
 
 **R-S3 Host round trip, UI snapshot, update rate.**
 
@@ -881,7 +895,7 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 
 ### 7.8 UI interaction
 
-**R-U1** Sliders and knobs: drag vertically (1 byte per px, Ctrl/Cmd 1 byte per 4 px), wheel ±1 (Shift ±10), double-click to type (R-P4 scale; Enter commits the nearest byte, Esc reverts, out-of-range clamps, non-numbers revert). Hover shows the tooltip (R-P4) and never changes a value. VCO-2 RANGE moves in semitone positions (drag 1 position per 5 px, wheel ±1 position). Switches and rotary selectors: click a position, or wheel ±1 position. Buttons: click. **Lever:** mouse-down anywhere on it starts a drag; horizontal movement sets the lever, full deflection at ±60 px from the mouse-down point; it springs back to centre on release (also when released outside the window, on blur and on editor close). The lever shows the last value from any source; while the mouse drags it, incoming pitch bend is ignored.
+**R-U1** Sliders and knobs: drag vertically (1 byte per px, Ctrl/Cmd 1 byte per 4 px), wheel ±1 (Shift ±10), double-click to type (R-P4 scale; Enter commits the nearest byte, Esc reverts, out-of-range clamps, non-numbers revert). Hover shows the tooltip (R-P4) and never changes a value. VCO-2 RANGE moves in semitone positions (drag 1 position per 5 px, wheel ±1 position). Switches and rotary selectors: click a position, or wheel ±1 position. Buttons: click. **Lever:** mouse-down anywhere on it starts a drag; horizontal movement sets the lever, full deflection at ±60 px from the mouse-down point; it springs back to centre on release (also when released outside the window, on blur and on editor close). The lever shows the last value from any source; while the mouse drags it, incoming pitch bend and the CC assigned to it (R-M3) are ignored.
 
 **R-U1a Keyboard on focused controls** (when keyboard play is off or the key is not in the §7.7 map): sliders and knobs Up/Right +1, Down/Left −1, with Shift ±10, Home/End min/max; switches and selectors Up/Down one position; buttons Enter; the lever Left/Right deflect fully while held.
 
@@ -1151,7 +1165,7 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-E13.2 | WHOLE, UNISON, VCO-1 square, VCO phases forced equal | Fundamental amplitude before the clip | 8 × 0.0802 = 0.642 ± 1 % (plateau 0.504) |
 | AC-E14.1 | Variation 0 vs 100 %, phases forced equal | Per-voice and per-half deviations read | 0 %: all voices identical; 100 %: every deviation equals the value computed from the R-E14 generator and table ± 1e−6 relative; start phases equal the generator's at both settings; after the setting is changed, every deviation, W and T equals that of a fresh `prepare()` at the new setting |
 | AC-E15.1 | Native build with subnormal checks | 60 s of decay at 44.1/48/96 kHz | No subnormal in any state variable |
-| AC-E15.2 | Allocation hook | 10 s of notes, commands, key-mode changes, TUNE | Zero allocations, locks or logs in `render()`/`midi()` |
+| AC-E15.2 | Allocation hook | 10 s of notes, commands, key-mode changes, TUNE, learning a CC for each of the 95 controls, clearing, mode changes, mapped CCs | Zero allocations, locks or logs in `render()`/`midi()` |
 | AC-E15.3 | Host block sizes 1, 7, 64, 513, 8192, 0 | Same MIDI and commands | Bit-identical to the render with host block size 64; 0 renders nothing |
 | AC-E16.1 | The pot-stage functions of R-E16 | u at bytes 0, 64, 128, 191, 255 (x = byte/255) | 6.8 kΩ pull-up: 0, 0.413203, 0.635841, 0.803377, 1; B2 network: 0.047654, 0.198664, 0.338723, 0.541779, 1; B3 network: 0.053030, 0.290701, 0.528372, 0.762329, 1; 4.7 kΩ pull-up: 0, 0.464977, 0.674889, 0.820725, 1; each ± 1e−6, and the values printed as 0 and 1 exactly |
 | AC-E16.2 | The control-stage function g of R-E16 | u = 0, 0.05, 0.1, 0.12, 0.2, 0.3, 0.5, 1; the solve for v = 0.1 … 1.1 | 0, 0.0000003, 0.002915, 0.015817, 0.096786, 0.206915, 0.431818, 1, each ± 1e−6; exactly 0 at and below 0 and exactly 1 at 1; x(1) = 1 − β ± 1e−12; `x + n·ln(1 + x/s)` returns v within 1e−12; g strictly increasing |
@@ -1175,6 +1189,8 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-M1.3 | Notes held and sustained by HOLD LOWER, the hold pedal down, arpeggio running | CC120; CC123; receive-channel change | Silence at once; release; release — in each case sustained notes and the note list are cleared, the pedal counts as up, the held keys are stale, and HOLD LOWER and the arpeggio mode are still on |
 | AC-M2.1 | Running-status notes; a 5000-byte system-exclusive message in 1-byte chunks with an interleaved F8; any input | Received; send attempts recorded | All notes play; the message is skipped and the F8 acted on; VSX-8 never sends a MIDI message |
 | AC-M3.1 | The control table of R-M3; the factory map | Read | The 95 numbers and keys equal a literal table and are unique; the map has exactly the 43 CCs of R-M1 with their controls and modes, no reserved CC is assigned, and it is the first-run map; each control has exactly the modes of R-M3; portamento mode in Value: 0, 43, 85, 127 → UPPER ONLY, OFF, OFF, ON |
+| AC-M3.2 | Each of the 95 controls in turn assigned to a CC; SPLIT, panel mode UPPER then LOWER; WRITE armed, split learn and a pending digit for the sliders and switches | Slider and knob: 0, 64, 100, 127. Switch and rotary: every value in Value; presses and releases in Step, once around and one further. Pad: 63, 64, 127, 0. Bender: 0, 1, 64, 127, also during a mouse drag. Button: 63, 64, 127, 64, 63, 0, three times, beside an instrument that is clicked. WRITE, PATCH NUMBER, TUNE and a slider through CCs; PANEL MODE LOWER in WHOLE | Bytes 0, 129, 201, 255; position `floor(v × n/128)`; one position per rising edge, wrapping; held at 64 and above; lever −1, −1, 0, 1, unchanged during the drag. These change the panel half or the setting only, report each change to the host once, and leave WRITE, split learn and the digit alone. A button gives the same state as the click, once per rising edge. WRITE arms, cancels on a second press and on TUNE but not on the slider, and writes the slot; PANEL MODE LOWER does nothing |
+| AC-M4.1 | `VSX-8 classic` or an empty map; a control armed | A free CC, for each of the 95 controls; the CC of another control; the same CC again; values 0, 64, 126, 127 for a switch; a press, its release and the next press; reserved CCs, a wrong channel, notes, pitch bend, a program change and a click; cancel, another control armed, editor close, state load; clear and mode changes; the pad and the bender held by their CC when it is learned, moved, cleared or replaced by a state; save and load; the UI messages and view | The CC is assigned and learn ends; the old CC is free and the other control is named as the loser; the result's count rises, nobody loses; Value, Value, Value, Step; the learned press and its release change no patch, setting or tuning and report nothing to the host, the next press acts; learn stays pending and those messages act as usual; learn ends unassigned or moves to the new control; the map changes accordingly, a mode the control lacks is refused, no patch becomes EDITED; pad released and lever 0, unless another source holds them; the map is saved, the pending learn is not; the view shows the map, the armed control and the result, and an equal result shows as a change |
 
 ### 13.3 Panel, flows, files
 
@@ -1245,7 +1261,7 @@ All file and import criteria run with memory protect off unless stated.
 | --- | --- |
 | R-E1 – R-E16 | AC-E1.x – AC-E16.x (matching numbers) |
 | R-A1 – R-A4 | AC-A1.1, A2.x, A3.x, A4.x |
-| R-M1 – R-M3 | AC-M1.x, AC-M2.1, AC-M3.1, AC-D1.1 and AC-D1.2 (R-M3 in the state) |
+| R-M1 – R-M4 | AC-M1.x, AC-M2.1, AC-M3.x, AC-D1.1 and AC-D1.2 (R-M3 in the state), AC-M4.1 |
 | R-P1 – R-P6 | AC-P1.1, P2.1, P3.x, P4.1 (R-P4, R-P5), P6.1 |
 | R-S1 – R-S3 | AC-S1.1, AC-S2.1, AC-S3.1–S3.4, AC-PL3 |
 | R-D1 – R-D6 | AC-D1.x, AC-F15.1 (R-D2, R-D5), AC-D3.1, AC-D4.x, AC-D6.1 |
