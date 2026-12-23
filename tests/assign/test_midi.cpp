@@ -1,9 +1,13 @@
-// R-M1 MIDI receive, R-M2 stream robustness.
+// R-M1 MIDI receive, R-M2 stream robustness, R-M3 the controller map.
 #include <catch_amalgamated.hpp>
 
 #include <cmath>
 #include <cstring>
+#include <set>
+#include <string>
 
+#include "files/files.h"
+#include "panel/controls.h"
 #include "support/rig.h"
 
 using namespace vsx8;
@@ -124,6 +128,113 @@ TEST_CASE("AC-M1.2 control changes and program changes", "[midi][M1]") {
   r.midi({0xC0, 100});
   CHECK(r.core->model.half[kUpper].slot == 1);
   CHECK(r.core->model.half[kLower].slot == 4);
+}
+
+TEST_CASE("AC-M3.1 control ids, keys and the factory map VSX-8 classic", "[midi][M3]") {
+  // Saved in users' states and map files. Append only: never change, reorder or reuse a row.
+  struct Id {
+    int id;
+    const char* key;
+  };
+  const Id ids[] = {
+      {1, "lfo_rate"}, {2, "lfo_delay"}, {3, "vco_lfo"}, {4, "vco_env"}, {5, "pwm"}, {6, "xmod"}, {7, "vco2_range"},
+      {8, "vco2_fine"}, {9, "mix"}, {10, "hpf"}, {11, "vcf_freq"}, {12, "vcf_res"}, {13, "vcf_env"}, {14, "vcf_lfo"},
+      {15, "vcf_kf"}, {16, "vca_level"}, {17, "env1_a"}, {18, "env1_d"}, {19, "env1_s"}, {20, "env1_r"},
+      {21, "env2_a"}, {22, "env2_d"}, {23, "env2_s"}, {24, "env2_r"}, {25, "lfo_wave"}, {26, "mod_dest"},
+      {27, "pwm_mode"}, {28, "vco1_range"}, {29, "vco1_wave"}, {30, "sync"}, {31, "vco2_mode"}, {32, "vco2_wave"},
+      {33, "vcf_slope"}, {34, "vcf_env_sel"}, {35, "vca_lfo"}, {36, "env1_kf"}, {37, "env1_pol"}, {38, "env2_kf"},
+      {39, "volume"}, {40, "balance"}, {41, "arp_rate"}, {42, "arp_clock"}, {43, "tune"}, {44, "bend_vco1_sw"},
+      {45, "bend_vco2_sw"}, {46, "bend_vcf_sw"}, {47, "mod_vco_sw"}, {48, "mod_vcf_sw"}, {49, "bend_vco"},
+      {50, "bend_vcf"}, {51, "mod_vco"}, {52, "mod_vcf"}, {53, "mod_rise"}, {54, "pad"}, {55, "porta_time"},
+      {56, "porta_mode"}, {57, "lever"}, {58, "btn_arp_range1"}, {59, "btn_arp_range2"}, {60, "btn_arp_range3"},
+      {61, "btn_arp_range4"}, {62, "btn_arp_up"}, {63, "btn_arp_down"}, {64, "btn_arp_ud"}, {65, "btn_arp_random"},
+      {66, "btn_assign_solo"}, {67, "btn_assign_unison"}, {68, "btn_assign_poly1"}, {69, "btn_assign_poly2"},
+      {70, "btn_hold_lower"}, {71, "btn_hold_upper"}, {72, "btn_key_dual"}, {73, "btn_key_split"},
+      {74, "btn_key_whole"}, {75, "btn_panel_lower"}, {76, "btn_panel_upper"}, {77, "btn_patch1"}, {78, "btn_patch2"},
+      {79, "btn_patch3"}, {80, "btn_patch4"}, {81, "btn_patch5"}, {82, "btn_patch6"}, {83, "btn_patch7"},
+      {84, "btn_patch8"}, {85, "btn_manual"}, {86, "btn_preset_a"}, {87, "btn_preset_b"}, {88, "btn_preset_c"},
+      {89, "btn_preset_d"}, {90, "btn_preset_e"}, {91, "btn_preset_f"}, {92, "btn_preset_g"}, {93, "btn_preset_h"},
+      {94, "btn_write"}, {95, "btn_tune"}};
+  CHECK(sizeof ids / sizeof ids[0] == 95);
+  CHECK(CTL_COUNT == 96);
+  std::set<int> numbers;
+  std::set<std::string> keys;
+  for (const Id& i : ids) {
+    CHECK(std::string(controlKey(i.id)) == i.key);
+    numbers.insert(i.id);
+    keys.insert(i.key);
+  }
+  CHECK(numbers.size() == 95);
+  CHECK(keys.size() == 95);
+  CHECK(std::string(controlKey(0)).empty());
+  CHECK(std::string(controlKey(96)).empty());
+  for (int i = 0; i < kNumSwitches; ++i) CHECK(std::string(controlKey(CTL_FIELD1 + kNumBytes + i)) == kSwitchKeys[i]);
+  // The button ids follow the order of the Button enum.
+  const Id buttons[] = {{BTN_ARP_RANGE1, "btn_arp_range1"}, {BTN_ARP_RANGE2, "btn_arp_range2"},
+                        {BTN_ARP_RANGE3, "btn_arp_range3"}, {BTN_ARP_RANGE4, "btn_arp_range4"},
+                        {BTN_ARP_UP, "btn_arp_up"}, {BTN_ARP_DOWN, "btn_arp_down"}, {BTN_ARP_UD, "btn_arp_ud"},
+                        {BTN_ARP_RANDOM, "btn_arp_random"}, {BTN_ASSIGN_SOLO, "btn_assign_solo"},
+                        {BTN_ASSIGN_UNISON, "btn_assign_unison"}, {BTN_ASSIGN_POLY1, "btn_assign_poly1"},
+                        {BTN_ASSIGN_POLY2, "btn_assign_poly2"}, {BTN_HOLD_LOWER, "btn_hold_lower"},
+                        {BTN_HOLD_UPPER, "btn_hold_upper"}, {BTN_KEY_DUAL, "btn_key_dual"},
+                        {BTN_KEY_SPLIT, "btn_key_split"}, {BTN_KEY_WHOLE, "btn_key_whole"},
+                        {BTN_PANEL_LOWER, "btn_panel_lower"}, {BTN_PANEL_UPPER, "btn_panel_upper"},
+                        {BTN_PATCH1, "btn_patch1"}, {BTN_PATCH2, "btn_patch2"}, {BTN_PATCH3, "btn_patch3"},
+                        {BTN_PATCH4, "btn_patch4"}, {BTN_PATCH5, "btn_patch5"}, {BTN_PATCH6, "btn_patch6"},
+                        {BTN_PATCH7, "btn_patch7"}, {BTN_PATCH8, "btn_patch8"}, {BTN_MANUAL, "btn_manual"},
+                        {BTN_PRESET_A, "btn_preset_a"}, {BTN_PRESET_B, "btn_preset_b"}, {BTN_PRESET_C, "btn_preset_c"},
+                        {BTN_PRESET_D, "btn_preset_d"}, {BTN_PRESET_E, "btn_preset_e"}, {BTN_PRESET_F, "btn_preset_f"},
+                        {BTN_PRESET_G, "btn_preset_g"}, {BTN_PRESET_H, "btn_preset_h"}, {BTN_WRITE, "btn_write"},
+                        {BTN_TUNE, "btn_tune"}};
+  CHECK(sizeof buttons / sizeof buttons[0] == 38);
+  for (const Id& b : buttons) CHECK(std::string(controlKey(CTL_BUTTON1 + b.id)) == b.key);
+
+  // The factory map is R-M1's table: CC and control id, everything else unassigned.
+  const int table[][2] = {{1, 54},  {3, 1},   {5, 55},  {7, 39},  {8, 40},  {9, 2},    {12, 25},  {13, 3},   {14, 4},
+                          {15, 26}, {16, 5},  {17, 27}, {18, 6},  {19, 28}, {20, 29},  {21, 30},  {22, 31},  {23, 7},
+                          {24, 8},  {25, 32}, {26, 9},  {27, 10}, {28, 33}, {29, 13},  {30, 34},  {31, 14},  {65, 56},
+                          {70, 15}, {71, 12}, {72, 24}, {73, 21}, {74, 11}, {75, 22},  {76, 23},  {77, 38},  {78, 16},
+                          {79, 35}, {102, 17}, {103, 18}, {104, 19}, {105, 20}, {106, 36}, {107, 37}};
+  CHECK(sizeof table / sizeof table[0] == 43);
+  int want[128] = {};
+  for (const auto& row : table) want[row[0]] = row[1];
+  const MidiMap map = classicMidiMap();
+  CHECK(std::string(map.name) == "VSX-8 classic");
+  for (int cc = 0; cc < 128; ++cc) {
+    INFO("CC" << cc);
+    CHECK(map.control[cc] == want[cc]);
+    CHECK(map.mode[cc] == (cc == 65 ? MM_ONOFF : MM_VALUE));
+    const bool reserved = cc == 0 || cc == 32 || cc == 64 || cc >= 120;
+    CHECK(isReservedCc(cc) == reserved);
+    if (reserved) CHECK(map.control[cc] == CTL_NONE);
+  }
+  MidiMap clean = map;
+  sanitizeMidiMap(clean);
+  CHECK(std::memcmp(&clean, &map, sizeof map) == 0);
+  const Rig r(48000.0);
+  CHECK(std::memcmp(&r.core->model.midiMap, &map, sizeof map) == 0);  // the first-run map
+}
+
+TEST_CASE("AC-M3.1 the modes a control has", "[midi][M3]") {
+  // Step: the 14 switch fields, INT/EXT, the five bend and LFO-mod switches and PORTAMENTO MODE.
+  const std::set<int> step = {25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 42, 44, 45, 46, 47, 48, 56};
+  for (int c = 1; c < CTL_COUNT; ++c) {
+    INFO("control " << c);
+    CHECK(controlHasMode(c, MM_VALUE));
+    CHECK(controlHasMode(c, MM_STEP) == (step.count(c) == 1));
+    CHECK(controlHasMode(c, MM_ONOFF) == (c == 56));
+    CHECK(!controlHasMode(c, 3));
+  }
+  CHECK(!controlHasMode(CTL_NONE, MM_VALUE));
+  CHECK(!controlHasMode(CTL_COUNT, MM_VALUE));
+  // PORTAMENTO MODE in Value takes the three positions of its switch.
+  Rig r(48000.0);
+  r.core->model.midiMap.mode[65] = MM_VALUE;
+  const int in[4] = {0, 43, 85, 127}, out[4] = {PORTA_UPPER_ONLY, PORTA_OFF, PORTA_OFF, PORTA_ON};
+  for (int i = 0; i < 4; ++i) {
+    r.midi({0xB0, 65, static_cast<uint8_t>(in[i])});
+    CHECK(r.core->model.perf.portaMode == out[i]);
+  }
 }
 
 TEST_CASE("AC-M1.3 all sound off, all notes off, channel change", "[midi][M1]") {

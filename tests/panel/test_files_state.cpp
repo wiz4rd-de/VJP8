@@ -3,6 +3,8 @@
 
 #include <cmath>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <memory>
 
 #include "files/files.h"
@@ -28,6 +30,28 @@ Slot slotOf(const char* name, uint8_t cutoff) {
   s.name = makeName(name);
   return s;
 }
+bool sameMap(const MidiMap& a, const MidiMap& b) {
+  return std::memcmp(a.name, b.name, sizeof a.name) == 0 && std::memcmp(a.control, b.control, sizeof a.control) == 0 &&
+         std::memcmp(a.mode, b.mode, sizeof a.mode) == 0;
+}
+void assign(MidiMap& m, int cc, int control, int mode = MM_VALUE) {
+  m.control[cc] = static_cast<uint8_t>(control);
+  m.mode[cc] = static_cast<uint8_t>(mode);
+}
+void sealBlob(StateBlob& b) {  // the CRC over everything before the last 4 bytes
+  const uint32_t c = crc32(b.data, b.size - 4);
+  for (int i = 0; i < 4; ++i) b.data[b.size - 4 + static_cast<uint32_t>(i)] = static_cast<uint8_t>(c >> (8 * i));
+}
+constexpr uint32_t kV2Size = 3441;  // versions 1 and 2; version 3 appends the 281 bytes of the map
+// The blob with only the version-1 and version-2 fields, marked as `version`.
+StateBlob asOldVersion(const StateBlob& b, uint8_t version) {
+  StateBlob o = b;
+  o.size = kV2Size;
+  o.data[4] = version;
+  o.data[5] = 0;
+  sealBlob(o);
+  return o;
+}
 bool same(const Model& a, const Model& b) {
   for (int i = 0; i < kNumSlots; ++i)
     if (a.bank.slots[i].patch != b.bank.slots[i].patch || a.bank.slots[i].name != b.bank.slots[i].name) return false;
@@ -41,7 +65,7 @@ bool same(const Model& a, const Model& b) {
          a.settings.kcvBits == b.settings.kcvBits && a.settings.variationPct == b.settings.variationPct &&
          a.settings.routing == b.settings.routing && a.settings.velocityToVca == b.settings.velocityToVca &&
          a.settings.extClockDiv == b.settings.extClockDiv && a.settings.oversample == b.settings.oversample &&
-         a.keyboardPlay == b.keyboardPlay && a.zoom == b.zoom;
+         a.keyboardPlay == b.keyboardPlay && a.zoom == b.zoom && sameMap(a.midiMap, b.midiMap);
 }
 Model nonDefault() {
   Model m = firstRunModel(defaultBank(), true);
@@ -64,6 +88,14 @@ Model nonDefault() {
   m.settings.velocityToVca = true; m.settings.extClockDiv = 12; m.settings.oversample = 4;
   m.keyboardPlay = 0;
   m.zoom = 150;
+  m.midiMap = MidiMap{};
+  std::memcpy(m.midiMap.name, "ABCDEFGHIJKLMNOPQRSTUVWX", 24);  // the longest name
+  assign(m.midiMap, 1, CTL_FIELD1 + B_VCF_FREQ);
+  assign(m.midiMap, 33, CTL_FIELD1 + B_ENV1_A);
+  assign(m.midiMap, 74, CTL_LEVER);
+  assign(m.midiMap, 85, CTL_FIELD1 + kNumBytes + W_LFO_WAVE, MM_STEP);
+  assign(m.midiMap, 102, CTL_PORTA_MODE, MM_ONOFF);
+  assign(m.midiMap, 119, CTL_BUTTON1 + BTN_TUNE);
   return m;
 }
 Model loadedModel(Rig& r) {
@@ -87,6 +119,36 @@ TEST_CASE("AC-D1.1 every state field round-trips", "[state][D1]") {
   CHECK(same(loadedModel(r), m));
   r.inst->saveState(again);  // after the render applied it
   CHECK(std::memcmp(again.data, blob.data, blob.size) == 0);
+}
+
+TEST_CASE("AC-D1.1 a loaded controller map takes effect and is saved again", "[state][D1][M3]") {
+  Rig r(48000.0);
+  StateBlob blob;
+  serializeState(nonDefault(), blob);
+  CHECK(blob.size == 3722);
+  CHECK(blob.data[4] == 3);
+  REQUIRE(r.inst->loadState(blob));
+  r.render(64);
+  r.cmdPerf(PerfId::Omni, 1);
+  const Patch before = r.patch(kLower);  // the panel half of nonDefault()
+  r.midi({0xB0, 33, 100});
+  CHECK(r.patch(kLower).b[B_ENV1_A] == 201);
+  r.midi({0xB0, 1, 127});  // CC1 is no longer the pad
+  CHECK(r.patch(kLower).b[B_VCF_FREQ] == 255);
+  CHECK(!r.eng->padHeld);
+  r.midi({0xB0, 102, 0});
+  CHECK(r.core->model.perf.portaMode == PORTA_OFF);
+  r.midi({0xB0, 71, 99});  // unassigned in this map
+  CHECK(r.patch(kLower).b[B_VCF_RES] == before.b[B_VCF_RES]);
+  r.midi({0xB0, 64, 127});  // fixed, whatever the map
+  CHECK(r.core->assigner.pedalDown());
+  r.midi({0xB0, 123, 0});
+  CHECK(!r.core->assigner.pedalDown());
+  StateBlob again;
+  r.inst->saveState(again);
+  Model got;
+  REQUIRE(deserializeState(again, Model{}, Model{}, got) == StateLoad::Ok);
+  CHECK(sameMap(got.midiMap, nonDefault().midiMap));
 }
 
 TEST_CASE("D-124 a blob written before the rename (magic VJP8) loads", "[state][D1]") {
@@ -138,13 +200,16 @@ TEST_CASE("AC-D1.2 corrupt, newer and empty blobs", "[state][D1]") {
     StateBlob nb;
     std::memcpy(nb.data, good.data, good.size - 4);
     nb.size = good.size - 4;
-    nb.data[4] = 3;  // version 3
+    nb.data[4] = kStateVersion + 1;
     for (int i = 0; i < 6; ++i) nb.data[nb.size++] = 0xAB;  // fields a later version appends
     const uint32_t c = crc32(nb.data, nb.size);
     std::memcpy(nb.data + nb.size, &c, 4);
     nb.size += 4;
     Rig r(48000.0);
     const Settings keep = r.core->model.settings;
+    assign(r.core->model.midiMap, 50, CTL_TUNE);  // neither the blob's map nor the first-run map
+    const MidiMap keepMap = r.core->model.midiMap;
+    r.render(512);  // published: loadState sees it as the current map
     CHECK(r.inst->loadState(nb));
     const Model got = loadedModel(r);
     CHECK(got.bank.slots[10].name == m.bank.slots[10].name);
@@ -153,6 +218,7 @@ TEST_CASE("AC-D1.2 corrupt, newer and empty blobs", "[state][D1]") {
     CHECK(std::memcmp(&got.perf, &m.perf, sizeof(Perf)) == 0);
     CHECK(got.settings.oversample == keep.oversample);
     CHECK(got.settings.variationPct == keep.variationPct);
+    CHECK(sameMap(got.midiMap, keepMap));
     CHECK(r.display().find("rE") == std::string::npos);
   }
   // Zero length: first-run state, no message.
@@ -223,6 +289,7 @@ TEST_CASE("AC-D6.1 first run", "[state][D6]") {
   CHECK(m.keyboardPlay == 1);
   CHECK(m.zoom == 0);
   CHECK(m.lastPreset == -1);
+  CHECK(sameMap(m.midiMap, classicMidiMap()));
 }
 
 TEST_CASE("AC-D3.1 canonical files round-trip", "[files][D3]") {
@@ -331,11 +398,8 @@ TEST_CASE("AC-D1.2 a version-1 state migrates VCO-2 RANGE", "[state][D1]") {
   m.half[kLower].patch.b[B_VCO2_RANGE] = 0;
   StateBlob blob;
   serializeState(m, blob);
-  CHECK((blob.data[4] | (blob.data[5] << 8)) == 2);
-  blob.data[4] = 1;
-  blob.data[5] = 0;
-  const uint32_t c = crc32(blob.data, blob.size - 4);
-  std::memcpy(blob.data + blob.size - 4, &c, 4);  // little-endian
+  CHECK((blob.data[4] | (blob.data[5] << 8)) == 3);
+  blob = asOldVersion(blob, 1);
   Rig r(48000.0);
   REQUIRE(r.inst->loadState(blob));
   const Model got = loadedModel(r);
@@ -344,6 +408,77 @@ TEST_CASE("AC-D1.2 a version-1 state migrates VCO-2 RANGE", "[state][D1]") {
   CHECK(got.half[kUpper].patch.b[B_VCO2_RANGE] == 133);
   CHECK(got.half[kLower].patch.b[B_VCO2_RANGE] == 0);
   CHECK(got.zoom == m.zoom);
+  CHECK(sameMap(got.midiMap, classicMidiMap()));
+  CHECK(r.display().find("rE") == std::string::npos);
+}
+
+TEST_CASE("AC-D1.2 a version-2 state written by 0.2.4 loads with VSX-8 classic", "[state][D1][M3]") {
+  // The fixture was written by the unmodified 0.2.4 (saveState at 8d365f9). Never regenerate it.
+  std::ifstream f(VSX8_SOURCE_DIR "/tests/panel/fixtures/state_v2_0.2.4.bin", std::ios::binary);
+  const std::string file((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+  REQUIRE(file.size() == kV2Size);
+  REQUIRE(file[4] == 2);
+  StateBlob blob;
+  blob.size = kV2Size;
+  std::memcpy(blob.data, file.data(), file.size());
+  Rig r(48000.0);
+  r.core->model.midiMap = nonDefault().midiMap;  // replaced, not kept
+  r.render(512);                                 // published: loadState sees it as the current map
+  REQUIRE(r.inst->loadState(blob));
+  const Model got = loadedModel(r);
+  CHECK(r.display().find("rE") == std::string::npos);
+  CHECK(sameMap(got.midiMap, classicMidiMap()));
+  CHECK(got.bank.slots[10].name == makeName("X1"));
+  CHECK(got.bank.slots[10].patch.b[B_VCO2_RANGE] == 92);  // not migrated: only version 1 is
+  CHECK(got.perf.volume == 20);
+  CHECK(got.zoom == 150);
+  // Saved again as version 3: every version-2 field byte for byte, then the map.
+  StateBlob again;
+  r.inst->saveState(again);
+  CHECK(again.size == 3722);
+  CHECK(again.data[4] == 3);
+  CHECK(std::memcmp(again.data + 6, blob.data + 6, kV2Size - 6 - 4) == 0);
+  // The CCs act as they did in 0.2.4: SPLIT, panel mode LOWER, receive channel 7, omni off.
+  r.midi({0xB6, 74, 64});
+  CHECK(r.patch(kLower).b[B_VCF_FREQ] == 129);
+  r.midi({0xB6, 65, 0});
+  CHECK(r.core->model.perf.portaMode == PORTA_OFF);
+  r.midi({0xB6, 65, 127});
+  CHECK(r.core->model.perf.portaMode == PORTA_ON);
+  r.midi({0xB6, 1, 127});
+  CHECK(r.eng->padHeld);
+}
+
+TEST_CASE("AC-D1.2 a version-3 state with a damaged map is repaired", "[state][D1][M3]") {
+  Model m = nonDefault();
+  MidiMap& w = m.midiMap;
+  w = MidiMap{};
+  std::memcpy(w.name, "A\x01\xFFZ  ", 6);
+  MidiMap want;
+  std::memcpy(want.name, "A??Z", 4);
+  const int vol = CTL_VOLUME, wave = CTL_FIELD1 + kNumBytes + W_LFO_WAVE;
+  assign(w, 10, CTL_COUNT);                        // unknown control ids
+  assign(w, 11, 255);
+  int next = CTL_BUTTON1;
+  for (int cc : {0, 32, 64, 120, 121, 122, 123, 124, 125, 126, 127}) assign(w, cc, next++);  // reserved CCs
+  assign(w, 12, vol, 3);                           // no such mode
+  assign(w, 13, vol, MM_STEP);                     // a mode the control does not have
+  assign(w, 14, wave, MM_ONOFF);
+  assign(w, 15, vol);                              // the first valid CC of VOLUME
+  assign(want, 15, vol);
+  assign(w, 16, vol);                              // a second CC for the same control
+  assign(w, 17, wave, MM_STEP);
+  assign(want, 17, wave, MM_STEP);
+  assign(w, 18, CTL_NONE, 2);                      // a mode without a control
+  assign(w, 119, CTL_PORTA_MODE, MM_ONOFF);
+  assign(want, 119, CTL_PORTA_MODE, MM_ONOFF);
+  StateBlob blob;
+  serializeState(m, blob);
+  Rig r(48000.0);
+  REQUIRE(r.inst->loadState(blob));
+  const Model got = loadedModel(r);
+  m.midiMap = want;
+  CHECK(same(got, m));  // the map repaired, everything else loaded
   CHECK(r.display().find("rE") == std::string::npos);
 }
 

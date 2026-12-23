@@ -11,12 +11,14 @@ namespace vsx8 {
 
 uint32_t crc32(const uint8_t* data, size_t n);
 
-constexpr uint16_t kStateVersion = 2;  // version 1 has the same layout and is read with the B6 migration of §4.6
+// Version 3 appends the controller map. Version 2 has no map; version 1 has the layout of version 2 and
+// is read with the B6 migration of §4.6.
+constexpr uint16_t kStateVersion = 3;
 
 void serializeState(const Model& m, StateBlob& out);
 
 enum class StateLoad {
-  Ok,     // version 1 or 2: everything loaded (version 1 with the B6 migration)
+  Ok,     // version 1 to 3: everything loaded (1 with the B6 migration; 1 and 2 with the map `VSX-8 classic`)
   Newer,  // a newer version: bank, buffers and performance settings loaded, the rest kept, no message
   Empty,  // zero length: first-run state, no message
   Reset,  // bad magic, CRC, truncation or a version below 1: first-run state and rE
