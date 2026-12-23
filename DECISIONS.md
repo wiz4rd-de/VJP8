@@ -708,6 +708,7 @@ The fourth step of the 0.3.0 series (#226, tracking issue #222). The MIDI button
 - **One table.** `ui/src/midi/controls.ts` joins the panel's ids with the core's control keys; its test reads the keys from `controls.cpp`.
 - **Badges** sit on the lower half of a button's cap, because the brackets and group legends leave no free line in row 2, and 3 px below every other control. They use existing tokens; no colour changes. The badge blinks, not the control, so that values stay readable.
 - **A click arms, not the press,** so a drag that began before learn mode arms nothing when the mouse is released.
+- **The status line** stands in row 3 at x 680, y 478, 780 px wide, under the title MIDI LEARN and above one sentence of help. Its texts are "Choose a control.", "‹name›: move a control on your MIDI device.", "‹name› learned CC ‹n›." with "(Step)" for a Step assignment and "‹name› lost it." when another control had the CC, and "‹name› has no CC." after a clear, so that a clear is announced like a learn.
 - **Shortcuts are off,** Alt+B and Alt+, included: their buttons are disabled too. A dropped file is a deliberate act outside the panel, so it leaves learn mode instead of being ignored.
 - **PANEL MODE LOWER can be armed in WHOLE:** the assignment is useful later, and nothing else would explain why it is refused.
 - **Tooltips in learn mode** show the full name and the CC. The usual ones would name values and Shift+click actions that do not apply.

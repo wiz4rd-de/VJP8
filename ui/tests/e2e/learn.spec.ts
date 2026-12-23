@@ -38,6 +38,8 @@ test('AC-U5.1 CC 74 learned by mouse onto a slider, a rotary and a button, and a
   await expect(badge(page, 'bendVco')).toHaveText('–');
 
   // a slider: the CC moves away from VCF CUTOFF FREQ
+  const bend = (await control(page, 'bendVco').getAttribute('aria-valuenow'))!;
+  expect(bend).not.toBe('20');
   await arm(page, 'bendVco');
   await expect(badge(page, 'bendVco')).toHaveClass(/armed/);
   await expect(badge(page, 'bendVco')).toHaveCSS('animation-duration', '0.8s');  // 400 ms on, 400 ms off
@@ -47,6 +49,7 @@ test('AC-U5.1 CC 74 learned by mouse onto a slider, a rotary and a button, and a
   await expect(badge(page, 'bendVco')).not.toHaveClass(/armed/);
   await expect(badge(page, 'vcfFreq')).toHaveText('–');
   await expect(status(page)).toHaveText('BEND VCO learned CC 74. VCF CUTOFF FREQ lost it.');
+  await expect(control(page, 'bendVco')).toHaveAttribute('aria-valuenow', bend);  // the learned message does not act
   await cc(page, 74, 127);
   await expect(control(page, 'bendVco')).toHaveAttribute('aria-valuenow', '255');
 
@@ -54,10 +57,11 @@ test('AC-U5.1 CC 74 learned by mouse onto a slider, a rotary and a button, and a
   const pos = (await page.locator('[data-control="lfoWave"] .pos').nth(3).boundingBox())!;
   await page.mouse.click(pos.x + pos.width / 2, pos.y + pos.height / 2);
   await expect.poll(() => armed(page)).toBe('lfo_wave');
+  const wave = Number(await control(page, 'lfoWave').getAttribute('aria-valuenow'));
   await cc(page, 74, 127);
   await expect(badge(page, 'lfoWave')).toHaveText('74');
   await expect(status(page)).toHaveText('LFO WAVE FORM learned CC 74 (Step). BEND VCO lost it.');
-  const wave = Number(await control(page, 'lfoWave').getAttribute('aria-valuenow'));
+  await expect(control(page, 'lfoWave')).toHaveAttribute('aria-valuenow', String(wave));
   await cc(page, 74, 0);
   await cc(page, 74, 127);
   await expect(control(page, 'lfoWave')).toHaveAttribute('aria-valuenow', String((wave + 1) % 4));
@@ -133,6 +137,29 @@ for (const [name, pick] of groups) {
     await expect(page.getByRole('dialog')).toHaveCount(0);  // BANK, SETTINGS and TAPE MEMORY opened nothing
   });
 }
+
+test('AC-U5.2 the pad and the lever stay at rest while a gesture holds them', async ({ page }) => {
+  await learnMode(page);
+  const rest = async (what: string) => {
+    await page.waitForTimeout(100);
+    const v = await view(page);
+    expect([v.pad, v.lever], what).toEqual([false, 0]);
+  };
+  for (const id of ['pad', 'lever']) {
+    const p = await centre(page, id);
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.down();
+    await page.mouse.move(p.x + 30, p.y, { steps: 3 });
+    await rest(`${id}, mouse`);
+    await page.mouse.up();
+    await control(page, id).focus();
+    for (const k of ['Enter', 'ArrowRight']) {
+      await page.keyboard.down(k);
+      await rest(`${id}, ${k}`);
+      await page.keyboard.up(k);
+    }
+  }
+});
 
 test('AC-U5.2 double-clicks, Shift+click and keys change nothing; notes still play', async ({ page }) => {
   await learnMode(page);
@@ -225,6 +252,25 @@ test('AC-U5.2 a drag, a held key and a typed entry in progress end when learn mo
   await page.mouse.up();  // the click that ends the old drag arms nothing
   await page.waitForTimeout(100);
   expect((await view(page)).upper.b[11]).toBe(20);
+  expect(await armed(page)).toBe('');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-badge]')).toHaveCount(0);
+  // the same after a press in learn mode that was let go beside the control
+  await midiKey();
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(1000, 600, { steps: 3 });  // the empty part of row 3
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  expect(await armed(page)).toBe('');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-badge]')).toHaveCount(0);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x, p.y - 20, { steps: 4 });
+  await midiKey();
+  await page.mouse.up();
+  await page.waitForTimeout(100);
   expect(await armed(page)).toBe('');
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-badge]')).toHaveCount(0);

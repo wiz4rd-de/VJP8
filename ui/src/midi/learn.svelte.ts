@@ -105,6 +105,7 @@ const PANEL_KEYS = ['Enter', 'Delete', 'Backspace', 'Home', 'End', 'ArrowUp', 'A
 export function learnGuard(panel: HTMLElement) {
   let pressed = '';  // the control of the last pointer-down; a drag that began before learn mode arms nothing
   function guard(e: Event) {
+    if (e.type === 'pointerdown') pressed = '';  // each press starts anew, also one outside learn mode or beside the controls
     if (!learn.active) return;
     const el = (e.target as Element).closest<HTMLElement>('[data-control]');
     const c = controls.get(el?.dataset.control ?? '');
@@ -120,7 +121,7 @@ export function learnGuard(panel: HTMLElement) {
       return;
     }
     e.preventDefault();
-    if (e.type === 'pointerdown') pressed = (e as PointerEvent).button === 0 ? c.id : '';
+    if (e.type === 'pointerdown' && (e as PointerEvent).button === 0) pressed = c.id;
     if (e.type !== 'click') return;
     el.focus({ preventScroll: true });  // Delete then acts on the control clicked
     if (pressed === c.id || (e as MouseEvent).detail === 0) learn.arm(c.id);  // detail 0: assistive technology
