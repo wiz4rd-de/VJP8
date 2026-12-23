@@ -1,7 +1,8 @@
 <script lang="ts">
   // A 4-position rotary selector (§5.2): the positions sit on an arc above the dial, each a click
   // target with a short label or a waveform icon. The body is centred on c.x with its top at c.y.
-  import { GEO, rotaryW, type Control } from '../layout';
+  import { GEO, rotaryCy as cy, rotaryH as h, rotaryW, type Control } from '../layout';
+  import { learn } from '../midi/learn.svelte';
   import { byteOf, setByte, tip } from './controls.svelte';
   import { ICONS } from './icons';
 
@@ -11,8 +12,6 @@
   const angles = GEO.rotAngles;
   const R = GEO.rotR, T = GEO.rotTarget, D = GEO.rotDial;
   const cx = rotaryW / 2;
-  const cy = T.h / 2 + R * Math.cos((15 * Math.PI) / 180);  // the inner targets touch the top
-  const h = Math.ceil(cy + D / 2);
   const at = (a: number) => ({ x: cx + R * Math.sin((a * Math.PI) / 180) - T.w / 2, y: cy - R * Math.cos((a * Math.PI) / 180) - T.h / 2 });
 
   function select(i: number) {
@@ -40,6 +39,7 @@
     role="slider"
     tabindex="0"
     aria-label={c.aria}
+    aria-describedby={learn.badgeId(c.id)}
     aria-valuemin="0"
     aria-valuemax={labels.length - 1}
     aria-valuenow={pos}

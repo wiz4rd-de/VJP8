@@ -66,6 +66,7 @@ export function desktopHost(): Host | null {
       saveExport,
       activeName: () => store.view?.midiMap.name ?? '',
     }),
+    midiInput: () => true,
     openDevices: () => {
       void call({ t: 'openDevices' });
       return true;

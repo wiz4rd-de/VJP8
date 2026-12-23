@@ -58,7 +58,7 @@ The engine is built "exact where Roland is exact, parametric where the record is
 
 **v1.10 (Dec 22, 2026).** SOURCE MIX follows the original's VCO LEVEL shaper (`docs/source-mix-review-2026-12-21.md`, tracking issue #212): R-E6 drives the two level stages with the shaper's voltages instead of m and 1 − m, so both VCOs are at 0.68 at the centre, and AC-E6.2 pins the shaper. The firmware's dead zone on the VCO-2 FINE TUNE pot is recorded and not modelled (§4.1).
 
-**v1.11 (Dec 23, 2026).** MIDI CC assignments become data (0.3.0 series, tracking issue #222): the active controller map (R-M3) is part of the state, and the fixed CC table of R-M1 becomes the factory map `VSX-8 classic`. MIDI learn is no longer out of scope (§12). The state goes to version 3 (§4.7); older states load with `VSX-8 classic`, so every CC acts as before. Patch and bank files keep their format, but one with more than 100 000 JSON values is now malformed (§4.6). Host parameters are unchanged. A CC can act on each of the 95 assignable controls, with a Step mode for switches and rotaries (R-M3); a CC on a button is a panel input (R-S2). New R-M4: a control learns the next CC received. New R-M5: controller maps are saved as presets that all instances share, and exchanged as `.vsx8midi` files (§4.6, R-D2, R-D5).
+**v1.11 (Dec 23, 2026).** MIDI CC assignments become data (0.3.0 series, tracking issue #222): the active controller map (R-M3) is part of the state, and the fixed CC table of R-M1 becomes the factory map `VSX-8 classic`. MIDI learn is no longer out of scope (§12). The state goes to version 3 (§4.7); older states load with `VSX-8 classic`, so every CC acts as before. Patch and bank files keep their format, but one with more than 100 000 JSON values is now malformed (§4.6). Host parameters are unchanged. A CC can act on each of the 95 assignable controls, with a Step mode for switches and rotaries (R-M3); a CC on a button is a panel input (R-S2). New R-M4: a control learns the next CC received. New R-M5: controller maps are saved as presets that all instances share, and exchanged as `.vsx8midi` files (§4.6, R-D2, R-D5). New R-U5: the MIDI button (§5.2) opens learn mode, in which the panel shows every assignment and learns new ones.
 
 Sources are listed in §15.5.
 
@@ -112,6 +112,7 @@ Every term below is used with exactly this meaning in the rest of the spec.
 | **Computune** | The auto-tune of R-E3: a two-point fit of each VCO's key-CV line. |
 | **WRITE armed** | The state between pressing WRITE and its completion or cancellation (F-6). |
 | **MIDI learn** | The state in which a control waits for a CC (R-M4). |
+| **Learn mode** | The state of the panel in which it shows the CC assignments and a click arms a control instead of operating it (R-U5). |
 | **Split learn** | The state between Shift+click on SPLIT and the next note-on (F-9). |
 | **Panel input** | A mouse-down, wheel or typed action on a front-panel control, one of the shortcuts Alt+M, Alt+W, Alt+1…8, or a press through a CC assigned to a button (R-M3). Not panel input: hovering, mouse movement without a pressed button, moving keyboard focus, opening or using an overlay, the computer-keyboard map of §7.7, every other MIDI message, host automation, and any action on a disabled control (§5.2). |
 | **Front panel** | The UI reproducing the hardware panel and performance box (§5). |
@@ -326,9 +327,9 @@ Three rows. Boxes are (x, y, w, h); inside each box the controls appear in the o
 | Section | x, w | Contents |
 | --- | --- | --- |
 | Performance box | 20, 620 | switches VCO-1 BEND, VCO-2 BEND, VCF BEND, VCO MOD, VCF MOD (each OFF / ON); sliders BEND VCO, BEND VCF, LFO MOD VCO, LFO MOD VCF; LFO MOD RISE TIME knob; LFO MODULATION pad; PORTAMENTO knob; switch UPPER ONLY / OFF / ON; BENDER lever |
-| (right) | 1500, 300 | text buttons BANK and SETTINGS; wordmark `VSX-8` |
+| (right) | 1500, 300 | text buttons BANK, SETTINGS and MIDI; wordmark `VSX-8` |
 
-The row between the two boxes (x 640–1500) is plain panel: there is no on-screen keyboard (§12).
+The row between the two boxes (x 640–1500) is plain panel: there is no on-screen keyboard (§12). In learn mode it holds the status line (R-U5).
 
 Sliders are 20 × 180 px in row 1 and 20 × 100 px in the performance box, with a tick scale 0–10. Every slider and knob position is its byte: position = byte/255. The VCO-2 RANGE knob snaps to its 37 semitone positions, the centre of each firmware zone of R-E4 (0, 11, 17, … 85 … 170 … 243, 255). Buttons are 24 × 34 px with an LED. Knobs are 40 px rotary. Switches with n positions are vertical slide switches; 4-position rotaries are drawn as rotary selectors.
 
@@ -340,8 +341,9 @@ Sliders are 20 × 180 px in row 1 and 20 × 100 px in the performance box, with 
 - PATCH NUMBER 1–8, MANUAL, PATCH PRESET A–H, WRITE: F-3 to F-6.
 - TUNE: F-12.
 - TAPE MEMORY: each button opens the bank manager; SAVE then acts as its Export bank button and LOAD as its Load file… button, and VERIFY only opens it (the hardware's cassette interface is replaced by files, F-13).
+- BANK and SETTINGS open their overlays (§5.5, §5.6). MIDI turns learn mode on and off (R-U5).
 - The pad is held while any of its sources holds it (R-E12). The mouse holds it from mouse-down until mouse-up anywhere, window blur or editor close; with keyboard focus on the pad, Enter holds it while Enter is down.
-- **Disabled control.** The only one is PANEL MODE LOWER while the key mode is WHOLE. Its cap and caption are drawn at 40 % opacity, its tooltip reads `Not available in WHOLE`, and it stays in the Tab order with `aria-disabled="true"`. A click or Enter on it does nothing and is not panel input.
+- **Disabled control.** Outside learn mode (R-U5) the only one is PANEL MODE LOWER while the key mode is WHOLE. Its cap and caption are drawn at 40 % opacity, its tooltip reads `Not available in WHOLE`, and it stays in the Tab order with `aria-disabled="true"`. A click or Enter on it does nothing and is not panel input.
 
 **LEDs.**
 
@@ -921,9 +923,20 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 
 - Every control is reachable with Tab in visual order: row 1 left to right, row 2, row 3; overlays in reading order.
 - Every control has an ARIA name equal to its legend or label (with its section: `VCF CUTOFF FREQ`, `ENV-2 A`). The visible focus ring is 2 px `--legend`.
-- These text/background pairs reach at least 4.5:1: overlay text (`--legend` on `--overlay`) and tooltip text (`--legend` on `--tooltip`). Panel legends, button captions and the display are exempt as a hardware replica and keep their ARIA names. If a checked pair fails, the foreground token is adjusted by the smallest change that passes, and the change is recorded in `DECISIONS.md`.
+- These text/background pairs reach at least 4.5:1: overlay text (`--legend` on `--overlay`), tooltip text (`--legend` on `--tooltip`), and in learn mode the badges (`--legend` and `--legend-dim` on `--tooltip`, armed `--header-text` on `--accent`) and the status line and its help text (`--legend` and `--legend-dim` on `--panel`). Panel legends, button captions and the display are exempt as a hardware replica and keep their ARIA names. If a checked pair fails, the foreground token is adjusted by the smallest change that passes, and the change is recorded in `DECISIONS.md`.
 
 **R-U4 Shift+click.** Shift+click (keyboard: Shift+Enter) on SPLIT starts or ends split learn (F-9); its tooltip names it. Shift+click on any other control acts as a plain click.
+
+**R-U5 Learn mode.** The MIDI button starts learn mode, in which the panel assigns CCs to its controls (R-M4). Starting, using and leaving it is not panel input.
+
+- **Badges.** Each of the 95 assignable controls (R-M3) shows a badge with its CC, or a dash when it has none: on the lower half of a button's cap, below every other control. Badges cover no legend, position label, LED or other control. The badge of the armed control blinks (400 ms on, 400 ms off, starting on) and follows the core: a learn that ends for another reason (R-M4) ends the blinking.
+- **Buttons without a CC.** BANK, SETTINGS and the TAPE MEMORY buttons are drawn at 40 % opacity, have `aria-disabled="true"` and do nothing. PANEL MODE LOWER is drawn normally and can be armed, also in WHOLE. The MIDI button is lit and has `aria-pressed="true"`.
+- **Arming.** A click on a control (with or without Shift), or Enter on the focused one, arms it and moves the focus to it; Space does so too while keyboard play is off (R-K2). Arming another control moves the learn. Delete or Backspace clears the CC of the focused control.
+- **Leaving.** Esc cancels the armed control; with none armed, it leaves learn mode. The MIDI button leaves it directly. A file dropped on the window leaves it and is then handled as in F-13. Leaving, and the page going away, also cancel the armed control.
+- **No panel action.** No click, drag, wheel, double-click or key reaches a control, and the other R-U2 shortcuts do nothing. A drag, a control held by a key and a typed entry that are in progress when learn mode starts end there: the drag keeps its last value, the lever and the pad are released, the typed text is dropped. The release that ends an old drag arms nothing.
+- **What still works.** MIDI acts as in R-M4, the computer keyboard plays (R-K1), Tab moves the focus, and hovering shows a tooltip with the control's ARIA name and its CC, or that it cannot be assigned.
+- **Status line.** An `aria-live="polite"` line in the free area of row 3 says what to do, names the armed control, and after a learn names the control, its CC, the mode if it is Step, and the control that lost the CC. A result from before learn mode started is not shown. Without a MIDI input (web: Web MIDI unsupported or denied, or no input connected and enabled) it reads as in §5.6: "MIDI not available — use the computer keyboard."
+- **Accessibility.** The Tab order and names are those of R-U3. The badge is the control's ARIA description ("CC 74", "no CC").
 
 ### 7.9 Licensing and branding
 
@@ -1262,9 +1275,11 @@ All file and import criteria run with memory protect off unless stated.
 | AC-K2.2 | The plugin build | First open | Play is off; M turns it on |
 | AC-U1.1 | Sliders, knobs, VCO-2 RANGE, FINE TUNE, switches, selectors, lever | Drag 20 px, Ctrl-drag 20 px, wheel, Shift-wheel, typing 12 / abc; RANGE typed 7, dragged 10 px; FINE typed 10; switch position click; lever drag 30 px, release outside; a focused slider with Up, Shift+Up, End | +20, +5, +1, +10, clamp 255 / revert; RANGE byte 133 (+7 semitones), +2 positions; FINE byte 153 (+9.8 cents); the switch field; lever +0.5, back to 0; +1, +10, 255 |
 | AC-U2.1 | — | Each R-U2 shortcut | Its action occurs and no note sounds |
-| AC-U3.1 | The panel and both overlays | Tab from the first control to the last; axe-core; contrast script over `theme.css` | Every control receives focus once in R-U3 order with a visible ring; no missing names; R-U3 pairs ≥ 4.5:1 |
+| AC-U3.1 | The panel, both overlays and learn mode | Tab from the first control to the last; axe-core; contrast script over `theme.css` | Every control receives focus once in R-U3 order with a visible ring; no missing names; in learn mode the R-U5 descriptions; R-U3 pairs ≥ 4.5:1 |
 | AC-U4.1 | — | Shift+click SPLIT; Shift+click DUAL | Split learn starts; DUAL is selected as by a plain click |
-| AC-SC1 | Chromium on Linux | Screenshots at 50/100/200 % in WHOLE and SPLIT, bank manager, settings | ≤ 0.1 % pixel difference from committed baselines (generated by the implementer) |
+| AC-U5.1 | Web, learn mode, `VSX-8 classic`, a MIDI input | CC 74 learned onto a slider, a rotary and a button by mouse; another control armed with Tab and Enter, given a CC, and cleared with Delete and Backspace; the CC sent again after each learn | Badge and status line show the CC, the armed control blinks, the control that had the CC is named and shows a dash; a first value of 127 on the rotary selects Step; the learned message itself does not act; afterwards the CC moves the control; a cleared control shows a dash |
+| AC-U5.2 | Web, learn mode | On every control: wheel, press, 6 px of movement, release; double-click, Shift+click, arrow keys, Home, End, Enter, Space with keyboard play off, the R-U2 shortcuts; Space and a note key with play on, a MIDI note; Esc twice; the MIDI button; a preset loaded; a slider drag, the lever, the pad and a typed entry in progress at the start; no MIDI input | No patch, setting, slot, mode or overlay changes, and only the armed control does; the pedal and the notes act; Esc cancels, then leaves; the button leaves and cancels; loading ends the learn, not learn mode; each ends at once and arms nothing; the §5.6 text shows |
+| AC-SC1 | Chromium on Linux | Screenshots at 50/100/200 % in WHOLE and SPLIT; at 100 % learn mode with a control armed, bank manager, settings | ≤ 0.1 % pixel difference from committed baselines (generated by the implementer) |
 | AC-SC2 | Web | Before the gesture; served without COOP/COEP; `requestMIDIAccess` rejected | The start card shows; the isolation message shows; Settings shows "MIDI not available — use the computer keyboard." |
 | AC-SC3 | `ui/dist` | Inspected | No png/jpg/gif/webp/bmp files and no `data:image/` raster URIs |
 | AC-L1.1 | The repo | The licence check runs; then a test plants the GNU GPL title (joined at run time, R-L3) in a first-party file | Passes; fails |
@@ -1284,7 +1299,7 @@ All file and import criteria run with memory protect off unless stated.
 | R-S1 – R-S3 | AC-S1.1, AC-S2.1, AC-S3.1–S3.4, AC-PL3 |
 | R-D1 – R-D6 | AC-D1.x, AC-F15.1 (R-D2, R-D5), AC-D3.1, AC-D4.x, AC-D6.1, AC-M5.1 (R-D3, R-D4) and AC-M5.2 (R-D2, R-D5) for the map presets |
 | R-K1, R-K2 | AC-K1.1, AC-K2.x |
-| R-U1, R-U1a, R-U2 – R-U4 | AC-U1.1 – U4.1 |
+| R-U1, R-U1a, R-U2 – R-U5 | AC-U1.1 – U4.1, AC-U5.x |
 | R-L1 – R-L5 | AC-L1.1 (R-L1 – R-L3), AC-L4.1, AC-L5.1 |
 | F-1 – F-15 | AC-F1.1, P2.1 (F-2), F3.1, F4.x, F5.1, F6.x, F6.1 + F13.1 (F-7), F8.1, F9.1, A3.1 (F-10), F11.1 + A4.x, F12.1 + E3.4, F13.1, F14.1, F15.1 |
 | §4.8, §5, §9.1–9.4, §15.1–15.3 | AC-PL1–PL3, AC-SC1–SC3 + AC-P3.x, AC-N1.1, AC-S3.4 (§9.4), AC-B1/B2, AC-D7.1 |
@@ -1323,7 +1338,7 @@ These are yours to decide. Record every such choice in `DECISIONS.md`. Where a r
     docs/  .github/workflows/
   ```
 - **Order of work.** Recommended, with gates: 1 one voice without modulation (AC-E2, E4.1, E5.1, E5.4, E6–E10 green) → 2 key CV, computune, portamento, sync and cross-mod (AC-E3, E4.2–E4.4, E5.2–E5.3) → 3 halves, LFOs, output (AC-E11–E14) → 4 assignment, hold, arpeggio (AC-A) → 5 panel logic, files, state → 6 WASM goldens → 7 plugin (pluginval) → 8 UI → 9 web and performance.
-- **Visual details** not fixed in §5 and §11: exact spacing inside boxes, cap and knob shapes, tick marks, waveform icons on the selectors, tooltip layout, hover styles, the placement of the wordmark and the two text buttons inside their box, and the arrangement of the lists, buttons and fields inside the two overlays.
+- **Visual details** not fixed in §5 and §11: exact spacing inside boxes, cap and knob shapes, tick marks, waveform icons on the selectors, tooltip layout, hover styles, the placement of the wordmark and the three text buttons inside their box, the wording and placement of the status line and its help text in learn mode, and the arrangement of the lists, buttons and fields inside the two overlays.
 - **The seven default-bank patches' programming** beyond the constraints of §15.3 (sound quality is not gated).
 - **`tools/capture/`:** a script that renders the §15.4 measurement protocol as a MIDI file and a results template, so a hardware owner's recordings can be compared with the model using the same analysis code the tests use. Not a gate.
 

@@ -20,6 +20,12 @@ export function contrast(a: string, b: string): number {
 }
 
 describe('AC-U3.1 contrast of the R-U3 pairs', () => {
+  it('the badges and the status line of learn mode reach 4.5:1 (R-U5)', () => {
+    const t = tokens();
+    for (const [fg, bg] of [['legend', 'tooltip'], ['legend-dim', 'tooltip'], ['header-text', 'accent'], ['legend', 'panel'], ['legend-dim', 'panel']])
+      expect(contrast(t[fg], t[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('overlay text and tooltip text reach 4.5:1', () => {
     const t = tokens();
     expect(t.legend).toBe('#ECE8DC');

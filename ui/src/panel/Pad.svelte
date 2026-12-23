@@ -3,6 +3,7 @@
   // blur or editor close; with keyboard focus, Enter holds it while Enter is down.
   import { send } from '../bridge';
   import { GEO, type Control } from '../layout';
+  import { learn, onLearnStart } from '../midi/learn.svelte';
   import { store } from '../store.svelte';
   import { tip } from './controls.svelte';
 
@@ -26,6 +27,7 @@
       void send({ t: 'pad', src: 1, on: false });
     }
   }
+  onLearnStart(release);
   function key(e: KeyboardEvent) {
     if (e.key !== 'Enter' || e.repeat) return;
     e.preventDefault();
@@ -46,7 +48,7 @@
 
 <div class="pad" data-root={c.id} style="left:{c.x - 24}px; top:{c.y}px">
   <div class="legend" style="bottom:{48 + GEO.legendGap}px">{c.lines}</div>
-  <div class="surface" class:held={store.view?.pad} role="button" tabindex="0" aria-label={c.aria}
+  <div class="surface" class:held={store.view?.pad} role="button" tabindex="0" aria-label={c.aria} aria-describedby={learn.badgeId(c.id)}
     aria-pressed={store.view?.pad ? 'true' : 'false'} data-control="pad"
     onpointerdown={down} onkeydown={key} onkeyup={keyup}
     onpointerenter={(e) => tip.show(c.legend, e.clientX, e.clientY)} onpointerleave={() => tip.hide()}></div>

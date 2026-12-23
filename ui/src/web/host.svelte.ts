@@ -333,6 +333,10 @@ export class WebHost implements Host {
     }
   }
 
+  midiInput() {
+    return this.midiAvailable && this.midiInputs.some((i) => i.enabled);
+  }
+
   openDevices() {
     return false;
   }

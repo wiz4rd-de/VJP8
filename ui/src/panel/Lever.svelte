@@ -3,6 +3,7 @@
   // +-60 px from the mouse-down point; it springs back to centre on release.
   import { send } from '../bridge';
   import { GEO, type Control } from '../layout';
+  import { learn, onLearnStart } from '../midi/learn.svelte';
   import { store } from '../store.svelte';
   import { tip } from './controls.svelte';
 
@@ -42,6 +43,10 @@
     keyDir = 0;
     void send({ t: 'lever', v: 0, drag: false, panel: false });
   }
+  onLearnStart(() => {
+    release();
+    keyRelease();
+  });
   function key(e: KeyboardEvent) {
     const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
     if (!d) return;
@@ -64,7 +69,7 @@
 
 <div class="lever" data-root={c.id} style="left:{c.x - 60}px; top:{c.y}px">
   <div class="legend" style="bottom:{46 + GEO.legendGap}px">{c.lines}</div>
-  <div class="track" role="slider" tabindex="0" aria-label={c.aria} aria-valuemin="-1" aria-valuemax="1"
+  <div class="track" role="slider" tabindex="0" aria-label={c.aria} aria-describedby={learn.badgeId(c.id)} aria-valuemin="-1" aria-valuemax="1"
     aria-valuenow={Math.round(value * 100) / 100} data-control="lever" data-value={value}
     onpointerdown={down} onpointermove={move} onpointerup={release} onpointercancel={release}
     onkeydown={key} onkeyup={keyup} onblur={keyRelease}

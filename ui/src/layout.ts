@@ -96,7 +96,18 @@ export const GEO = {
   minGap: 2,            // the smallest gap the packing accepts between two controls
 };
 export const rotaryW = Math.ceil(2 * (GEO.rotR * Math.sin(Math.PI / 4) + GEO.rotTarget.w / 2));
+// The height of the rotary's body: the inner position targets touch its top.
+export const rotaryCy = GEO.rotTarget.h / 2 + GEO.rotR * Math.cos((15 * Math.PI) / 180);
+export const rotaryH = Math.ceil(rotaryCy + GEO.rotDial / 2);
 export const switchW = (c: Control) => 2 + 14 + 3 + (c.markW ?? 0) + 2;
+
+// The top of a control's CC badge in learn mode (R-U5; 20 x 12 px, centred on x): on the lower half of a
+// button's cap, 3 px below every other control.
+export function badgeTop(c: Control): number {
+  const height = { slider: c.short ? 100 : 180, knob: 40, switch: (c.values?.length ?? 0) * GEO.pitch + 4, rotary: rotaryH,
+    pad: 48, lever: 46 } as Partial<Record<Kind, number>>;
+  return c.kind === 'button' ? c.y + 5 : c.y + (height[c.kind] ?? 0) + 3;
+}
 
 type Draft = Omit<Control, 'x'>;
 
@@ -293,8 +304,9 @@ export const SECTIONS: Section[] = [
     { id: 'lever', kind: 'lever', legend: 'BENDER', aria: 'BENDER', y: BASE3 },
   ]),
   section('right', '', 1500, ROW3, 300, ROW3H, [
-    { id: 'bank', kind: 'button', legend: 'BANK', aria: 'BANK', y: ROW3 + 40, wide: 90 },
-    { id: 'settings', kind: 'button', legend: 'SETTINGS', aria: 'SETTINGS', y: ROW3 + 40, wide: 90 },
+    { id: 'bank', kind: 'button', legend: 'BANK', aria: 'BANK', y: ROW3 + 40, wide: 80 },
+    { id: 'settings', kind: 'button', legend: 'SETTINGS', aria: 'SETTINGS', y: ROW3 + 40, wide: 80 },
+    { id: 'midi', kind: 'button', legend: 'MIDI', aria: 'MIDI', y: ROW3 + 40, wide: 80 },
   ]),
 ];
 

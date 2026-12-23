@@ -3,11 +3,14 @@
   import { send } from '../bridge';
   import type { Control } from '../layout';
   import { BTN } from '../layout';
+  import { controlKey } from '../midi/controls';
+  import { learn } from '../midi/learn.svelte';
   import { store } from '../store.svelte';
   import { tip } from './controls.svelte';
 
   let { c, onaction }: { c: Control; onaction?: (id: string) => void } = $props();
-  const disabled = $derived(c.btn === BTN.PANEL_LOWER && store.view?.perf.keyMode === 2);
+  // In learn mode the buttons without a CC are the disabled ones (R-U5).
+  const disabled = $derived(learn.active ? !controlKey(c.id) : c.btn === BTN.PANEL_LOWER && store.view?.perf.keyMode === 2);
   const lit = $derived(c.led !== undefined && c.led >= 0 && store.led(c.led));
   const tooltip = $derived(
     disabled ? 'Not available in WHOLE' : c.btn === BTN.KEY_SPLIT ? 'SPLIT (Shift+click: learn the split point)' : c.aria,
@@ -35,6 +38,7 @@
     role="button"
     tabindex="0"
     aria-label={c.aria}
+    aria-describedby={learn.badgeId(c.id)}
     aria-disabled={disabled ? 'true' : undefined}
     data-control={c.id}
     onpointerdown={(e) => { if (e.button === 0) { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); press(e.shiftKey); } }}

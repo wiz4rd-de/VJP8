@@ -6,6 +6,7 @@
   import { host, send, setHost, type Host } from './bridge';
   import { KeyboardMap, type KbdAction } from './keyboard';
   import { BTN, CANVAS } from './layout';
+  import { learn } from './midi/learn.svelte';
   import Panel from './panel/Panel.svelte';
   import { textFocused, tip } from './panel/controls.svelte';
   import Settings from './settings/Settings.svelte';
@@ -74,6 +75,7 @@
   });
 
   function openOverlay(o: 'bank' | 'settings', then?: (b: BankManager) => void) {
+    learn.leave();
     if (!overlay) opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     overlay = o;
     tip.hide();
@@ -94,10 +96,11 @@
     opener = null;
   }
 
-  // Panel actions that open overlays (TAPE MEMORY, BANK, SETTINGS).
+  // Panel actions outside the core: overlays (TAPE MEMORY, BANK, SETTINGS) and learn mode (MIDI).
   function onAction(id: string) {
     if (id === 'bank') openOverlay('bank');
     else if (id === 'settings') openOverlay('settings');
+    else if (id === 'midi') learn.active ? learn.leave() : learn.enter();
     else if (id === 'tapeSave') openOverlay('bank', (b) => void b.exportBank());
     else if (id === 'tapeVerify') openOverlay('bank');
     else if (id === 'tapeLoad') openOverlay('bank', (b) => void b.loadFile());
@@ -120,6 +123,11 @@
       e.preventDefault();
       return;
     }
+    if (e.key === 'Escape' && learn.active) {
+      if (!e.repeat) learn.escape();
+      e.preventDefault();
+      return;
+    }
     if (e.key === 'Tab' && overlay && !e.ctrlKey && !e.metaKey) {
       cycleFocus(e.shiftKey ? -1 : 1);  // focus stays in the overlay
       e.preventDefault();
@@ -129,7 +137,7 @@
       const act = shortcut(e.code);
       if (act) {
         e.preventDefault();
-        if (!e.repeat) act();  // auto-repeat does not act again
+        if (!e.repeat && !learn.active) act();  // auto-repeat does not act again; learn mode has no shortcuts (R-U5)
         return;
       }
     }
@@ -249,7 +257,7 @@
   };
 </script>
 
-<svelte:window onkeydown={keydown} onkeyup={keyup} onblur={blur} onfocusin={focusin} ondragover={dragover} ondrop={drop} />
+<svelte:window onkeydown={keydown} onkeyup={keyup} onblur={blur} onfocusin={focusin} ondragover={dragover} ondrop={drop} onpagehide={() => learn.leave()} />
 
 {#if failure}
   <div class="failure" role="alert">{failureText[failure]}</div>
