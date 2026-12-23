@@ -2,7 +2,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { SECTIONS } from '../../src/layout';
-import { control, start } from './helpers';
+import { MIDI_MOCK, control, start } from './helpers';
 
 const NAME_RULES = ['aria-input-field-name', 'aria-command-name', 'aria-toggle-field-name', 'aria-meter-name',
   'aria-progressbar-name', 'aria-tooltip-name', 'aria-dialog-name', 'button-name', 'input-button-name', 'label',
@@ -73,4 +73,34 @@ test('AC-U3.1 Tab order, focus ring and names', async ({ page, browserName }) =>
     await expect(dialog).toBeHidden();
     expect(await page.evaluate(() => document.activeElement?.getAttribute('data-control'))).toBe(btn);
   }
+});
+
+test('AC-U3.1 and R-U5 learn mode: names, descriptions, contrast and the live status line', async ({ page }) => {
+  await page.addInitScript(MIDI_MOCK);
+  await start(page);
+  const status = page.locator('[data-learn-status]');
+  await expect(status).toHaveAttribute('aria-live', 'polite');  // there before learn mode, so changes are announced
+  await expect(status).toHaveText('');
+  await expect(control(page, 'midi')).toHaveAttribute('aria-pressed', 'false');
+  await control(page, 'midi').click();
+  await expect(control(page, 'midi')).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'vcfFreq')).toHaveAccessibleName('VCF CUTOFF FREQ');
+  await expect(control(page, 'vcfFreq')).toHaveAccessibleDescription('CC 74');
+  await expect(control(page, 'patch1')).toHaveAccessibleDescription('no CC');
+  for (const id of ['bank', 'settings', 'tapeSave', 'tapeVerify', 'tapeLoad'])
+    await expect(control(page, id), id).toHaveAttribute('aria-disabled', 'true');
+  await expect(control(page, 'panelLower')).not.toHaveAttribute('aria-disabled', 'true');  // assignable, also in WHOLE
+  await control(page, 'mix').click();
+  await expect(status).toContainText('SOURCE MIX');
+  const names = await new AxeBuilder({ page }).withRules(NAME_RULES).analyze();
+  expect(names.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);
+  // the rendered colours of a badge with a CC, one without, and the status line; the armed badge's pair and
+  // the tokens themselves: theme.test.ts
+  const pairs = await page.evaluate(() => {
+    const col = (sel: string) => getComputedStyle(document.querySelector(sel)!);
+    return [['[data-badge="vcfFreq"]', '[data-badge="vcfFreq"]'], ['[data-badge="patch1"]', '[data-badge="patch1"]'],
+      ['[data-learn-status]', '.panel']].map(([fg, bg]) => [col(fg).color, col(bg).backgroundColor]);
+  });
+  expect(pairs).toEqual([['rgb(236, 232, 220)', 'rgb(14, 14, 14)'], ['rgb(169, 164, 154)', 'rgb(14, 14, 14)'],
+    ['rgb(236, 232, 220)', 'rgb(32, 31, 30)']]);
 });

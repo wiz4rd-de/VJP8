@@ -2,6 +2,7 @@
   // A vertical slide switch with n positions (§5.2), top position first. The body is centred on c.x
   // with its top at c.y; the legend (if any) sits above it.
   import { GEO, switchW, type Control } from '../layout';
+  import { learn } from '../midi/learn.svelte';
   import { byteOf, setByte, tip } from './controls.svelte';
   import { ICONS } from './icons';
 
@@ -37,6 +38,7 @@
     role="slider"
     tabindex="0"
     aria-label={c.aria}
+    aria-describedby={learn.badgeId(c.id)}
     aria-valuemin="0"
     aria-valuemax={n - 1}
     aria-valuenow={pos}

@@ -11,6 +11,12 @@ export interface HalfView {
 }
 // Control key -> its CC and mode (core/src/bridge.h midiMapJson).
 export type MapAssignments = Record<string, { cc: number; mode: 'value' | 'step' | 'onoff' }>;
+// MIDI learn (R-M4, core/src/bridge.h): the armed control's key or '', and the last completed learn. `n` counts
+// the learns; `lost` is the control that had the CC before, or ''.
+export interface MidiLearnView {
+  armed: string;
+  result: { n: number; control: string; cc: number; mode: 'value' | 'step' | 'onoff'; lost: string } | null;
+}
 export interface View {
   upper: HalfView;
   lower: HalfView;
@@ -29,6 +35,7 @@ export interface View {
   writeArmed: boolean;
   pending: number;
   midiMap: { name: string; map: MapAssignments };  // the active controller map (R-M3)
+  midiLearn: MidiLearnView;
 }
 
 class Store {

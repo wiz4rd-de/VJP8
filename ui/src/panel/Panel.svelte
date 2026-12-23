@@ -6,12 +6,14 @@
   import { store } from '../store.svelte';
   import Display from './Display.svelte';
   import Knob from './Knob.svelte';
+  import LearnLayer from './LearnLayer.svelte';
   import Lever from './Lever.svelte';
   import Pad from './Pad.svelte';
   import PanelButton from './PanelButton.svelte';
   import Rotary from './Rotary.svelte';
   import Slider from './Slider.svelte';
   import Switch from './Switch.svelte';
+  import { learn, learnGuard } from '../midi/learn.svelte';
   import { tip } from './controls.svelte';
 
   let { onaction }: { onaction: (id: string) => void } = $props();
@@ -37,7 +39,7 @@
   const arpBrackets = [{ label: 'RANGE', ...bracket('arpRange1', 'arpRange4') }, { label: 'MODE', ...bracket('arpMode0', 'arpMode3') }];
 </script>
 
-<div class="panel">
+<div class="panel" class:learning={learn.active} {@attach learnGuard}>
   <div class="cheek left"></div>
   <div class="cheek right"></div>
   <div class="grille" aria-hidden="true"></div>
@@ -88,8 +90,12 @@
       {:else if c.kind === 'button' && c.btn !== undefined}
         <PanelButton {c} {onaction} />
       {:else if c.kind === 'button'}
-        <button class="text-button" data-root={c.id} style="left:{c.x - 45}px; top:{c.y}px" data-control={c.id} aria-label={c.aria}
-          onclick={() => onaction(c.id)}
+        <!-- In learn mode MIDI is lit and the others are disabled (R-U5). A held Enter must not toggle MIDI again. -->
+        <button class="text-button" class:lit={c.id === 'midi' && learn.active} class:disabled={c.id !== 'midi' && learn.active}
+          data-root={c.id} style="left:{c.x - c.wide! / 2}px; top:{c.y}px; width:{c.wide}px" data-control={c.id} aria-label={c.aria}
+          aria-pressed={c.id === 'midi' ? learn.active : undefined}
+          aria-disabled={c.id !== 'midi' && learn.active ? 'true' : undefined}
+          onclick={() => onaction(c.id)} onkeydown={(e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }}
           onpointerenter={(e) => tip.show(c.legend, e.clientX, e.clientY)} onpointerleave={() => tip.hide()}>{c.legend}</button>
       {:else if c.kind === 'display'}
         <Display {c} />
@@ -105,6 +111,7 @@
       {/if}
     {/each}
   {/each}
+  <LearnLayer />
 </div>
 
 <style>
@@ -145,8 +152,14 @@
   .lfo-leds span, .text-led { display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .lfo-leds i, .text-led i { width: 6px; height: 6px; border-radius: 50%; background: var(--led-off); display: block; }
   .lfo-leds i.on, .text-led i.on { background: var(--led-on); box-shadow: 0 0 4px var(--led-on); }
-  .text-led { position: absolute; width: 60px; font-size: 9px; font-weight: 600; line-height: 9px; text-align: center; }
+  /* wider than its text: the ends reach over the neighbouring button caps and must not take their clicks */
+  .text-led { position: absolute; width: 60px; pointer-events: none; font-size: 9px; font-weight: 600; line-height: 9px; text-align: center; }
   .text-led span { white-space: pre; }
-  .text-button { position: absolute; width: 90px; height: 30px; background: var(--header); color: var(--legend);
+  .text-button { position: absolute; height: 30px; background: var(--header); color: var(--legend);
     border: 1px solid var(--legend-dim); border-radius: 3px; font-size: 14px; font-weight: 600; letter-spacing: 0.05em; cursor: pointer; }
+  .text-button.lit { background: var(--accent); border-color: var(--accent); color: var(--header-text); }
+  .text-button.disabled { opacity: 0.4; cursor: default; }
+  .learning :global([data-control]:not([aria-disabled])) { cursor: pointer; }
+  /* Delete clears the focused control, so a click shows the ring too. */
+  .learning :global([data-control]:focus) { outline: 2px solid var(--legend); outline-offset: 1px; }
 </style>

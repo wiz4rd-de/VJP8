@@ -66,11 +66,16 @@ export interface Host {
   saveExport(name: string, text: string): Promise<{ name: string } | { error: string } | null>;
   // The controller-map presets (R-M5).
   readonly midiPresets: MidiPresets;
+  // Whether a MIDI input can be received from. Desktop: always true, the host or the device selector decides.
+  midiInput(): boolean;
   // Opens the device selector (standalone) or returns false.
   openDevices(): boolean;
   // A one-line status for Settings ("Could not save state: ..."), or "".
   statusLine(): string;
 }
+
+// Shown where MIDI is needed and there is none (§5.6, R-U5).
+export const NO_MIDI = 'MIDI not available — use the computer keyboard.';
 
 let current: Host | null = null;
 export function setHost(h: Host) {

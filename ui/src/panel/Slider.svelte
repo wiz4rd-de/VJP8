@@ -1,5 +1,6 @@
 <script lang="ts">
   import { GEO, type Control } from '../layout';
+  import { learn, onLearnStart } from '../midi/learn.svelte';
   import { byteOf, flushNow, gesture, sendTyped, setByte, textOf, tip, tooltipFor } from './controls.svelte';
 
   let { c }: { c: Control } = $props();
@@ -43,6 +44,10 @@
     gesture(c.binding!, false);
     local = null;
   }
+  onLearnStart(() => {
+    up();
+    editing = false;
+  });
   function wheel(e: WheelEvent) {
     e.preventDefault();
     const dy = e.deltaY || e.deltaX;  // Shift+wheel may arrive on the X axis
@@ -100,6 +105,7 @@
     role="slider"
     tabindex="0"
     aria-label={c.aria}
+    aria-describedby={learn.badgeId(c.id)}
     aria-valuemin="0"
     aria-valuemax="255"
     aria-valuenow={byte}

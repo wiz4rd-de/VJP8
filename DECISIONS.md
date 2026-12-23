@@ -699,3 +699,18 @@ The third step of the 0.3.0 series (#225, tracking issue #222).
 - **Listed with contents.** The list gives each preset's assignments in the same form and order as the view gives the active map, so the MIDI window (#227) can tell an edited map by comparing them.
 - **No display message for a malformed map file.** `Er` belongs to the bank manager and the TAPE MEMORY section; the MIDI window will show its own notice.
 - **A limit of 100 000 values per JSON text.** 1 MiB of small values made the web page hang, because the core's fixed memory ran out; patch and bank files were affected too. A bank has fewer than 3000 values.
+
+## D-139 Learn mode on the panel (R-U5, §5.2, R-U3, AC-U5.1, AC-U5.2)
+
+The fourth step of the 0.3.0 series (#226, tracking issue #222). The MIDI button turns learn mode on and off directly; the MIDI window comes between them in #227.
+
+- **One guard.** Capture listeners on the panel (`learnGuard`, `ui/src/midi/learn.svelte.ts`) take every gesture before a control sees it. The controls only end what is already in progress when learn mode starts. The core alone knows which control is armed.
+- **One table.** `ui/src/midi/controls.ts` joins the panel's ids with the core's control keys; its test reads the keys from `controls.cpp`.
+- **Badges** sit on the lower half of a button's cap, because the brackets and group legends leave no free line in row 2, and 3 px below every other control. They use existing tokens; no colour changes. The badge blinks, not the control, so that values stay readable.
+- **A click arms, not the press,** so a drag that began before learn mode arms nothing when the mouse is released.
+- **Shortcuts are off,** Alt+B and Alt+, included: their buttons are disabled too. A dropped file is a deliberate act outside the panel, so it leaves learn mode instead of being ignored.
+- **PANEL MODE LOWER can be armed in WHOLE:** the assignment is useful later, and nothing else would explain why it is refused.
+- **Tooltips in learn mode** show the full name and the CC. The usual ones would name values and Shift+click actions that do not apply.
+- **No MIDI input** also covers a browser with Web MIDI but no input connected and enabled. On the desktop the host or the device selector supplies MIDI and the panel cannot tell, so the text never shows there.
+- **The three text buttons** are 80 px wide instead of 90, to fit their box.
+- **Fix found by AC-U5.2:** the box of the MEMORY PROTECT LED reached over the right edge of the PRESET H cap and took clicks there. The LEDs no longer take clicks.

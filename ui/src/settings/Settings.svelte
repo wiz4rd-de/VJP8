@@ -1,7 +1,7 @@
 <script lang="ts">
   // The Settings overlay (§5.6): the §4.5 settings, split point, MIDI channel, omni, memory protect
   // and the device section. Changes apply immediately.
-  import { host, send } from '../bridge';
+  import { NO_MIDI, host, send } from '../bridge';
   import { noteName } from '../layout';
   import { store } from '../store.svelte';
 
@@ -103,7 +103,7 @@
       {#if host().platform === 'desktop'}
         <button onclick={() => host().openDevices()}>Audio/MIDI devices…</button>
       {:else if !midi || !midi.available}
-        <p>MIDI not available — use the computer keyboard.</p>
+        <p>{NO_MIDI}</p>
       {:else}
         {#each midi.inputs as input (input.id)}
           <label class="device" title={input.name}>

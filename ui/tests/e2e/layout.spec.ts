@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SECTIONS, type Control } from '../../src/layout';
 import { probePanel, type Piece } from './geometry';
-import { api, panelByte, start } from './helpers';
+import { api, control, panelByte, start } from './helpers';
 
 const controls: Control[] = SECTIONS.flatMap((s) => s.controls);
 const sectionOf = new Map<string, string>();
@@ -64,6 +64,35 @@ test('AC-U1.1 no control or legend covers another (WHOLE, SPLIT, panel LOWER; 10
     await expect.poll(async () => (await api(page).view()).perf.panelMode).toBe(0);
     await check(page, `SPLIT panel LOWER ${zoom} %`);
     await api(page).send({ t: 'btn', b: 18, shift: false });  // back to UPPER
+  }
+});
+
+test('AC-U1.1 and R-U5 the badges of learn mode stay in their boxes and cover no other control', async ({ page }) => {
+  await start(page);
+  await control(page, 'midi').click();
+  await expect(page.locator('[data-badge]')).toHaveCount(95);
+  for (const zoom of [100, 50]) {
+    await setZoom(page, zoom);
+    const pieces = await check(page, `learn mode ${zoom} %`);
+    const badges = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-badge]')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { root: el.dataset.badge!, x: r.x, y: r.y, w: r.width, h: r.height, fits: el.scrollWidth <= el.clientWidth };
+    }));
+    const hit = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
+      a.x + a.w > b.x + 0.5 && b.x + b.w > a.x + 0.5 && a.y + a.h > b.y + 0.5 && b.y + b.h > a.y + 0.5;
+    const over: string[] = [];
+    for (const b of badges) {
+      if (!b.fits) over.push(`${b.root}: text wider than its badge`);
+      for (const o of badges) if (o !== b && hit(b, o)) over.push(`${b.root} x badge ${o.root}`);
+      const kind = controls.find((c) => c.id === b.root)!.kind;
+      for (const p of pieces) {
+        // its own badge text is a piece too; a button's badge lies on its cap, and nothing else of its own
+        if (p.root === b.root && (p.what === 'badge' || /^(\d+|–)$/.test(p.what) && hit(b, p))) continue;
+        if (p.root === b.root && kind === 'button' && p.kind === 'hit') continue;
+        if (hit(b, p)) over.push(`${b.root} x ${p.root}:${p.what}`);
+      }
+    }
+    expect.soft(over, `badges at ${zoom} %`).toEqual([]);
   }
 });
 

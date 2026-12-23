@@ -8,16 +8,18 @@ Spec v1.11.
 
 ### Added
 
-- **Every panel control can follow a MIDI CC,** 95 in all: sliders, knobs, switches, buttons, the bender and the pad. A CC on a switch can also step through its positions, one per press, and a CC on a button acts like a click. The synth can learn the next CC it receives for a control. The panel does not offer this yet, and the default assignments are unchanged. (#224, D-137)
-- **CC assignments can be saved as presets,** shared by all instances (web: all tabs) and exchanged as `.vsx8midi` files. The panel does not offer this yet either. (#225, D-138)
+- **MIDI learn on the panel.** The new **MIDI** button starts learn mode: every control shows its CC. Click a control, or press Enter on it, then move a control on your MIDI device. Delete clears an assignment; Esc or MIDI ends learn mode. Nothing else on the panel reacts meanwhile, but notes still play. (#226, D-139)
+- **Every panel control can follow a MIDI CC,** 95 in all: sliders, knobs, switches, buttons, the bender and the pad. A CC on a switch can also step through its positions, one per press, and a CC on a button acts like a click. The default assignments are unchanged. (#224, D-137)
+- **CC assignments can be saved as presets,** shared by all instances (web: all tabs) and exchanged as `.vsx8midi` files. The panel does not offer this yet. (#225, D-138)
 
 ### Changed
 
-- **MIDI CC assignments are saved with the project.** They are now a controller map in the saved state of the plugin, the standalone and the web page. Nothing changes in use yet: the map is always the known CC table, now called `VSX-8 classic`, and older projects load with it. (#223, D-136)
+- **MIDI CC assignments are saved with the project.** They are now a controller map in the saved state of the plugin, the standalone and the web page. The map starts as the known CC table, now called `VSX-8 classic`, and older projects load with it. (#223, D-136)
 - **New state format, version 3.** States of 0.2.x and 0.1.x still load. A 0.2.x release that opens a state saved by 0.3.0 reads its sounds and performance settings, but not its other settings or the controller map. (#223, D-136)
 
 ### Fixed
 
+- **PATCH PRESET H** reacts to clicks on the right edge of its button too. (#226, D-139)
 - **A damaged file of very many small values** no longer freezes the web page; it is refused like any other malformed file. (#225, D-138)
 
 ## 0.2.4 (December 23, 2026)
