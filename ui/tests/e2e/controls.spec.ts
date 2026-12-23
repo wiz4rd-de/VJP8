@@ -232,10 +232,11 @@ test('AC-P1.1 every control changes its field or setting; SPLIT panel LOWER; the
 // The engine values themselves are checked against the engine's own control laws in the core test
 // "AC-P4.1 core: every tooltip engine value equals the engine's" (native and WASM); here the panel and
 // the tooltip must show exactly the core's strings for every slider and knob.
-test('AC-P4.1 tooltips equal the engine values for bytes 0, 128 and 255', async ({ page }) => {
-  await start(page);
-  const knobsAndSliders = allControls().filter((c) => (c.kind === 'slider' || c.kind === 'knob') && c.binding);
-  for (const byte of [0, 128, 255]) {
+// One test per byte: together they come too close to the time limit on a slow machine.
+for (const byte of [0, 128, 255]) {
+  test(`AC-P4.1 tooltips equal the engine values for byte ${byte}`, async ({ page }) => {
+    await start(page);
+    const knobsAndSliders = allControls().filter((c) => (c.kind === 'slider' || c.kind === 'knob') && c.binding);
     for (const c of knobsAndSliders) {
       const b = c.binding!;
       if (b.k === 'byte') await api(page).send({ t: 'field', f: b.f, v: byte });
@@ -250,8 +251,11 @@ test('AC-P4.1 tooltips equal the engine values for bytes 0, 128 and 255', async 
       await expect(page.getByRole('tooltip'), c.aria).toHaveText(`${c.legend} ${t.v} = ${t.e}`);
       await expect(control(page, c.id)).toHaveAttribute('aria-valuetext', t.v);  // the panel shows the same value
     }
-  }
-  // the R-P4 examples
+  });
+}
+
+test('AC-P4.1 the tooltip examples of R-P4', async ({ page }) => {
+  await start(page);
   const hoverText = async (id: string) => {
     await control(page, id).hover();
     return page.getByRole('tooltip').textContent();
