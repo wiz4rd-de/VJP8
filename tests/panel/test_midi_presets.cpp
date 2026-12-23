@@ -160,7 +160,7 @@ TEST_CASE("AC-M5.1 every malformed controller-map file is refused and changes no
       {"an unknown mode", with(entry("33", "env1_a", "Value"))},
       {"step on a slider", with(entry("33", "env1_a", "step"))},
       {"onoff on a switch", with(entry("33", "lfo_wave", "onoff"))},
-      {"500,000 values", with("[" + [] {
+      {"500,000 values", with(entry("33", "env1_a", "value"), "\"vsx8midi\": 1, \"name\": \"X\", \"x\": [" + [] {
          std::string zeros;
          for (int i = 0; i < 500000; ++i) zeros += "0,";
          return zeros;

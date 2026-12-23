@@ -405,6 +405,9 @@ juce::String Editor::handle(const juce::String& json) {
     return {};  // the reply follows from the dialog
   }
   if (t == "midiPresets") {  // src/maplibrary.h
+    // The folder is read, checked and written as one step, also when the standalone and a host run at once.
+    juce::InterProcessLock lock("vsx8-midi-presets");
+    if (!lock.enter(2000)) return reply("{\"error\":\"busy\"}");
     vsx8::Snapshot s;
     proc_.instrument().snapshot(s);
     return reply(vsx8::handleMapRequest(mapFiles_, s.model.midiMap, msgJson));

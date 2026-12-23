@@ -18,7 +18,7 @@ export interface MidiFailure {
   // name: the new name is empty. exists: another preset has it; ask, then call again with replace.
   // factory: a factory preset has it. missing: no such preset (deleted elsewhere). malformed: not a
   // controller-map file. unreadable: the file could not be read. storage: the presets could not be read or
-  // written. busy: the core did not take the map; try again.
+  // written. busy: the core did not take the map, or another VSX-8 holds the folder; try again.
   error: 'name' | 'exists' | 'factory' | 'missing' | 'malformed' | 'unreadable' | 'storage' | 'busy';
   name?: string;      // exists, factory: the name as that preset spells it
   detail?: string;    // storage: the path, or "browser storage"

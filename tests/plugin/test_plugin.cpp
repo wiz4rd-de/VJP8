@@ -1188,6 +1188,38 @@ TEST_CASE("AC-M5.2 plugin: a name never overwrites another preset's file or leav
   CHECK(midi.getChildFile("Dir-2.vsx8midi").existsAsFile());
 }
 
+TEST_CASE("AC-M5.2 plugin: import and export against the preset folder", "[plugin][M5]") {
+  StandaloneEnv env;
+  NoWebView noWeb;
+  Processor p;
+  auto e = openEditor(p);
+  const juce::File midi = env.file("midi");
+  auto fileOf = [](int cc) {
+    MidiMap m = classicMidiMap();
+    CHECK(setMidiMapName(m, "Stage/1"));
+    m.control[74] = CTL_NONE;
+    m.control[cc] = controlId("vcf_freq");
+    return juce::String(writeMidiMapFile(m));
+  };
+  const juce::String first = fileOf(33), second = fileOf(34);
+  REQUIRE(first != second);
+  CHECK(presets(*e, "import", {{"text", first}})["name"] == "Stage/1");
+  const juce::File stored = midi.getChildFile("Stage_1.vsx8midi");
+  CHECK(stored.loadFileAsString() == first);
+  CHECK(snap(p).model.midiMap.control[74] != CTL_NONE);  // an import does not load
+  CHECK(presets(*e, "import", {{"text", second}})["error"] == "exists");
+  CHECK(stored.loadFileAsString() == first);
+  CHECK(presets(*e, "import", {{"text", second}, {"name", "Other"}})["name"] == "Other");
+  CHECK(presets(*e, "import", {{"text", second}}, true)["name"] == "Stage/1");
+  CHECK(stored.loadFileAsString() == second);
+  CHECK(presets(*e, "import", {{"text", "damaged"}})["error"] == "malformed");
+  CHECK(filesIn(midi) == "Other.vsx8midi,Stage_1.vsx8midi");
+  const juce::var out = presets(*e, "export", {{"name", "stage/1"}});
+  CHECK(out["file"] == "Stage_1.vsx8midi");
+  CHECK(out["text"].toString() == second);
+  CHECK(presets(*e, "export")["text"].toString().toStdString() == writeMidiMapFile(snap(p).model.midiMap));
+}
+
 TEST_CASE("AC-M5.2 plugin: a folder that cannot be used reports an error, and the active map keeps working", "[plugin][M5]") {
   StandaloneEnv env;
   NoWebView noWeb;
@@ -1217,6 +1249,8 @@ TEST_CASE("AC-M5.2 plugin: a folder that cannot be used reports an error, and th
     CHECK(presets(*e, "delete", {{"name", "X"}})["error"] == "storage");
     CHECK(savedNames(*e) == "X");
     CHECK(x.loadFileAsString() == before);
+  } else {
+    WARN("the checks of a read-only folder did not run: this user can write to it all the same");
   }
   REQUIRE(midi.setReadOnly(false));
 }
