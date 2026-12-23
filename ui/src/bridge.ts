@@ -60,6 +60,9 @@ export interface Host {
   onNotice(cb: (n: { notice: number; req: number }) => void): void;
   // Opens the file dialog and loads the chosen file (resolves with the notice text).
   openFile(): Promise<string | null>;
+  // Loads a patch or bank file that was dropped, or chosen in the page. The outcome of `loaded` follows as
+  // the notice `req`.
+  loadFile(f: File): Promise<{ status: string; req: number }>;
   // Writes an export (desktop: save dialog; web: download). Resolves with the name of the file
   // written (desktop: the one chosen in the dialog), the path that could not be written, or null
   // when the dialog was cancelled.

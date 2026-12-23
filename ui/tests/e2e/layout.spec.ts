@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SECTIONS, type Control } from '../../src/layout';
 import { probePanel, type Piece } from './geometry';
-import { api, control, panelByte, start } from './helpers';
+import { api, control, enterLearn, panelByte, start } from './helpers';
 
 const controls: Control[] = SECTIONS.flatMap((s) => s.controls);
 const sectionOf = new Map<string, string>();
@@ -69,8 +69,7 @@ test('AC-U1.1 no control or legend covers another (WHOLE, SPLIT, panel LOWER; 10
 
 test('AC-U1.1 and R-U5 the badges of learn mode stay in their boxes and cover no other control', async ({ page }) => {
   await start(page);
-  await control(page, 'midi').click();
-  await expect(page.locator('[data-badge]')).toHaveCount(95);
+  await enterLearn(page);
   for (const zoom of [100, 50]) {
     await setZoom(page, zoom);
     const pieces = await check(page, `learn mode ${zoom} %`);

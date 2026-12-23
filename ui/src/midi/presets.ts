@@ -1,5 +1,6 @@
 // The controller-map presets behind Host.midiPresets (SPEC R-M5), the same for the desktop and the web:
 // the rules are the core's (core/src/maplibrary.h), the hosts supply the way to its storage and dialogs.
+import { MAX_FILE_BYTES } from '../files';
 import type { Host, MidiFailure, MidiFile, MidiPreset, MidiPresets } from '../bridge';
 
 type Msg = Record<string, unknown>;
@@ -17,11 +18,9 @@ export interface PresetTransport {
   activeName(): string;
 }
 
-const MAX_BYTES = 1 << 20;  // §4.6
-
 // Reads a chosen or dropped file; whether it is a controller map is the core's to say.
 export async function readMidiFile(f: File): Promise<ChosenMidiFile> {
-  if (f.size > MAX_BYTES) return { file: f.name, error: 'malformed' };
+  if (f.size > MAX_FILE_BYTES) return { file: f.name, error: 'malformed' };
   try {
     return { file: f.name, text: await f.text() };
   } catch {

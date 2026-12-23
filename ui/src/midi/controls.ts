@@ -1,6 +1,7 @@
 // The panel controls as MIDI targets (SPEC R-M3): the one place that joins the ids of layout.ts with the
 // control keys of the core (core/panel/controls.cpp), as the view and the UI messages use them.
 import { SECTIONS, type Control } from '../layout';
+import type { MapAssignments } from '../store.svelte';
 
 // In the order of BTN (core/panel/panel.h). The TAPE buttons, which follow, are not assignable.
 const BUTTON_KEYS = [
@@ -26,3 +27,10 @@ const byKey = new Map(controls.filter((c) => keyOf(c)).map((c) => [keyOf(c), c])
 
 export const controlKey = (id: string): string => keys.get(id) ?? '';
 export const controlOfKey = (key: string): Control | undefined => byKey.get(key);
+
+// The modes a CC on a control can have (R-M3; core/panel/controls.cpp controlHasMode).
+export type MidiMode = MapAssignments[string]['mode'];
+export function modesOf(c: Control): MidiMode[] {
+  if (c.kind !== 'switch' && c.kind !== 'rotary') return ['value'];
+  return c.id === 'portaMode' ? ['value', 'step', 'onoff'] : ['value', 'step'];
+}

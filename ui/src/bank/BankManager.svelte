@@ -1,6 +1,7 @@
 <script lang="ts">
   // The bank manager overlay (§5.5, F-13).
   import { host, send } from '../bridge';
+  import { shorten } from '../files';
   import { store } from '../store.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -25,12 +26,6 @@
   const presetText = (p: number[]) =>
     v ? `${KEY_MODES[p[0]]} · L ${slotLabel(p[1] - 1)} ${v.names[p[1] - 1]} · U ${slotLabel(p[2] - 1)} ${v.names[p[2] - 1]}` : '';
 
-  // File names longer than 40 characters are shortened in the middle (§5.5).
-  export function shorten(name: string): string {
-    const chars = [...name];
-    if (chars.length <= 40) return name;
-    return chars.slice(0, 20).join('') + '…' + chars.slice(chars.length - 19).join('');
-  }
   export function showNotice(text: string) {
     notice = text;
     clearTimeout(noticeTimer);
@@ -52,11 +47,12 @@
 
   // Loads a file (Load file…, TAPE MEMORY LOAD, or a drop) and reports the result.
   export async function loadFile(file?: File) {
-    if (file) await reportLoad(file.name, (h) => h.loadFile(file));
+    if (file) await reportLoad(file);
     else await openAndLoad();
   }
-  async function reportLoad(name: string, run: (h: any) => Promise<{ status: string; req: number }>) {
-    const r = await run(host() as any);
+  async function reportLoad(file: File) {
+    const name = file.name;
+    const r = await host().loadFile(file);
     if (r.status === 'malformed') showNotice(`Not a VSX-8 file: ${shorten(name)}`);
     else if (r.status === 'unreadable' || r.status === 'busy') showNotice(`Could not read ${shorten(name)}`);
     else pendingReq.set(r.req, (n) => showNotice(n === 1 ? 'Memory is protected.' : `Loaded ${shorten(name)}`));
@@ -66,7 +62,7 @@
     if (typeof h.chooseFile === 'function') {
       const f: File | null = await h.chooseFile();
       if (!f) return null;  // Cancel changes nothing
-      await reportLoad(f.name, (hh) => hh.loadFile(f));
+      await reportLoad(f);
       return f.name;
     }
     // desktop: the native side opens the dialog and reports through a notice

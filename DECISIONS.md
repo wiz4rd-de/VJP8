@@ -715,3 +715,22 @@ The fourth step of the 0.3.0 series (#226, tracking issue #222). The MIDI button
 - **No MIDI input** also covers a browser with Web MIDI but no input connected and enabled. On the desktop the host or the device selector supplies MIDI and the panel cannot tell, so the text never shows there.
 - **The three text buttons** are 80 px wide instead of 90, to fit their box.
 - **Fix found by AC-U5.2:** the box of the MEMORY PROTECT LED reached over the right edge of the PRESET H cap and took clicks there. The LEDs no longer take clicks.
+
+## D-140 The MIDI window (§5.8, §5.2, F-13, R-U3, R-U5, AC-SC4, AC-F13.2)
+
+The fifth step of the 0.3.0 series (#227, tracking issue #222).
+
+- **Three areas.** The active map with Learn, Save, Save as… and Export… stands on top, because these act on it; below are the presets and the active map's assignments. So a button's place says what it acts on.
+- **Two Export… buttons.** A single one would write the stored preset although the player sees its edited version, or the reverse. Their ARIA names are "Export active map…" and "Export preset…".
+- **"(not saved)"** follows the name when no preset has it (deleted, or a project from elsewhere). Save then stores the map under that name without a question, because it replaces nothing.
+- **Save is also disabled when nothing has changed.** The issue disables it only for a factory preset.
+- **Unsaved changes** means that the active map's contents equal no preset. The list is read again before the comparison, because another instance can have changed it. An edited map whose contents some preset has can be loaded over without a question.
+- **Questions stand in the window's bottom line**, not in a second dialog, and disable the rest of the window except Close. Cancel has the focus, so Enter alone never replaces or deletes. Clearing a row and changing a mode do not ask: the preset stays, and Load brings it back.
+- **A refused name asks again** with the reason, and with the text typed for Rename. Import offers "Replace" and "Other name…" and keeps the file, so the file dialog does not open again.
+- **"Imported ‹name›", not "Loaded ‹name›",** because an import does not load (R-M5). The imported preset is chosen, so that Load is the next step.
+- **The MIDI button** opens a window like BANK, so it has no `aria-pressed` outside learn mode. In learn mode it is lit and pressed, because pressing it ends that mode. There is no shortcut for the window; R-U2 stays as it is.
+- **The focus always returns to the MIDI button,** also when a drop or learn mode opened the window. In learn mode the button has the focus, so Enter returns to the window.
+- **A held Enter or Esc acts once** in the window: the focus moves between the panel, the window and a question, and an auto-repeat would press what comes next.
+- **Fix: a file dropped on the desktop window** was lost, because the desktop host had no `loadFile`. Both hosts now share `ui/src/files.ts`, and the core reads the text as on the web. Tested with the stand-in for JUCE in `desktop.spec.ts`; whether each system's web view hands over the dropped file has to be tried on the device.
+- **Fix: a click outside an overlay** gave the focus back and lost it again to the same click.
+- **Dropping a controller map with the bank manager open** commits a rename in progress there, as closing it does (§5.5).

@@ -90,10 +90,10 @@
       {:else if c.kind === 'button' && c.btn !== undefined}
         <PanelButton {c} {onaction} />
       {:else if c.kind === 'button'}
-        <!-- In learn mode MIDI is lit and the others are disabled (R-U5). A held Enter must not toggle MIDI again. -->
+        <!-- In learn mode MIDI is lit and pressed, and the others are disabled (R-U5). A held Enter must not press MIDI again. -->
         <button class="text-button" class:lit={c.id === 'midi' && learn.active} class:disabled={c.id !== 'midi' && learn.active}
           data-root={c.id} style="left:{c.x - c.wide! / 2}px; top:{c.y}px; width:{c.wide}px" data-control={c.id} aria-label={c.aria}
-          aria-pressed={c.id === 'midi' ? learn.active : undefined}
+          aria-pressed={c.id === 'midi' && learn.active ? 'true' : undefined}
           aria-disabled={c.id !== 'midi' && learn.active ? 'true' : undefined}
           onclick={() => onaction(c.id)} onkeydown={(e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }}
           onpointerenter={(e) => tip.show(c.legend, e.clientX, e.clientY)} onpointerleave={() => tip.hide()}>{c.legend}</button>

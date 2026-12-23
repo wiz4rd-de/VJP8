@@ -5,10 +5,10 @@ import { control, start } from './helpers';
 
 const dialog = (page: Page, name: string) => page.getByRole('dialog', { name });
 
-test('§5.5 in a letterboxed window the scrim covers the bands, and a click there closes the overlay', async ({ page }) => {
+test('§5.5 in a letterboxed window the scrim covers the bands, and a click there closes the overlay', async ({ page, browserName }) => {
   await page.setViewportSize({ width: 1519, height: 784 });  // dark bands above and below the canvas
   await start(page);
-  for (const [button, name] of [['bank', 'Bank manager'], ['settings', 'Settings']] as const) {
+  for (const [button, name] of [['bank', 'Bank manager'], ['settings', 'Settings'], ['midi', 'MIDI']] as const) {
     await control(page, button).click();
     await expect(dialog(page, name)).toBeVisible();
     // the band below the panel is darkened by the scrim, like the panel itself
@@ -21,6 +21,7 @@ test('§5.5 in a letterboxed window the scrim covers the bands, and a click ther
     // a click in the band closes the overlay
     await page.mouse.click(760, 775);
     await expect(dialog(page, name)).toBeHidden();
+    if (browserName === 'chromium' || button === 'midi') await expect(control(page, button)).toBeFocused();  // WebKit does not focus a clicked button
   }
   // a click inside the overlay does not close it
   await control(page, 'settings').click();

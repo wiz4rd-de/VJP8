@@ -2,6 +2,7 @@
 // native side receives UI messages as the "vsx8" event and sends the view and notices back as
 // "vsx8View" and "vsx8Notice" events.
 import type { Host } from '../bridge';
+import { loadFile } from '../files';
 import { midiPresets, type ChosenMidiFile } from '../midi/presets';
 import { store } from '../store.svelte';
 
@@ -58,6 +59,7 @@ export function desktopHost(): Host | null {
     send: call,
     onNotice: (cb) => (noticeCb = cb),
     openFile: async () => (await call({ t: 'openFile' })) as unknown as string | null,
+    loadFile: (f) => loadFile(call, f),
     saveExport,
     midiPresets: midiPresets({
       request: call,
