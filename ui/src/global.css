@@ -30,3 +30,13 @@ body.scroll {
 button {
   font-family: inherit;
 }
+/* The dropdowns of the overlays.
+   Drawn by the page on every engine: WebKitGTK ignores a native select's background but keeps its
+   colour (light text on a light box); the list itself is dark (color-scheme, option colours). */
+select { font: inherit; color: var(--legend); border: 1px solid var(--legend-dim); appearance: none; -webkit-appearance: none; color-scheme: dark; border-radius: 0; padding: 1px 24px 1px 4px;
+  /* the arrow: two gradient half-triangles (no image URIs in the bundle, AC-SC3) */
+  background-color: var(--header); background-repeat: no-repeat; background-size: 5px 5px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--legend) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--legend) 50%);
+  background-position: right 12px center, right 7px center; }
+option { background: var(--header); color: var(--legend); }

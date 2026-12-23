@@ -1,6 +1,6 @@
-// Learn mode on the panel (SPEC R-U5): enter() and leave() turn it on and off; while it is on, learnGuard
-// catches every gesture before the controls see it, and the badges and the status line read this module.
-// Which control is armed and what was learned is the core's (R-M4), never a copy.
+// Learn mode on the panel (SPEC R-U5): enter() and leave() turn it on and off, and App.svelte then goes back
+// to the MIDI window. While it is on, learnGuard catches every gesture before the controls see it, and the
+// badges and the status line read this module. Which control is armed and what was learned is the core's (R-M4), never a copy.
 import { untrack } from 'svelte';
 import { NO_MIDI, host, send } from '../bridge';
 import { SECTIONS, type Control } from '../layout';

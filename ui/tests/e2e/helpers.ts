@@ -69,3 +69,31 @@ export async function led(page: Page, i: number): Promise<boolean> {
 export async function protect(page: Page, on: boolean) {
   await api(page).send({ t: 'perf', id: 'memProtect', v: on ? 1 : 0 });
 }
+
+export const midiWindow = (page: Page) => page.getByRole('dialog', { name: 'MIDI' });
+
+// Learn mode, through the MIDI window (R-U5, §5.8).
+export async function enterLearn(page: Page) {
+  await control(page, 'midi').click();
+  await midiWindow(page).getByRole('button', { name: 'Learn' }).click();
+  await expect(midiWindow(page)).toHaveCount(0);
+  await expect(page.locator('[data-badge]')).toHaveCount(95);
+}
+
+export async function dropFiles(page: Page, files: { name: string; text: string }[]) {
+  await page.evaluate((fs) => {
+    const dt = new DataTransfer();
+    for (const f of fs) dt.items.add(new File([f.text], f.name, { type: 'application/json' }));
+    window.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, files);
+}
+
+// Answers the file dialog that `open` brings up; null: Cancel.
+export async function chooseFile(page: Page, open: () => Promise<void>, name: string, text: string | null) {
+  const chooser = page.waitForEvent('filechooser');
+  await open();
+  const fc = await chooser;
+  if (text === null) await fc.setFiles([]);
+  else await fc.setFiles({ name, mimeType: 'application/json', buffer: Buffer.from(text) });
+}

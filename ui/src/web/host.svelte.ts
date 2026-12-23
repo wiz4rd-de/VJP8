@@ -2,6 +2,7 @@
 // on the first gesture, runs the core without audio when the context fails, keeps the state in
 // IndexedDB, and connects Web MIDI.
 import type { Host } from '../bridge';
+import { loadFile } from '../files';
 import { midiPresets, readMidiFile } from '../midi/presets';
 import { store } from '../store.svelte';
 
@@ -240,22 +241,8 @@ export class WebHost implements Host {
     return f.name;
   }
 
-  // Reads a chosen or dropped file and loads it; the result arrives as a notice (F-13).
-  async loadFile(f: File): Promise<{ status: string; req: number }> {
-    const req = Math.floor(Math.random() * 1e9);
-    let text = '';
-    if (f.size > (1 << 20)) {
-      await this.send({ t: 'fileError' });
-      return { status: 'malformed', req };
-    }
-    try {
-      text = await f.text();
-    } catch {
-      await this.send({ t: 'fileError' });
-      return { status: 'unreadable', req };
-    }
-    const r = await this.send({ t: 'loadFile', name: f.name, text, req });
-    return { status: String(r?.status ?? 'malformed'), req };
+  loadFile(f: File) {
+    return loadFile((msg) => this.send(msg), f);
   }
 
   lastExport = '';  // test builds read the requested download name

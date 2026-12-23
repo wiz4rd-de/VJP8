@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { LED } from '../../src/layout';
-import { api, control, display, led, protect, start } from './helpers';
+import { api, chooseFile, control, display, dropFiles, led, protect, start } from './helpers';
 
 const view = (page: Page) => api(page).view();
 const bank = (page: Page) => page.getByRole('dialog', { name: 'Bank manager' });
@@ -19,23 +19,6 @@ function patchFile(name: string, cutoff: number): string {
   const sw = { lfo_wave: 0, mod_dest: 1, pwm_mode: 1, vco1_range: 1, vco1_wave: 1, sync: 0, vco2_mode: 0, vco2_wave: 1,
     vcf_slope: 1, vcf_env_sel: 0, vca_lfo: 0, env1_kf: 0, env1_pol: 0, env2_kf: 0 };
   return JSON.stringify({ vsx8: 2, name, bytes, switches: sw }, null, 2) + '\n';
-}
-
-async function chooseFile(page: Page, open: () => Promise<void>, name: string, text: string | null) {
-  const chooser = page.waitForEvent('filechooser');
-  await open();
-  const fc = await chooser;
-  if (text === null) await fc.setFiles([]);  // Cancel
-  else await fc.setFiles({ name, mimeType: 'application/json', buffer: Buffer.from(text) });
-}
-
-async function dropFiles(page: Page, files: { name: string; text: string }[]) {
-  await page.evaluate((fs) => {
-    const dt = new DataTransfer();
-    for (const f of fs) dt.items.add(new File([f.text], f.name, { type: 'application/json' }));
-    window.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
-    window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
-  }, files);
 }
 
 async function dragRow(page: Page, from: string, to: string) {

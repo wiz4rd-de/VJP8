@@ -7,6 +7,7 @@
   import { KeyboardMap, type KbdAction } from './keyboard';
   import { BTN, CANVAS } from './layout';
   import { learn } from './midi/learn.svelte';
+  import MidiWindow from './midi/MidiWindow.svelte';
   import Panel from './panel/Panel.svelte';
   import { textFocused, tip } from './panel/controls.svelte';
   import Settings from './settings/Settings.svelte';
@@ -17,14 +18,16 @@
   let web: WebHost | null = null;
   let failure = $state<WebFailure>(null);
   let loading = $state(true);
-  let overlay = $state<'bank' | 'settings' | null>(null);
+  type Overlay = 'bank' | 'settings' | 'midi';
+  let overlay = $state<Overlay | null>(null);
   let bank = $state<BankManager | null>(null);
+  let midiWindow = $state<MidiWindow | null>(null);
   let vw = $state(window.innerWidth), vh = $state(window.innerHeight);
   let webState = $state<{ noAudio: boolean; saveFailed: boolean }>({ noAudio: false, saveFailed: false });
   let midiProxy = $state<{ available: boolean; inputs: { id: string; name: string; enabled: boolean }[] } | null>(null);
-  // What to do once the bank manager is there (a drop, TAPE SAVE/LOAD). Reactive, so the effect below
-  // also runs when the bank manager is already open (the overlay itself does not change then).
-  let afterOpen = $state.raw<((b: BankManager) => void) | null>(null);
+  // What to do once the bank manager or the MIDI window is there (a drop, TAPE SAVE/LOAD). Reactive, so the
+  // effect below also runs when it is already open (the overlay itself does not change then).
+  let afterOpen = $state.raw<(() => void) | null>(null);
 
   // Scale (§5.1, §4.5 Zoom): uniform fit, clamped to 50-200 %; on the web a zoom percentage caps it.
   const zoom = $derived(store.view?.settings.zoom ?? 0);
@@ -59,7 +62,7 @@
   let opener: HTMLElement | null = null;
   function tabbables(root: HTMLElement): HTMLElement[] {
     return [...root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]')].filter(
-      (el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0,
+      (el) => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length > 0,
     );
   }
   function cycleFocus(step: 1 | -1) {
@@ -74,18 +77,21 @@
     if (overlay && overlayEl && !overlayEl.contains(document.activeElement)) tabbables(overlayEl)[0]?.focus();
   });
 
-  function openOverlay(o: 'bank' | 'settings', then?: (b: BankManager) => void) {
+  function openOverlay(o: Overlay, then?: () => void) {
     learn.leave();
-    if (!overlay) opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // The MIDI window always returns the focus to its button: learn mode and a drop open it too (§5.8).
+    if (o === 'midi') opener = document.querySelector<HTMLElement>('[data-control="midi"]');
+    else if (!overlay) opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (overlay === 'bank' && o !== 'bank') bank?.commitRename();
     overlay = o;
     tip.hide();
     afterOpen = then ?? null;
   }
   $effect(() => {
-    if (overlay === 'bank' && bank && afterOpen) {
+    if (afterOpen && ((overlay === 'bank' && bank) || (overlay === 'midi' && midiWindow))) {
       const f = afterOpen;
       afterOpen = null;
-      f(bank);
+      f();
     }
   });
   function closeOverlay() {
@@ -96,14 +102,19 @@
     opener = null;
   }
 
-  // Panel actions outside the core: overlays (TAPE MEMORY, BANK, SETTINGS) and learn mode (MIDI).
+  function startLearn() {
+    closeOverlay();
+    learn.enter();
+  }
+
+  // Panel actions outside the core: the overlays. In learn mode the MIDI button goes back to its window (R-U5).
   function onAction(id: string) {
     if (id === 'bank') openOverlay('bank');
     else if (id === 'settings') openOverlay('settings');
-    else if (id === 'midi') learn.active ? learn.leave() : learn.enter();
-    else if (id === 'tapeSave') openOverlay('bank', (b) => void b.exportBank());
+    else if (id === 'midi') openOverlay('midi');
+    else if (id === 'tapeSave') openOverlay('bank', () => void bank?.exportBank());
     else if (id === 'tapeVerify') openOverlay('bank');
-    else if (id === 'tapeLoad') openOverlay('bank', (b) => void b.loadFile());
+    else if (id === 'tapeLoad') openOverlay('bank', () => void bank?.loadFile());
   }
 
   // R-U2 shortcuts (Alt = Option on macOS), matched by position; they never play notes.
@@ -119,12 +130,16 @@
   function keydown(e: KeyboardEvent) {
     if (!store.started) return;
     if (e.key === 'Escape' && overlay) {
-      closeOverlay();
+      // a held Esc does one thing; in the MIDI window it cancels a question first (§5.8)
+      if (!e.repeat && !(overlay === 'midi' && midiWindow?.escape())) closeOverlay();
       e.preventDefault();
       return;
     }
     if (e.key === 'Escape' && learn.active) {
-      if (!e.repeat) learn.escape();
+      if (!e.repeat) {
+        learn.escape();
+        if (!learn.active) openOverlay('midi');
+      }
       e.preventDefault();
       return;
     }
@@ -162,7 +177,8 @@
     if (textFocused()) kbd.releaseAll();  // a text field gaining focus releases all keys
   }
 
-  // A file dropped anywhere on the window: only the first file; the bank manager shows the result.
+  // A file dropped anywhere on the window: only the first file; the bank manager, or for a controller map
+  // the MIDI window, shows the result (F-13).
   function dragover(e: DragEvent) {
     if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
   }
@@ -172,7 +188,8 @@
     if (!f) return;
     e.preventDefault();
     if (!store.started) return;
-    openOverlay('bank', (b) => void b.loadFile(f));
+    if (/\.vsx8midi$/i.test(f.name)) openOverlay('midi', () => void midiWindow?.importMap(f));
+    else openOverlay('bank', () => void bank?.loadFile(f));
   }
 
   onMount(async () => {
@@ -271,11 +288,17 @@
            outside the overlay closes it (§5.5). The overlay sits on the canvas's coordinates. -->
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="scrim" onpointerdown={(e) => { if (!overlayEl?.contains(e.target as Node)) closeOverlay(); }}>
+      <div class="scrim" onmousedown={(e) => {
+        if (overlayEl?.contains(e.target as Node)) return;
+        e.preventDefault();  // the click would take the focus that closing gives back
+        closeOverlay();
+      }}>
         <div class="canvas" style="transform: translate({offX}px, {offY}px) scale({scale})">
           <div class="overlay-pos" bind:this={overlayEl}>
             {#if overlay === 'bank'}
               <BankManager bind:this={bank} onclose={closeOverlay} />
+            {:else if overlay === 'midi'}
+              <MidiWindow bind:this={midiWindow} onclose={closeOverlay} onlearn={startLearn} />
             {:else}
               <Settings onclose={closeOverlay}
                 midi={midiProxy ? { ...midiProxy, set: (id, on) => web?.setMidiInput(id, on) } : null} />

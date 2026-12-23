@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SECTIONS, type Control } from '../../src/layout';
 import { controlKey } from '../../src/midi/controls';
-import { MIDI_MOCK, MIDI_REJECT, api, control, start } from './helpers';
+import { MIDI_MOCK, MIDI_REJECT, api, control, dropFiles, enterLearn, midiWindow, start } from './helpers';
 
 const view = (page: Page) => api(page).view();
 const status = (page: Page) => page.locator('[data-learn-status]');
@@ -14,8 +14,24 @@ const tab = (browserName: string) => (browserName === 'webkit' ? 'Alt+Tab' : 'Ta
 async function learnMode(page: Page, mock = MIDI_MOCK) {
   await page.addInitScript(mock);
   await start(page);
-  await control(page, 'midi').click();
+  await enterLearn(page);
+}
+// Esc with nothing armed: learn mode ends and the MIDI window is back; another Esc closes it.
+async function leaveByEsc(page: Page) {
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-badge]')).toHaveCount(0);
+  await expect(midiWindow(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(midiWindow(page)).toHaveCount(0);
+}
+// Learn mode by keyboard alone: the MIDI button, then Learn, which has the focus.
+async function enterByKey(page: Page) {
+  await control(page, 'midi').focus();
+  await page.keyboard.press('Enter');
+  await expect(midiWindow(page).getByRole('button', { name: 'Learn' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.locator('[data-badge]')).toHaveCount(95);
+  await expect(control(page, 'midi')).toBeFocused();
 }
 async function arm(page: Page, id: string) {
   await control(page, id).click();
@@ -79,9 +95,7 @@ test('AC-U5.1 CC 74 learned by mouse onto a slider, a rotary and a button, and a
 test('AC-U5.1 learning and clearing with the keyboard only', async ({ page, browserName }) => {
   await page.addInitScript(MIDI_MOCK);
   await start(page);
-  await control(page, 'midi').focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('[data-badge]')).toHaveCount(95);
+  await enterByKey(page);
   await control(page, 'mix').focus();
   await page.keyboard.press(tab(browserName));  // Tab still moves the focus: SOURCE MIX, then HPF CUTOFF FREQ
   await expect(control(page, 'hpf')).toBeFocused();
@@ -109,6 +123,7 @@ test('AC-U5.1 learning and clearing with the keyboard only', async ({ page, brow
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-badge]')).toHaveCount(0);
   await expect(status(page)).toHaveText('');
+  await expect(midiWindow(page).getByRole('button', { name: 'Learn' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(status(page)).toHaveText('Choose a control.');
 });
@@ -214,19 +229,19 @@ test('AC-U5.2 Esc in two stages; the MIDI button leaves; a state load ends the l
   await expect.poll(() => armed(page)).toBe('');
   await expect(status(page)).toHaveText('Choose a control.');
   await expect(page.locator('[data-badge]')).toHaveCount(95);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('[data-badge]')).toHaveCount(0);
+  await leaveByEsc(page);
   // the controls work again
   await control(page, 'holdLower').click();
   await expect.poll(async () => (await view(page)).perf.holdLower).toBe(1);
   // the MIDI button leaves with a control armed, and the core stops waiting
-  await control(page, 'midi').click();
+  await enterLearn(page);
   await arm(page, 'mix');
   await control(page, 'midi').click();
   await expect(page.locator('[data-badge]')).toHaveCount(0);
+  await expect(midiWindow(page)).toBeVisible();
   await expect.poll(() => armed(page)).toBe('');
   // the panel follows the core when a loaded map ends the learn (R-M4)
-  await control(page, 'midi').click();
+  await midiWindow(page).getByRole('button', { name: 'Learn' }).click();
   await arm(page, 'mix');
   await page.evaluate(() => (window as any).__vsx8Test.midiPresets.load('VSX-8 classic'));
   await expect(status(page)).toHaveText('Choose a control.');
@@ -236,10 +251,7 @@ test('AC-U5.2 Esc in two stages; the MIDI button leaves; a state load ends the l
 test('AC-U5.2 a drag, a held key and a typed entry in progress end when learn mode starts', async ({ page }) => {
   await page.addInitScript(MIDI_MOCK);
   await start(page);
-  const midiKey = async () => {
-    await control(page, 'midi').focus();
-    await page.keyboard.press('Enter');
-  };
+  const midiKey = () => enterByKey(page);
   // a slider dragged with the mouse while MIDI is pressed from the keyboard
   const p = await centre(page, 'vcfRes');
   await page.mouse.move(p.x, p.y);
@@ -247,14 +259,12 @@ test('AC-U5.2 a drag, a held key and a typed entry in progress end when learn mo
   await page.mouse.move(p.x, p.y - 20, { steps: 4 });
   await expect.poll(async () => (await view(page)).upper.b[11]).toBe(20);
   await midiKey();
-  await expect(page.locator('[data-badge]')).toHaveCount(95);
   await page.mouse.move(p.x, p.y - 60, { steps: 4 });
   await page.mouse.up();  // the click that ends the old drag arms nothing
   await page.waitForTimeout(100);
   expect((await view(page)).upper.b[11]).toBe(20);
   expect(await armed(page)).toBe('');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('[data-badge]')).toHaveCount(0);
+  await leaveByEsc(page);
   // the same after a press in learn mode that was let go beside the control
   await midiKey();
   await page.mouse.move(p.x, p.y);
@@ -263,8 +273,7 @@ test('AC-U5.2 a drag, a held key and a typed entry in progress end when learn mo
   await page.mouse.up();
   await page.waitForTimeout(100);
   expect(await armed(page)).toBe('');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('[data-badge]')).toHaveCount(0);
+  await leaveByEsc(page);
   await page.mouse.move(p.x, p.y);
   await page.mouse.down();
   await page.mouse.move(p.x, p.y - 20, { steps: 4 });
@@ -272,8 +281,7 @@ test('AC-U5.2 a drag, a held key and a typed entry in progress end when learn mo
   await page.mouse.up();
   await page.waitForTimeout(100);
   expect(await armed(page)).toBe('');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('[data-badge]')).toHaveCount(0);
+  await leaveByEsc(page);
   // the lever and the pad let go
   const l = await centre(page, 'lever');
   await page.mouse.move(l.x, l.y);
@@ -283,8 +291,7 @@ test('AC-U5.2 a drag, a held key and a typed entry in progress end when learn mo
   await midiKey();
   await expect.poll(async () => (await view(page)).lever).toBe(0);
   await page.mouse.up();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('[data-badge]')).toHaveCount(0);
+  await leaveByEsc(page);
   const d = await centre(page, 'pad');
   await page.mouse.move(d.x, d.y);
   await page.mouse.down();
@@ -292,7 +299,7 @@ test('AC-U5.2 a drag, a held key and a typed entry in progress end when learn mo
   await midiKey();
   await expect.poll(async () => (await view(page)).pad).toBe(false);
   await page.mouse.up();
-  await page.keyboard.press('Escape');
+  await leaveByEsc(page);
   // a typed entry closes without a value
   await control(page, 'mix').dblclick();
   await expect(page.locator('input.typed')).toBeVisible();
@@ -307,11 +314,8 @@ test('AC-U5.2 without MIDI input the status line says so; a dropped file ends le
   await expect(page.getByRole('tooltip')).toHaveText('VCF CUTOFF FREQ: CC 74');
   await control(page, 'bank').hover();
   await expect(page.getByRole('tooltip')).toHaveText('BANK cannot be assigned');
-  await page.evaluate(() => {
-    const dt = new DataTransfer();
-    dt.items.add(new File(['x'], 'x.vsx8'));
-    window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
-  });
+  await dropFiles(page, [{ name: 'x.vsx8', text: 'x' }]);
   await expect(page.getByRole('dialog', { name: 'Bank manager' })).toBeVisible();
+  await expect(midiWindow(page)).toHaveCount(0);
   await expect(page.locator('[data-badge]')).toHaveCount(0);
 });

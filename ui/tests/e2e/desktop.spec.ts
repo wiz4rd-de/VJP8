@@ -1,7 +1,7 @@
 // The desktop editor's page (SPEC R-S3, §9.4 UI bridge) with a stand-in for the JUCE
 // WebBrowserComponent backend (`window.__JUCE__`), so the bundle runs as it does in the plugin.
 import { expect, test } from '@playwright/test';
-import { start } from './helpers';
+import { dropFiles, start } from './helpers';
 
 // The stand-in: records what the page sends, answers every message, and lets the test emit the
 // native events (`vsx8View`, ...).
@@ -9,7 +9,7 @@ const juceStandIn = () => {
   const listeners: Record<string, ((p: unknown) => void)[]> = {};
   const w = window as any;
   w.__sent = [] as string[];
-  w.__replies = {} as Record<string, unknown>;  // a test's replies by message type (default {})
+  w.__replies = {} as Record<string, unknown>;  // a test's replies by message type, or type:op (default {})
   w.__emitNative = (id: string, payload: string) => (listeners[id] || []).forEach((f) => f(payload));
   // What the native side receives on Linux: JUCE's WebKitGTK backend turns the message's UTF-8
   // bytes into a String through `juce::var (const char*)`, i.e. as Latin-1 characters.
@@ -20,7 +20,7 @@ const juceStandIn = () => {
       emitEvent: (_id: string, payload: string) => {
         w.__sent.push(linuxTransport(payload));
         const m = JSON.parse(payload);
-        const reply = w.__replies[m.msg?.t] ?? {};
+        const reply = w.__replies[`${m.msg?.t}:${m.msg?.op}`] ?? w.__replies[m.msg?.t] ?? {};
         setTimeout(() => w.__emitNative('vsx8Reply', JSON.stringify({ id: m.id, reply })), 0);
       },
       addEventListener: (id: string, fn: (p: unknown) => void) => {
@@ -107,4 +107,71 @@ test('§5.5 desktop: the export notice names the file chosen in the save dialog'
   await page.evaluate(() => ((window as any).__replies.saveExport = { error: '/nope/qa-bank.vsx8bank' }));
   await bank.getByRole('button', { name: 'Export bank' }).click();
   await expect(bank.getByRole('status')).toHaveText('Could not write /nope/qa-bank.vsx8bank');
+});
+
+test('F-13 desktop: a dropped patch or bank file is sent to the native side and reported', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await desktopPage(page);
+  await page.evaluate(() => ((window as any).__replies.loadFile = { t: 'loadFile', status: 'loaded', req: 0 }));
+  await dropFiles(page, [{ name: 'lead.vsx8', text: '{"é": 1}' }]);
+  const bank = page.getByRole('dialog', { name: 'Bank manager' });
+  await expect(bank).toBeVisible();
+  const loads = () => page.evaluate(() => ((window as any).__sent as string[]).map((s) => JSON.parse(s).msg).filter((m) => m.t === 'loadFile'));
+  await expect.poll(loads).toHaveLength(1);
+  const [sent] = await loads();
+  expect(sent).toMatchObject({ name: 'lead.vsx8', text: '{"é": 1}' });
+  await page.evaluate((req) => (window as any).__emitNative('vsx8Notice', JSON.stringify([{ notice: 2, req }])), sent.req);
+  await expect(bank.getByRole('status')).toHaveText('Loaded lead.vsx8');
+  await page.evaluate(() => ((window as any).__replies.loadFile = { t: 'loadFile', status: 'malformed', req: 0 }));
+  await dropFiles(page, [{ name: 'x.vsx8bank', text: '{}' }]);
+  await expect(bank.getByRole('status')).toHaveText('Not a VSX-8 file: x.vsx8bank');
+  expect(errors).toEqual([]);
+});
+
+test('AC-SC4 desktop: the MIDI window over the native library and dialogs', async ({ page }) => {
+  await desktopPage(page);
+  await page.evaluate(() => {
+    const r = (window as any).__replies;
+    r['midiPresets:list'] = { presets: [{ factory: true, name: 'VSX-8 classic', map: {} }], error: 'storage', detail: '/presets' };
+    r['midiPresets:save'] = { error: 'busy' };
+    r['midiPresets:export'] = { file: 'VSX-8 classic.vsx8midi', text: '{"é":1}' };
+    r.saveExport = { ok: true, name: 'oxygen.vsx8midi' };
+    r.midiOpenFile = { file: 'x.vsx8midi', error: 'malformed' };
+  });
+  await page.locator('[data-control="midi"]').click();
+  const midi = page.getByRole('dialog', { name: 'MIDI' });
+  const status = midi.getByRole('status');
+  await expect(midi.getByText('Could not read /presets')).toBeVisible();  // the factory presets still work
+  await expect(midi.getByRole('button', { name: 'VSX-8 classic' })).toBeVisible();
+  // the export's notice names the file chosen; a failed write names the path; Cancel says nothing
+  await midi.getByRole('button', { name: 'Export active map…' }).click();
+  await expect(status).toHaveText('Exported oxygen.vsx8midi');
+  await page.evaluate(() => ((window as any).__replies.saveExport = { error: '/nope/x.vsx8midi' }));
+  await midi.getByRole('button', { name: 'Export active map…' }).click();
+  await expect(status).toHaveText('Could not write /nope/x.vsx8midi');
+  await page.evaluate(() => ((window as any).__replies.saveExport = { ok: false }));  // cancelled
+  await midi.getByRole('button', { name: 'Export active map…' }).click();
+  await expect.poll(() => page.evaluate(() => ((window as any).__sent as string[]).filter((m) => JSON.parse(m).msg.t === 'saveExport').length)).toBe(3);
+  await page.waitForTimeout(100);
+  await expect(status).toHaveText('Could not write /nope/x.vsx8midi');
+  await midi.getByRole('button', { name: 'Import…' }).click();
+  await expect(status).toHaveText('Not a VSX-8 MIDI map: x.vsx8midi');
+  await page.evaluate(() => ((window as any).__replies.midiOpenFile = { file: 'y.vsx8midi', error: 'unreadable' }));
+  await midi.getByRole('button', { name: 'Import…' }).click();
+  await expect(status).toHaveText('Could not read y.vsx8midi');
+  // another VSX-8 holds the folder
+  await midi.getByRole('button', { name: 'Save as…' }).click();
+  await page.keyboard.type('Mine');
+  await page.keyboard.press('Enter');
+  await expect(status).toHaveText('VSX-8 is busy. Try again.');
+  // a dropped map goes to the library, not to the bank manager
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => ((window as any).__replies['midiPresets:import'] = { name: 'Dropped' }));
+  await dropFiles(page, [{ name: 'D.VSX8MIDI', text: '{"é":2}' }]);
+  await expect(status).toHaveText('Imported “Dropped”');
+  const sent = await page.evaluate(() => ((window as any).__sent as string[]).map((s) => JSON.parse(s).msg));
+  expect(sent.find((m) => m.t === 'saveExport')).toMatchObject({ name: 'VSX-8 classic.vsx8midi', text: '{"é":1}' });
+  expect(sent.find((m) => m.op === 'import')).toMatchObject({ text: '{"é":2}', replace: false });
+  expect(sent.filter((m) => m.t === 'loadFile')).toEqual([]);
 });

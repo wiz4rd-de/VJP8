@@ -1,9 +1,9 @@
-// AC-U3.1: Tab order, visible focus ring, ARIA names (axe-core) on the panel and both overlays.
+// AC-U3.1: Tab order, visible focus ring, ARIA names (axe-core) on the panel and the overlays.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { SECTIONS } from '../../src/layout';
 import { controlKey } from '../../src/midi/controls';
-import { MIDI_MOCK, control, start } from './helpers';
+import { MIDI_MOCK, control, enterLearn, start } from './helpers';
 
 const NAME_RULES = ['aria-input-field-name', 'aria-command-name', 'aria-toggle-field-name', 'aria-meter-name',
   'aria-progressbar-name', 'aria-tooltip-name', 'aria-dialog-name', 'button-name', 'input-button-name', 'label',
@@ -38,11 +38,15 @@ test('AC-U3.1 Tab order, focus ring and names', async ({ page, browserName }) =>
   // axe-core: no missing names on the panel
   const panel = await new AxeBuilder({ page }).withRules(NAME_RULES).analyze();
   expect(panel.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);
-  // both overlays: focus moves in, Tab visits every control once in reading order with the ring and stays
-  // inside (aria-modal), names and contrast; Esc returns the focus to where it was
-  for (const [btn, name, shortcut] of [['bank', 'Bank manager', 'Alt+KeyB'], ['settings', 'Settings', 'Alt+Comma']] as const) {
+});
+
+// the overlays: focus moves in, Tab visits every control once in reading order with the ring and stays
+// inside (aria-modal), names and contrast; Esc returns the focus to where it was
+for (const [btn, name, key] of [['bank', 'Bank manager', 'Alt+KeyB'], ['settings', 'Settings', 'Alt+Comma'], ['midi', 'MIDI', 'Enter']] as const) {
+  test(`AC-U3.1 the overlay ${name}: focus, Tab order, names and contrast`, async ({ page }) => {
+    await start(page);
     await control(page, btn).focus();
-    await page.keyboard.press(shortcut);
+    await page.keyboard.press(key);
     const dialog = page.getByRole('dialog', { name });
     await expect(dialog).toBeVisible();
     // reading order is document order: every enabled, visible, tabbable element of the dialog
@@ -78,14 +82,13 @@ test('AC-U3.1 Tab order, focus ring and names', async ({ page, browserName }) =>
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     expect(await page.evaluate(() => document.activeElement?.getAttribute('data-control'))).toBe(btn);
-  }
-});
+  });
+}
 
 test('AC-U3.1 learn mode: Tab order, focus ring and the description of every control', async ({ page, browserName }) => {
   await page.addInitScript(MIDI_MOCK);
   await start(page);
-  await control(page, 'midi').click();
-  await expect(page.locator('[data-badge]')).toHaveCount(95);
+  await enterLearn(page);
   await tabThroughPanel(page, browserName);
   const map = await page.evaluate(() => (window as any).__vsx8Test.view().midiMap.map);
   let assignable = 0;
@@ -104,8 +107,8 @@ test('AC-U3.1 and R-U5 learn mode: names, descriptions, contrast and the live st
   const status = page.locator('[data-learn-status]');
   await expect(status).toHaveAttribute('aria-live', 'polite');  // there before learn mode, so changes are announced
   await expect(status).toHaveText('');
-  await expect(control(page, 'midi')).toHaveAttribute('aria-pressed', 'false');
-  await control(page, 'midi').click();
+  await expect(control(page, 'midi')).not.toHaveAttribute('aria-pressed');  // it opens a window, like BANK
+  await enterLearn(page);
   await expect(control(page, 'midi')).toHaveAttribute('aria-pressed', 'true');
   await expect(control(page, 'vcfFreq')).toHaveAccessibleName('VCF CUTOFF FREQ');
   await expect(control(page, 'vcfFreq')).toHaveAccessibleDescription('CC 74');

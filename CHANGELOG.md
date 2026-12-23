@@ -8,9 +8,10 @@ Spec v1.11.
 
 ### Added
 
-- **MIDI learn on the panel.** The new **MIDI** button starts learn mode: every control shows its CC. Click a control, or press Enter on it, then move a control on your MIDI device. Delete clears an assignment; Esc or MIDI ends learn mode. Nothing else on the panel reacts meanwhile, but notes still play. (#226, D-139)
+- **MIDI learn on the panel.** Press **MIDI**, then **Learn**: every control shows its CC. Click a control, or press Enter on it, then move a control on your MIDI device. Delete clears an assignment; Esc or MIDI returns to the MIDI window. Nothing else on the panel reacts meanwhile, but notes still play. (#226, D-139)
+- **The MIDI window,** opened by the MIDI button: a list of all assignments, in which you can change a mode or clear a CC, and your map presets with Load, Save, Save as…, Rename, Delete, Import… and Export…. It asks before anything is lost. A `.vsx8midi` file dropped on VSX-8 is imported there. (#227, D-140)
 - **Every panel control can follow a MIDI CC,** 95 in all: sliders, knobs, switches, buttons, the bender and the pad. A CC on a switch can also step through its positions, one per press, and a CC on a button acts like a click. The default assignments are unchanged. (#224, D-137)
-- **CC assignments can be saved as presets,** shared by all instances (web: all tabs) and exchanged as `.vsx8midi` files. The panel does not offer this yet. (#225, D-138)
+- **CC assignments can be saved as presets,** shared by all instances (web: all tabs) and exchanged as `.vsx8midi` files. (#225, D-138)
 
 ### Changed
 
@@ -19,6 +20,8 @@ Spec v1.11.
 
 ### Fixed
 
+- **Desktop: a patch or bank file dropped on the window** did nothing but open the bank manager; it now loads, as on the web page. (#227, D-140)
+- **A click outside an open window of the panel** (bank manager, Settings) closes it and returns the keyboard focus to where it was, as Esc does. (#227, D-140)
 - **PATCH PRESET H** reacts to clicks on the right edge of its button too. (#226, D-139)
 - **A damaged file of very many small values** no longer freezes the web page; it is refused like any other malformed file. (#225, D-138)
 
