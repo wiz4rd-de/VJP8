@@ -672,5 +672,6 @@ The first step of MIDI learn (#223, tracking issue #222). The CC numbers compile
 
 - **Control numbers and keys** (`core/panel/controls.h`) cover all 95 controls of the series from the start, because both are saved by users: 1–38 the patch fields, 39–43 the master controls and MASTER TUNE, 44–57 the performance box in panel order, 58–95 the panel buttons in the order of the `Button` enum. AC-M3.1 pins the table literally. Only the 43 controls that had a CC react to one; the others, and Step mode, follow in step 02 (#224). Until then such an assignment is kept in the state and has no effect.
 - **Modes per control:** a mode is valid only for the controls that have it (Step for switches and rotaries, On/Off for PORTAMENTO MODE), and a state with another one loses that entry.
+- **A damaged map name** in a state is repaired like a patch name (§4.4): a character outside ASCII 0x20–0x7E becomes `?`, trailing spaces go.
 - **Two CCs for one control** in a state: the lower CC stays, the simplest rule that does not depend on anything else.
 - **State version 3** appends the map to the version-2 fields. Versions 1 and 2 load with `VSX-8 classic`, not with the current map: those versions had exactly these assignments. `tests/panel/fixtures/state_v2_0.2.4.bin` was written by the unmodified 0.2.4 through `saveState` and is never regenerated.

@@ -26,7 +26,7 @@ Total: 3722 bytes. Versions 1 and 2 end after offset 3436 with their CRC (3441 b
 
 - Zero length (a new plugin instance): first-run state, no message.
 - Bad magic, bad CRC, truncation, or a version below 1: the blob is discarded, first-run state, display message `rE`. The standalone also renames the file to `state.bad`.
-- Version 3: every field is read; out-of-range values are clamped to their ranges. A map entry becomes unassigned if its CC is reserved (0, 32, 64, 120–127), its control number is unknown, its mode is not one the control has, or a lower CC already has the control.
+- Version 3: every field is read; out-of-range values are clamped to their ranges. A map entry becomes unassigned if its CC is reserved (0, 32, 64, 120–127), its control number is unknown, its mode is not one the control has, or a lower CC already has the control. In the map name, a character outside 0x20–0x7E becomes `?` and trailing spaces are removed.
 - Version 2 (no controller map; written by 0.2.x): read as version 3, with the factory map `VSX-8 classic`, the fixed CC assignments of the versions that wrote it.
 - Version 1 (the fields of version 2): read as version 2, then B6 of the 64 slots and both edit buffers is migrated as for version-1 files (SPEC §4.6): one of the 37 old VCO-2 RANGE snap bytes round(s × 255/36) becomes the new snap byte of the same s (R-E3); other values are kept.
 - A newer version: versions only append fields to the version-1 prefix. The bank, both edit buffers and the performance settings are read from the prefix; the rest (last preset, settings and controller map) keep their current values; no message.

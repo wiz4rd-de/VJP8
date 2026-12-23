@@ -477,8 +477,8 @@ TEST_CASE("AC-D1.2 a version-3 state with a damaged map is repaired", "[state][D
   Rig r(48000.0);
   REQUIRE(r.inst->loadState(blob));
   const Model got = loadedModel(r);
-  CHECK(sameMap(got.midiMap, want));
-  CHECK(got.zoom == m.zoom);
+  m.midiMap = want;
+  CHECK(same(got, m));  // the map repaired, everything else loaded
   CHECK(r.display().find("rE") == std::string::npos);
 }
 
