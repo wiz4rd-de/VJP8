@@ -11,12 +11,17 @@
 
 namespace vsx8 {
 
+// A controller map as the view and the preset list (src/maplibrary.h) show it:
+//   {"name":"VSX-8 classic","map":{"vcf_freq":{"cc":74,"mode":"value"},...}}
+// Only assigned controls are listed, always in the order of their numbers, so two maps have the same
+// assignments exactly when the texts of their "map" objects are equal.
+std::string midiMapJson(const MidiMap& map);
+
 class ViewEncoder {
  public:
   // The controller map and MIDI learn (R-M3, R-M4) in the view; controls and modes by their keys
   // (panel/controls.h: "vcf_freq", "btn_write", ...; "value", "step", "onoff"):
-  //   midiMap    {"name":"VSX-8 classic","map":{"vcf_freq":{"cc":74,"mode":"value"},...}}
-  //              only assigned controls are listed
+  //   midiMap    midiMapJson() of the active map
   //   midiLearn  {"armed":"mix","result":{"n":3,"control":"mix","cc":74,"mode":"value","lost":"vcf_freq"}}
   //              armed: "" when no learn is pending. result: the last completed learn, null before the
   //              first one and after a state load or the editor closing; lost: the control that had the
@@ -36,7 +41,7 @@ struct UiRequest {
   enum Kind {
     None,          // handled: `command` was posted or nothing to do
     Malformed,     // not a message the bridge knows
-    LoadFile,      // `name`, `text`, `requestId`: the wrapper parses it (loadFileText)
+    LoadFile,      // done: `type` is "loaded", "malformed" or "busy", for the wrapper's reply with `requestId`
     ExportBank,    // the wrapper writes the bank (desktop: save dialog; web: download)
     ExportPatch,   // the wrapper writes the panel half's edit buffer
     Wrapper,       // a wrapper-specific message (`type`), e.g. openDevices, openFile, zoom
@@ -50,7 +55,12 @@ struct UiRequest {
 //   {"t":"midiLearn","control":"mix"}               the next CC goes to this control; "" cancels
 //   {"t":"midiClear","control":"mix"}               the control loses its CC
 //   {"t":"midiMode","control":"porta_mode","mode":"step"}  how its CC acts; no effect without a CC
-// An unknown control, or a mode the control does not have, is Malformed.
+//   {"t":"midiMapLoad","text":"<a .vsx8midi file>"}  replaces the active map and its name (R-M5); LoadFile
+//                                                    with "loaded", or "malformed" or "busy" (no effect)
+//   {"t":"midiMapName","name":"My Oxygen"}          names the active map (normalised); its assignments and a
+//                                                    pending learn stay
+// An unknown control, a mode the control does not have, or an empty map name is Malformed. The preset
+// messages ("midiPresets") need storage and go to handleMapRequest (src/maplibrary.h) instead.
 UiRequest handleUiMessage(Instrument& inst, const std::string& json);
 
 // Reads a dropped or chosen file and posts its load (§4.6, F-13). Returns the bank-manager notice

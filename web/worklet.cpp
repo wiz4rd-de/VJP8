@@ -16,6 +16,7 @@
 #include "files/json.h"
 #include "files/names.h"
 #include "src/bridge.h"
+#include "src/maplibrary.h"
 #include "src/snapshot.h"
 #include "vsx8/instrument.h"
 
@@ -86,6 +87,34 @@ void workletStarted(EMSCRIPTEN_WEBAUDIO_T ctx, bool ok, void*) {
   emscripten_create_wasm_audio_worklet_processor_async(ctx, &o, processorCreated, nullptr);
 }
 
+// The presets that the page read from IndexedDB, for one request (R-M5). A request changes at most one
+// entry; the page applies that change to its own array, so entries it does not understand survive.
+class PageMaps : public MapStore {
+ public:
+  explicit PageMaps(const std::string& json) {
+    error = "browser storage";
+    ok_ = parseJson(json, stored_) && stored_.type == JVal::Arr;
+  }
+  bool read(std::vector<StoredMap>& out) override {
+    for (size_t i = 0; ok_ && i < stored_.arr.size(); ++i) out.push_back({std::to_string(i), stored_.arr[i].s});
+    return ok_;
+  }
+  bool write(const std::string& id, const std::string&, const std::string& text) override {
+    edit_ = "{\"at\":" + (id.empty() ? "-1" : id) + ",\"text\":" + jsonQuote(text) + "}";
+    return ok_;
+  }
+  bool remove(const std::string& id) override {
+    edit_ = "{\"at\":" + id + ",\"text\":null}";
+    return ok_;
+  }
+  const std::string& edit() const { return edit_; }
+
+ private:
+  JVal stored_;
+  bool ok_ = false;
+  std::string edit_ = "null";
+};
+
 const char* reply(std::string s) {
   g_reply = std::move(s);
   return g_reply.c_str();
@@ -147,6 +176,17 @@ EMSCRIPTEN_KEEPALIVE const char* vsx8_ui(const char* json) {
     case UiRequest::Malformed: return reply("{\"t\":\"error\"}");
     default: return reply("{}");
   }
+}
+
+// A preset message (src/maplibrary.h). `stored` is the page's array of preset files as JSON, or null when
+// the browser's storage failed. Returns {"reply":...,"edit":null|{"at":index,"text":...}}: the entry to
+// replace (at -1: to add; text null: to remove).
+EMSCRIPTEN_KEEPALIVE const char* vsx8_midi_presets(const char* json, const char* stored) {
+  Snapshot s;
+  g_inst->snapshot(s);
+  PageMaps maps(stored);
+  const std::string r = handleMapRequest(maps, s.model.midiMap, json);
+  return reply("{\"reply\":" + r + ",\"edit\":" + maps.edit() + "}");
 }
 
 // The view for the UI: complete, or the changes since the last call ("" when none).

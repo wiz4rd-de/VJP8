@@ -56,6 +56,8 @@ enum class CmdType : uint8_t {
   LearnCc,      // a: control id (panel/controls.h) that takes the next CC, 0 cancels (R-M4); not panel input
   ClearCc,      // a: control id that loses its CC; not panel input
   CcMode,       // a: control id, b: MidiMode of its CC; no effect without a CC or if the control lacks the mode
+  LoadMap,      // a: payload index (a MidiMap): replaces the active map (R-M5); not panel input
+  NameMap,      // text: the normalised name for the active map; not panel input
 };
 
 struct Command {
@@ -67,7 +69,7 @@ struct Command {
   int32_t b = 0;
   int32_t c = 0;
   uint64_t at = 0;    // absolute sample position: applied at the first control boundary at or after it
-  char text[16] = {};
+  char text[24] = {};
 };
 
 enum class EvType : uint8_t {
@@ -101,6 +103,7 @@ struct StateBlob {
 
 class Core;
 class Engine;
+struct MidiMap;
 struct Snapshot;
 
 class Instrument {
@@ -126,6 +129,7 @@ class Instrument {
   // Bank-manager loads: the parsed file travels in a preallocated payload (false: none free).
   bool postPatchLoad(const Slot& slot, int requestId);
   bool postBankLoad(const Bank& bank, int requestId);
+  bool postMapLoad(const MidiMap& map);
   // First-run default of Computer keyboard play (§4.5: on in the standalone and web, off in the
   // plugin). Call before the first loadState().
   void setKeyboardPlayDefault(bool on);

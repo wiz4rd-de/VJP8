@@ -164,4 +164,60 @@ std::string writeBankFile(const Bank& bank) {
   return o;
 }
 
+const char* const kUnnamedMap = "MIDI map";
+
+bool setMidiMapName(MidiMap& map, const std::string& utf8) {
+  const std::string s = normalizeText(utf8, kMapNameMax);
+  if (s.empty()) return false;
+  std::memset(map.name, 0, sizeof map.name);
+  std::memcpy(map.name, s.data(), s.size());
+  return true;
+}
+
+std::string midiMapExportName(const MidiMap& map) { return exportName(map.name, kUnnamedMap); }
+
+bool readMidiMapFile(const std::string& text, MidiMap& out) {
+  JVal root;
+  if (text.empty() || text.size() > kMaxFileBytes || !parseJson(text, root) || root.type != JVal::Obj) return false;
+  int version;
+  if (!intIn(root.get("vsx8midi"), 1, kMidiMapFileVersion, version)) return false;
+  const JVal* name = root.get("name");
+  const JVal* map = root.get("map");
+  MidiMap m;
+  if (!name || name->type != JVal::Str || !setMidiMapName(m, name->s)) return false;
+  if (!map || map->type != JVal::Arr) return false;
+  for (const JVal& e : map->arr) {
+    if (e.type != JVal::Obj) return false;
+    int cc;
+    const JVal* control = e.get("control");
+    const JVal* mode = e.get("mode");
+    if (!intIn(e.get("cc"), 0, kNumCcs - 1, cc) || isReservedCc(cc) || m.control[cc] != CTL_NONE) return false;
+    if (!control || control->type != JVal::Str || !mode || mode->type != JVal::Str) return false;
+    // whole-string comparison: a key followed by a NUL character is not that key
+    const int c = controlId(control->s.c_str()), md = midiModeId(mode->s.c_str());
+    if (c == CTL_NONE || control->s != controlKey(c) || md < 0 || mode->s != midiModeKey(md)) return false;
+    if (!controlHasMode(c, md) || ccOfControl(m, c) >= 0) return false;
+    m.control[cc] = static_cast<uint8_t>(c);
+    m.mode[cc] = static_cast<uint8_t>(md);
+  }
+  out = m;
+  return true;
+}
+
+std::string writeMidiMapFile(const MidiMap& map) {
+  std::string o = "{\n  \"vsx8midi\": " + std::to_string(kMidiMapFileVersion) + ",\n  \"name\": ";
+  quote(o, map.name[0] ? map.name : kUnnamedMap);
+  o += ",\n  \"map\": [";
+  bool first = true;
+  for (int cc = 0; cc < kNumCcs; ++cc) {
+    if (map.control[cc] == CTL_NONE) continue;
+    o += first ? "\n" : ",\n";
+    first = false;
+    o += "    { \"cc\": " + std::to_string(cc) + ", \"control\": \"" + controlKey(map.control[cc]) +
+         "\", \"mode\": \"" + midiModeKey(map.mode[cc]) + "\" }";
+  }
+  o += first ? "]\n}\n" : "\n  ]\n}\n";
+  return o;
+}
+
 }  // namespace vsx8

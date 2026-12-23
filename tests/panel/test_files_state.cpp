@@ -492,6 +492,11 @@ TEST_CASE("AC-D4.1 malformed files and the reading rules", "[files][D4]") {
   };
   CHECK(bad(""));                                                           // 0 bytes
   CHECK(bad(good + std::string((1u << 20) + 1 - good.size(), ' ')));         // 1 MiB + 1
+  {
+    std::string t = good, zeros = "\"extra\": [0";
+    for (int i = 1; i < 500000; ++i) zeros += ",0";
+    CHECK(bad(t.insert(t.find("\"name\""), zeros + "], ")));  // more values than the web build has memory for
+  }
   CHECK(bad(std::string(good).replace(good.find("\"vsx8\": 2"), 9, "\"vsx8\": 3")));
   CHECK(bad(std::string(good).replace(good.find("\"vsx8\": 2"), 9, "\"vsx8\": 0")));
   {

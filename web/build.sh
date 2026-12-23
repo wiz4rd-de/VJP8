@@ -24,7 +24,7 @@ while IFS= read -r src; do
   fi
   OBJS+=("$obj")
 done < <( (find core/jp core/assign core/panel core/files core/src -name '*.cpp'; echo web/worklet.cpp) | sort)
-EXPORTS=_malloc,_free,_vsx8_init,_vsx8_load_state,_vsx8_save_state,_vsx8_state_size,_vsx8_model_gen,_vsx8_ui,_vsx8_view,_vsx8_events,_vsx8_start_audio,_vsx8_fallback_tick,_vsx8_audio_blocks
+EXPORTS=_malloc,_free,_vsx8_init,_vsx8_load_state,_vsx8_save_state,_vsx8_state_size,_vsx8_model_gen,_vsx8_ui,_vsx8_midi_presets,_vsx8_view,_vsx8_events,_vsx8_start_audio,_vsx8_fallback_tick,_vsx8_audio_blocks
 RUNTIME=ccall,cwrap,UTF8ToString,stringToUTF8,lengthBytesUTF8,HEAPU8,emscriptenRegisterAudioObject,emscriptenGetAudioObject
 em++ -O3 -msimd128 -sAUDIO_WORKLET -sWASM_WORKERS -sENVIRONMENT=web,worker \
   -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createVsx8 -sINITIAL_MEMORY=64MB -sSTACK_SIZE=1MB \

@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "MapFiles.h"
 #include "src/bridge.h"
 
 namespace vsx8plugin {
@@ -27,6 +28,11 @@ class Editor : public juce::AudioProcessorEditor, private juce::Timer {
   // Writes an export to the file chosen in the save dialog; returns the reply for the page:
   // {"ok":true,"name":<the chosen file's name>}, {"error":<path>}, or {"ok":false} for Cancel.
   static juce::String writeExport(const juce::File& chosen, const std::string& content);
+
+  // Reads the controller-map file chosen in the open dialog; returns the reply for the page:
+  // {"file":<its name>,"text":<its canonical text>}, {"file","error":"malformed"|"unreadable"}, or
+  // null for Cancel.
+  static juce::String readMidiMap(const juce::File& chosen);
 
   // Test hook: handles one UI message as the web view would send it, returns the reply JSON.
   juce::String handleForTest(const juce::String& json) { return handle(json); }
@@ -49,6 +55,7 @@ class Editor : public juce::AudioProcessorEditor, private juce::Timer {
   std::unique_ptr<juce::WebBrowserComponent> web_;
   std::unique_ptr<juce::Label> fallback_;
   vsx8::ViewEncoder encoder_;
+  MapFiles mapFiles_;
   bool complete_ = true;
   bool connected_ = false;  // the page has sent `connect`: views may be sent
   bool userResizing_ = false;

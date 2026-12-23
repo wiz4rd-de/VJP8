@@ -2,6 +2,7 @@
 // on the first gesture, runs the core without audio when the context fails, keeps the state in
 // IndexedDB, and connects Web MIDI.
 import type { Host } from '../bridge';
+import { midiPresets, readMidiFile } from '../midi/presets';
 import { store } from '../store.svelte';
 
 declare const __VSX8_TEST__: boolean;
@@ -13,6 +14,7 @@ interface Module {
   _vsx8_state_size(): number;
   _vsx8_model_gen(): number;
   _vsx8_ui(ptr: number): number;
+  _vsx8_midi_presets(ptr: number, stored: number): number;
   _vsx8_view(complete: number): number;
   _vsx8_events(): number;
   _vsx8_start_audio(ctx: number): void;
@@ -220,11 +222,11 @@ export class WebHost implements Host {
   }
 
   // The browser's file picker; resolves with null on Cancel.
-  chooseFile(): Promise<File | null> {
+  chooseFile(accept = '.vsx8,.vsx8bank,.vjp8,.vjp8bank'): Promise<File | null> {  // .vjp8*: from before the rename (D-124)
     return new Promise((resolve) => {
       const input = document.createElement('input');
       input.type = 'file';
-      input.accept = '.vsx8,.vsx8bank,.vjp8,.vjp8bank';  // .vjp8*: files from before the rename (D-124)
+      input.accept = accept;
       input.addEventListener('change', () => resolve(input.files?.[0] ?? null));
       input.addEventListener('cancel', () => resolve(null));
       input.click();
@@ -269,6 +271,66 @@ export class WebHost implements Host {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     return { name };
+  }
+
+  readonly midiPresets = midiPresets({
+    request: (msg) => this.presetRequest(msg),
+    send: (msg) => this.send(msg),
+    chooseFile: async () => {
+      const f = await this.chooseFile('.vsx8midi');
+      return f && readMidiFile(f);
+    },
+    saveExport: (name, text) => this.saveExport(name, text),
+    activeName: () => store.view?.midiMap.name ?? '',
+  });
+
+  // One preset message (core/src/maplibrary.h): the core works on the stored array, which is read, changed
+  // and written in one transaction, so another tab's presets are never lost (R-D5). When the storage
+  // fails, the core answers without it.
+  private async presetRequest(msg: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+    const m = this.m;
+    if (!m) return null;
+    const core = (stored: unknown[] | null) =>
+      JSON.parse(this.withString(JSON.stringify(msg), (p) =>
+        this.withString(JSON.stringify(stored && stored.map((s) => (typeof s === 'string' ? s : ''))), (q) =>
+          this.call(m._vsx8_midi_presets(p, q))))) as {
+        reply: Record<string, unknown>;
+        edit: { at: number; text: string | null } | null;
+      };
+    const mode = ['list', 'get', 'export'].includes(String(msg.op)) ? 'readonly' : 'readwrite';
+    try {
+      let tx: IDBTransaction | null = null;
+      try {
+        tx = this.db?.transaction(STORE, mode) ?? null;
+      } catch {
+        this.db = null;  // the connection was closed under us
+      }
+      if (!tx) {
+        this.db = await this.connect();
+        tx = this.db.transaction(STORE, mode);
+      }
+      return await new Promise((resolve, reject) => {
+        const os = tx.objectStore(STORE);
+        let reply: Record<string, unknown> = {};
+        const read = os.get('midi');
+        read.onsuccess = () => {
+          const v = read.result as unknown;
+          const stored: unknown[] = Array.isArray(v) ? v : v === undefined ? [] : [v];
+          const r = core(stored);
+          reply = r.reply;
+          if (!r.edit) return;
+          const { at, text } = r.edit;
+          if (at < 0) stored.push(text);
+          else if (text === null) stored.splice(at, 1);
+          else stored[at] = text;
+          os.put(stored, 'midi');
+        };
+        tx.oncomplete = () => resolve(reply);
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+      });
+    } catch {
+      return core(null).reply;
+    }
   }
 
   openDevices() {
@@ -455,6 +517,7 @@ export class WebHost implements Host {
       save: () => this.save(),
       view: () => JSON.parse(JSON.stringify(store.view)),
       lastExport: () => this.lastExport,
+      midiPresets: this.midiPresets,
     };
   }
 }

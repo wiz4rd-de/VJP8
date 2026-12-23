@@ -28,7 +28,7 @@ class Parser {
     return true;
   }
   bool value(JVal& v, int depth) {
-    if (depth > 64 || p_ >= t_.size()) return false;
+    if (depth > 64 || ++values_ > kMaxJsonValues || p_ >= t_.size()) return false;
     const char c = t_[p_];
     if (c == '{') return object(v, depth);
     if (c == '[') return array(v, depth);
@@ -219,6 +219,7 @@ class Parser {
 
   const std::string& t_;
   size_t p_ = 0;
+  int values_ = 0;
 };
 
 
