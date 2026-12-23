@@ -150,6 +150,11 @@ test('AC-SC4 desktop: the MIDI window over the native library and dialogs', asyn
   await page.evaluate(() => ((window as any).__replies.saveExport = { error: '/nope/x.vsx8midi' }));
   await midi.getByRole('button', { name: 'Export active map…' }).click();
   await expect(status).toHaveText('Could not write /nope/x.vsx8midi');
+  await page.evaluate(() => ((window as any).__replies.saveExport = { ok: false }));  // cancelled
+  await midi.getByRole('button', { name: 'Export active map…' }).click();
+  await expect.poll(() => page.evaluate(() => ((window as any).__sent as string[]).filter((m) => JSON.parse(m).msg.t === 'saveExport').length)).toBe(3);
+  await page.waitForTimeout(100);
+  await expect(status).toHaveText('Could not write /nope/x.vsx8midi');
   await midi.getByRole('button', { name: 'Import…' }).click();
   await expect(status).toHaveText('Not a VSX-8 MIDI map: x.vsx8midi');
   await page.evaluate(() => ((window as any).__replies.midiOpenFile = { file: 'y.vsx8midi', error: 'unreadable' }));

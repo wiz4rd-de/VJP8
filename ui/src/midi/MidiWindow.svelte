@@ -109,6 +109,11 @@
     e.preventDefault();  // or it would press the button that gets the focus back
     if (!e.repeat && !e.isComposing) settle(draft);
   }
+  // The second click of a double-click presses nothing: the first may have brought up a question, or moved
+  // another row, under the pointer. A double-click on a preset is an event of its own.
+  function oneClick(e: MouseEvent) {
+    if (e.detail > 1 && (e.target as Element).closest('button')) e.stopPropagation();
+  }
   function takeFocus(node: HTMLElement) {
     node.focus();
     if (node instanceof HTMLInputElement) node.select();
@@ -224,7 +229,7 @@
 </script>
 
 <!-- A held Enter presses nothing: it may have moved here from the button that opened the window or a question. -->
-<div class="overlay" role="dialog" aria-label="MIDI" aria-modal="true" tabindex="-1" bind:this={root}
+<div class="overlay" role="dialog" aria-label="MIDI" aria-modal="true" tabindex="-1" bind:this={root} onclickcapture={oneClick}
   onkeydown={(e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); }}>
   <h2>MIDI</h2>
   <fieldset class="work" disabled={!!prompt} aria-label="Controller map">
@@ -320,7 +325,7 @@
   .preset { grid-template-columns: 1fr 50px 44px; }
   .preset.chosen { background: #3a3530; }
   .assignment { grid-template-columns: 1fr 50px 90px 56px; }
-  .name, .pick { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name, .pick { min-width: 0; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
   .mark { font-size: 13px; }
   .mode { padding-left: 5px; }
   .note { padding: 8px; overflow-wrap: anywhere; }
@@ -334,5 +339,6 @@
   .prompt input { width: 210px; user-select: text; -webkit-user-select: text; }
   .notice { flex: 1; min-width: 0; max-height: 44px; overflow: hidden; overflow-wrap: anywhere; }
   .prompt ~ .notice { display: none; }
+  .question, .notice { white-space: pre-wrap; }  /* names may differ only in spaces */
   .question { min-width: 0; overflow-wrap: anywhere; }
 </style>

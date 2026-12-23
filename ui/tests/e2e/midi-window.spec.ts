@@ -66,7 +66,7 @@ test('AC-SC4 save, save as and load, with the questions', async ({ page }) => {
   await win(page).locator('.prompt').getByRole('button', { name: 'Save' }).click();
   await expect(notice(page)).toHaveText('Saved “My Oxygen”');
   await expect(activeMap(page)).toHaveText('Active map: My Oxygen');
-  expect(await listed(page)).toEqual(['VSX-8 classic|factory', 'My Oxygen|active']);
+  await expect.poll(() => listed(page)).toEqual(['VSX-8 classic|factory', 'My Oxygen|active']);
   await expect(button(page, 'Save')).toBeDisabled();  // nothing to save
   // nothing would be lost: loading does not ask
   await press(page, 'VSX-8 classic');
@@ -89,13 +89,54 @@ test('AC-SC4 save, save as and load, with the questions', async ({ page }) => {
   await saveAs(page, 'my oxygen');
   await expect(question(page)).toHaveText('Replace the preset “My Oxygen” with the active map?');
   await press(page, 'Cancel');
-  expect(await listed(page)).toEqual(['VSX-8 classic|factory', 'My Oxygen|active']);
+  await expect.poll(() => listed(page)).toEqual(['VSX-8 classic|factory', 'My Oxygen|active']);
   // a confirmed Load drops the changes
   await clear(page, 'hpf');
   await press(page, 'Load');
   await win(page).locator('.prompt').getByRole('button', { name: 'Load' }).click();
   await expect(notice(page)).toHaveText('Loaded “My Oxygen”');
   await expect(row(page, 'hpf')).toHaveCount(1);
+});
+
+test('AC-SC4 a double-click answers no question and clears one row; names keep their spaces', async ({ page }) => {
+  await openWindow(page);
+  const twice = async (b: ReturnType<typeof button>) => {
+    const p = (await b.boundingBox())!;
+    await page.mouse.move(p.x + p.width / 2, p.y + p.height / 2);
+    for (const clickCount of [1, 2]) {
+      await page.mouse.down({ clickCount });
+      await page.mouse.up({ clickCount });
+      await page.waitForTimeout(150);
+    }
+  };
+  const inPrompt = (name: string) => win(page).locator('.prompt').getByRole('button', { name });
+  const name = 'Oxygen 49 P01 studio';  // its question puts Replace where Save was
+  await saveAs(page, name);
+  await expect(notice(page)).toHaveText(`Saved “${name}”`);
+  const rows = win(page).locator('[data-assignment]');
+  const count = await rows.count();
+  await twice(button(page, 'Clear BALANCE'));
+  await expect(rows).toHaveCount(count - 1);
+  await press(page, 'Save as…');
+  await win(page).getByRole('textbox').fill(name);
+  const save = (await inPrompt('Save').boundingBox())!;
+  await twice(inPrompt('Save'));
+  await expect(question(page)).toHaveText(`Replace the preset “${name}” with the active map?`);
+  const replace = (await inPrompt('Replace').boundingBox())!;
+  const x = save.x + save.width / 2;
+  expect(x > replace.x && x < replace.x + replace.width).toBe(true);  // the second click did land on it
+  expect((await stored(page, name)).balance).toBeDefined();
+  await press(page, 'Cancel');
+  for (const n of ['A B', 'A  B']) await library(page, 'save', n);
+  await press(page, 'Load');  // reads the list again
+  const width = async (n: string) =>
+    win(page).locator('.pick').evaluateAll((els, t) => {
+      const r = document.createRange();
+      r.selectNodeContents(els.find((e) => e.textContent === t)!);
+      return r.getBoundingClientRect().width;
+    }, n);
+  await expect.poll(async () => (await listed(page)).length).toBe(4);
+  expect(await width('A  B')).toBeGreaterThan(await width('A B'));
 });
 
 test('AC-SC4 rename and delete; a map whose preset is gone', async ({ page }) => {
@@ -121,7 +162,7 @@ test('AC-SC4 rename and delete; a map whose preset is gone', async ({ page }) =>
   await page.keyboard.press('Enter');
   await expect(notice(page)).toHaveText('Renamed “Stage” to “<b>Live</b> ?”');
   await expect(activeMap(page)).toHaveText('Active map: <b>Live</b> ?');
-  expect(await listed(page)).toEqual(['VSX-8 classic|factory', '<b>Live</b> ?|active', 'Other']);
+  await expect.poll(() => listed(page)).toEqual(['VSX-8 classic|factory', '<b>Live</b> ?|active', 'Other']);
   // delete the active map's preset: the map stays
   await clear(page, 'vcf_freq');
   await cancelled(page, 'Delete', 'Delete the preset “<b>Live</b> ?”? The active map stays.');
@@ -129,19 +170,33 @@ test('AC-SC4 rename and delete; a map whose preset is gone', async ({ page }) =>
   await win(page).locator('.prompt').getByRole('button', { name: 'Delete' }).click();
   await expect(notice(page)).toHaveText('Deleted “<b>Live</b> ?”');
   await expect(activeMap(page)).toHaveText('Active map: <b>Live</b> ? (not saved)');
-  expect(await listed(page)).toEqual(['VSX-8 classic|factory', 'Other']);
+  await expect.poll(() => listed(page)).toEqual(['VSX-8 classic|factory', 'Other']);
   await expect(row(page, 'vcf_freq')).toHaveCount(0);
   // it counts as unsaved, and Save stores it again without a question
   await cancelled(page, 'Load', 'Load “VSX-8 classic”? The active map has unsaved changes.');
   await press(page, 'Save');
   await expect(notice(page)).toHaveText('Saved “<b>Live</b> ?”');
   await expect(activeMap(page)).toHaveText('Active map: <b>Live</b> ?');
+  // delete a preset that is not the active map's: the active map and its name stay
+  await library(page, 'save', '<b>Live</b> ?', true);
+  const active = await mapOf(page);
+  await press(page, 'Other');
+  await cancelled(page, 'Delete', 'Delete the preset “Other”?');
+  await press(page, 'Delete');
+  await win(page).locator('.prompt').getByRole('button', { name: 'Delete' }).click();
+  await expect(notice(page)).toHaveText('Deleted “Other”');
+  await expect.poll(() => listed(page)).toEqual(['VSX-8 classic|factory', '<b>Live</b> ?|active']);
+  expect(await mapOf(page)).toEqual(active);
+  await expect(activeMap(page)).toHaveText('Active map: <b>Live</b> ?');
   // a preset that another tab deleted meanwhile
+  await library(page, 'import', { file: 'x', text: file('Other') });
+  await press(page, 'Rename');  // any operation reads the list again
+  await page.keyboard.press('Enter');
   await press(page, 'Other');
   await library(page, 'delete', 'Other');
   await press(page, 'Load');
   await expect(notice(page)).toHaveText('“Other” is no longer there.');
-  expect(await listed(page)).toEqual(['VSX-8 classic|factory', '<b>Live</b> ?|active']);
+  await expect.poll(() => listed(page)).toEqual(['VSX-8 classic|factory', '<b>Live</b> ?|active']);
 });
 
 test('AC-SC4 change a mode and clear rows, down to the empty map', async ({ page }) => {
@@ -182,7 +237,11 @@ test('AC-SC4 import and export', async ({ page }) => {
   await pick('ox.vsx8midi', file('Oxygen'));
   await expect(notice(page)).toHaveText('Imported “Oxygen”');
   expect(await mapOf(page)).toEqual(active);  // the active map stays
+  const before = [await mapOf(page), await library(page, 'list')];
   await pick('', null);  // Cancel changes nothing
+  await page.waitForTimeout(100);
+  expect([await mapOf(page), await library(page, 'list')]).toEqual(before);
+  await expect(question(page)).toHaveCount(0);
   await pick(`${'long'.repeat(12)}.vsx8midi`, '{"vsx8": 2}');
   await expect(notice(page)).toHaveText(`Not a VSX-8 MIDI map: ${'long'.repeat(5)}…nglonglong.vsx8midi`);
   // a name in use: Cancel, another name, Replace; the file dialog does not open again
@@ -190,7 +249,7 @@ test('AC-SC4 import and export', async ({ page }) => {
   await pick('ox.vsx8midi', other);
   await expect(question(page)).toHaveText('There is already a preset “Oxygen”.');
   await press(page, 'Cancel');
-  expect(await listed(page)).toEqual(['VSX-8 classic|factory|active', 'Oxygen']);
+  await expect.poll(() => listed(page)).toEqual(['VSX-8 classic|factory|active', 'Oxygen']);
   expect(Object.keys(await stored(page, 'Oxygen'))).toEqual(['env1_a']);
   await pick('ox.vsx8midi', other);
   await press(page, 'Other name…');
@@ -209,7 +268,7 @@ test('AC-SC4 import and export', async ({ page }) => {
   await expect(question(page)).toHaveText('There is already a preset “Second”.');
   await press(page, 'Replace');
   await expect(notice(page)).toHaveText('Imported “second”');
-  expect(await listed(page)).toEqual(['VSX-8 classic|factory|active', 'OXYGEN', 'second']);
+  await expect.poll(() => listed(page)).toEqual(['VSX-8 classic|factory|active', 'OXYGEN', 'second']);
   // Export: the chosen preset, or the active map with its unsaved changes
   const exported = async (name: string) => {
     const download = page.waitForEvent('download');
@@ -249,6 +308,9 @@ test('AC-SC4 all 95 controls and long names stay inside the window', async ({ pa
   await control(page, 'midi').click();
   await expect(win(page).locator('[data-assignment]')).toHaveCount(95);
   expect(await win(page).locator('[data-assignment]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.assignment))).toEqual(keys);
+  // a mode choice for the switches and rotaries only
+  const choice = SECTIONS.flatMap((s) => s.controls).filter((c) => ['switch', 'rotary'].includes(c.kind)).map((c) => controlKey(c.id));
+  expect(await win(page).locator('[data-assignment]:has(select)').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.assignment))).toEqual(choice);
   await expect(button(page, long)).toBeInViewport();  // the active preset is in sight
   await clear(page, 'volume');
   await press(page, 'Rename');
@@ -355,7 +417,7 @@ test('AC-F13.2 a dropped controller map opens the MIDI window; other files the b
   const before = await mapOf(page);
   await dropFiles(page, [{ name: 'a.vsx8midi', text: file('A') }, { name: 'b.vsx8midi', text: file('B') }]);
   await expect(notice(page)).toHaveText('Imported “A”');
-  expect(await listed(page)).toEqual(['VSX-8 classic|factory|active', 'A']);  // only the first file; not loaded
+  await expect.poll(() => listed(page)).toEqual(['VSX-8 classic|factory|active', 'A']);  // only the first file; not loaded
   expect(await mapOf(page)).toEqual(before);
   // into the open window, with a question pending: the question is cancelled
   await press(page, 'Delete');
@@ -366,6 +428,11 @@ test('AC-F13.2 a dropped controller map opens the MIDI window; other files the b
   await expect(question(page)).toHaveText('There is already a preset “C”.');
   // patch and bank files go to the bank manager, also from here
   for (const name of ['x.vsx8', 'x.vsx8bank']) {
+    if (name === 'x.vsx8bank') {
+      await page.keyboard.press('Escape');
+      await control(page, 'midi').click();
+      await expect(win(page)).toBeVisible();
+    }
     await dropFiles(page, [{ name, text: 'x' }]);
     await expect(bank.getByRole('status')).toHaveText(`Not a VSX-8 file: ${name}`);
     await expect(win(page)).toHaveCount(0);
