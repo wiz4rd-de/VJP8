@@ -1,6 +1,6 @@
 # VSX-8 — Product Spec
 
-Dec 22, 2026 · Marco Funk · v1.10
+Dec 23, 2026 · Marco Funk · v1.11
 
 This is the single source of truth for building VSX-8. Sections 1–13 and 15 are decided. §14 lists what is deliberately left to the implementer. Anything this spec does not cover is handled by the rule in KICKOFF.md: choose the simplest behaviour consistent with the overview, glossary and existing rules — the one that adds no new state, setting or UI — record it in `DECISIONS.md`, and continue.
 
@@ -58,6 +58,8 @@ The engine is built "exact where Roland is exact, parametric where the record is
 
 **v1.10 (Dec 22, 2026).** SOURCE MIX follows the original's VCO LEVEL shaper (`docs/source-mix-review-2026-12-21.md`, tracking issue #212): R-E6 drives the two level stages with the shaper's voltages instead of m and 1 − m, so both VCOs are at 0.68 at the centre, and AC-E6.2 pins the shaper. The firmware's dead zone on the VCO-2 FINE TUNE pot is recorded and not modelled (§4.1).
 
+**v1.11 (Dec 23, 2026).** MIDI CC assignments become data (0.3.0 series, tracking issue #222): the active controller map (R-M3) is part of the state, and the fixed CC table of R-M1 becomes the factory map `VSX-8 classic`. MIDI learn is no longer out of scope (§12). The state goes to version 3 (§4.7); older states load with `VSX-8 classic`, so every CC acts as before. Files and host parameters are unchanged. Step mode and the remaining controls follow in later steps of the same series.
+
 Sources are listed in §15.5.
 
 ## 1. Overview
@@ -98,6 +100,7 @@ Every term below is used with exactly this meaning in the rest of the spec.
 | **Panel half** | The half selected by the panel mode. |
 | **Performance setting** | A value that is not part of a patch or patch preset (§4.3). |
 | **Setting** | An option of §4.5. |
+| **Controller map** | The assignment of MIDI CC numbers to panel controls (R-M3). One map is active. |
 | **Key number (Kn)** | Incoming note − 36, plus the arpeggio's octave transposition. Kn 0 is the lowest key of the 61-key keyboard at 1 V; Kn 24 is middle C at 3 V. |
 | **Key down / key up** | A note is *down* from its note-on to its note-off. |
 | **Stale key** | A key that was down when F-8, F-11 or CC123 cleared its pool. Until its note-off it is in no pool or list, does not count as down, and never sounds; its note-off is ignored (F-8). |
@@ -229,6 +232,8 @@ Performance settings are saved in state. Recalling a patch preset changes the ke
 
 The Settings overlay shows these plus the split point, MIDI receive channel, omni and memory protect.
 
+**Controller map.** The active controller map (R-M3) is saved in state; its default is the factory map `VSX-8 classic`. It is not shown in the Settings overlay.
+
 **Zoom.** Desktop (plugin and standalone): a percentage sets the window size (percentage × 1820 × 650); Fit opens the window at 100 % if that fits the screen, otherwise at the largest 10 % step that fits; resizing the window afterwards sets the scale directly and selects Fit. The desktop window reopens at its last size. Web: a percentage caps the scale and the canvas fits the viewport up to that cap; Fit fits the viewport. Choosing a percentage leaves Fit; choosing Fit returns to it.
 
 ### 4.6 Files
@@ -246,9 +251,9 @@ Files with `"vsx8": 1` are read, and each B6 equal to one of the 37 old snap byt
 
 ### 4.7 State
 
-State contains the bank, both edit buffers with their names, current slots and EDITED and Manual flags, the last recalled patch preset (or none), the performance settings (§4.3) and the §4.5 settings marked "state". Panel transients (display messages, WRITE armed, split learn, a pending first digit, held notes, Hold-sustained notes, the arpeggio note list) are not saved.
+State contains the bank, both edit buffers with their names, current slots and EDITED and Manual flags, the last recalled patch preset (or none), the performance settings (§4.3), the §4.5 settings marked "state" and the active controller map with its name (R-M3). Panel transients (display messages, WRITE armed, split learn, a pending first digit, held notes, Hold-sustained notes, the arpeggio note list) are not saved.
 
-The blob begins with the magic `"VSX8"` (`"VJP8"` is also read, from blobs written before the rename) and a u16 version (2), and ends with a CRC32 (IEEE 802.3) of everything before it. The field layout is latitude (§14) and documented in `docs/STATE.md`. The version-1 fields form a prefix that later versions only append to; version 2 has the same fields, and a version-1 blob is read with the B6 migration of §4.6 (bank and both edit buffers). Newer version: load bank, buffers and performance settings, ignore the rest, no message. Bad magic, CRC, truncation or unknown older version: discard, first-run state, display message `rE`. Zero-length blob (a new plugin instance): first-run state, no message.
+The blob begins with the magic `"VSX8"` (`"VJP8"` is also read, from blobs written before the rename) and a u16 version (3), and ends with a CRC32 (IEEE 802.3) of everything before it. The field layout is latitude (§14) and documented in `docs/STATE.md`. The version-1 fields form a prefix that later versions only append to; version 2 has the same fields, and a version-1 blob is read with the B6 migration of §4.6 (bank and both edit buffers); version 3 appends the controller map. A version-1 or version-2 blob loads with the factory map `VSX-8 classic`. A map entry that breaks a rule of R-M3 is read as unassigned: an unknown control id, a reserved CC, a mode the control does not have, or a control that a lower CC already has. Newer version: load bank, buffers and performance settings, ignore the rest (settings and controller map stay as they are), no message. Bad magic, CRC, truncation or unknown older version: discard, first-run state, display message `rE`. Zero-length blob (a new plugin instance): first-run state, no message.
 
 ### 4.8 Host parameters (plugin)
 
@@ -633,7 +638,7 @@ fc = 36.80 · 2^( 8.966·F/255 + 6.0·g(E/255)·esel + 3.0·g(L/255)·lfo·g_del
 **R-E12 Bender and pad.**
 
 - **Lever:** −1…+1. MIDI pitch bend v = 0…16383 → `clamp((v − 8192)/8191, −1, 1)`.
-- **Pad gain g_pad:** the pad is held while any of its sources holds it: the mouse or Enter (§5.2), key 3, or a last received CC1 value ≥ 64. While it is held, `g_pad = 1 − e^(−t/τ)`, with t the time since the first source pressed and `τ = (3.3 kΩ + 500 kΩ × A(rise/255)) × 2.2 µF`, `A(x) = (32.11^x − 1)/31.11` (SCH: the pad switch charges 2.2 µF through 3.3 kΩ and the 500 kΩ audio-taper rise-time pot, and that voltage sets the gain of the pad's VCAs; the taper, 15 % at the centre, is D). τ runs from 7.3 ms at rise 0 to 1.11 s at rise 255, so the gain reaches 95 % after 22 ms to 3.3 s. It is 0 once the last source has released. The pad path uses each half's own LFO at full level.
+- **Pad gain g_pad:** the pad is held while any of its sources holds it: the mouse or Enter (§5.2), key 3, or a last received value ≥ 64 of the CC assigned to it (R-M3; CC1 in `VSX-8 classic`). While it is held, `g_pad = 1 − e^(−t/τ)`, with t the time since the first source pressed and `τ = (3.3 kΩ + 500 kΩ × A(rise/255)) × 2.2 µF`, `A(x) = (32.11^x − 1)/31.11` (SCH: the pad switch charges 2.2 µF through 3.3 kΩ and the 500 kΩ audio-taper rise-time pot, and that voltage sets the gain of the pad's VCAs; the taper, 15 % at the centre, is D). τ runs from 7.3 ms at rise 0 to 1.11 s at rise 255, so the gain reaches 95 % after 22 ms to 3.3 s. It is 0 once the last source has released. The pad path uses each half's own LFO at full level.
 
 **R-E13 Output stage.** `U` = sum of voices 1–4, `L` = sum of voices 5–8. Balance gains from the balance value v: in SPLIT and DUAL `gL = min(1, (255 − v)/127)`, `gU = min(1, v/128)`; in WHOLE both are 1 (OM: inoperative in WHOLE). Routing MIX: left = right = `0.210 × (gU·U + gL·L)`. Routing SPLIT: left = `0.210 × gL·L`, right = `0.210 × gU·U` (the hardware's separate Upper and Lower outputs). Then the master volume gain (§4.3) and a hard clip to ±1.0. A mono host bus gets (left + right)/2. Eight in-phase voices at full level reach −6 dBFS; master volume is the remedy for clipping.
 
@@ -723,34 +728,68 @@ Pitch changes always pass through the portamento lag (R-E3). Stale keys (F-8) ta
 
 ### 7.3 MIDI
 
-**R-M1 Receive.** Channel messages are accepted on the receive channel, or any channel while omni is on, in every build. Patch control changes write the panel half's edit buffer; byte fields are set to `round(v × 255/127)`, switch fields with n positions to `min(n − 1, v × n div 128)`. Messages not listed are ignored. VSX-8 transmits nothing.
+**R-M1 Receive.** Channel messages are accepted on the receive channel, or any channel while omni is on, in every build. The fixed messages are listed here; every other CC acts through the active controller map (R-M3). Messages neither listed nor assigned are ignored. VSX-8 transmits nothing.
 
 | Message | Behaviour |
 | --- | --- |
 | Note on/off | Velocity ignored (hardware); with Velocity → VCA on, R-E9. Velocity 0 = off. Notes 24–127. |
 | Pitch bend | lever (R-E12) |
-| CC1 | ≥ 64: pad held; < 64 released (R-E12) |
-| CC5, CC65 | Portamento time; portamento mode ON (≥ 64) or OFF (< 64) |
-| CC7, CC8 | Master volume, balance |
 | CC64 | Hold pedal (F-10): ≥ 64 down, < 64 up |
-| CC3, 9, 12 | LFO rate, delay, waveform |
-| CC13, 14, 15 | VCO LFO mod, VCO ENV mod, frequency mod destination |
-| CC16, 17 | Pulse width mod, PWM mode |
-| CC18, 19, 20 | Cross mod, VCO-1 range, VCO-1 waveform |
-| CC21, 22, 23, 24, 25 | Sync, VCO-2 mode, VCO-2 range, VCO-2 fine tune, VCO-2 waveform |
-| CC26, 27 | Source mix, HPF cutoff |
-| CC74, 71, 28, 29, 30, 31, 70 | VCF cutoff, resonance, slope, ENV mod, envelope select, LFO mod, key follow |
-| CC78, 79 | VCA level, VCA LFO mod |
-| CC102, 103, 104, 105, 106, 107 | ENV-1 A, D, S, R, key follow, polarity |
-| CC73, 75, 76, 72, 77 | ENV-2 A, D, S, R, key follow |
 | CC120 | All sound off: as CC123, and both envelopes of every voice are set to 0 at once |
 | CC123 | All notes off: all gates off; keys that are down become stale (F-8); Hold-sustained notes, the UNISON and SOLO lists and the arpeggio note list are cleared; both hold-pedal sources count as up, without the side effect of F-10. The HOLD settings and the arpeggio mode are kept. |
 | Program change | F-14 |
 | F8 / FA | Clock and start drive the arpeggio in EXT (R-A4); FB, FC have no effect |
 
+**Factory map `VSX-8 classic`.** It is active at first run. All modes are Value, except On/Off for CC65.
+
+| CC | Control |
+| --- | --- |
+| 1 | Pad |
+| 5, 65 | Portamento time, portamento mode |
+| 7, 8 | Master volume, balance |
+| 3, 9, 12 | LFO rate, delay, waveform |
+| 13, 14, 15 | VCO LFO mod, VCO ENV mod, frequency mod destination |
+| 16, 17 | Pulse width mod, PWM mode |
+| 18, 19, 20 | Cross mod, VCO-1 range, VCO-1 waveform |
+| 21, 22, 23, 24, 25 | Sync, VCO-2 mode, VCO-2 range, VCO-2 fine tune, VCO-2 waveform |
+| 26, 27 | Source mix, HPF cutoff |
+| 74, 71, 28, 29, 30, 31, 70 | VCF cutoff, resonance, slope, ENV mod, envelope select, LFO mod, key follow |
+| 78, 79 | VCA level, VCA LFO mod |
+| 102, 103, 104, 105, 106, 107 | ENV-1 A, D, S, R, key follow, polarity |
+| 73, 75, 76, 72, 77 | ENV-2 A, D, S, R, key follow |
+
 A CC that changes a patch field is an external change (R-S2). Changing the receive channel or omni, or a MIDI input disappearing, acts as CC123. The CC numbers are VSX-8's own (the hardware has no MIDI).
 
 **R-M2 Stream robustness.** Running status is supported. System-exclusive messages are skipped whole, of any length and across `midi()` calls; realtime bytes (0xF8–0xFF) inside them are acted on.
+
+**R-M3 Controller map.** A controller map has a name of up to 24 characters (ASCII 0x20–0x7E, no trailing spaces) and assigns CC numbers to controls. A CC has at most one control, and a control has at most one CC. Each assignment has a mode. One map is active; it is saved in state (§4.7).
+
+- **Scope.** The map applies to every CC that R-M1 accepts by receive channel and omni. An assigned patch field is written in the panel half's edit buffer; the performance controls act as in §4.3.
+- **Reserved CCs.** CC 0, 32, 64 and 120–127 are never assigned.
+- **Modes**, with v the received value:
+
+| Mode | Id | Controls | Effect |
+| --- | --- | --- | --- |
+| Value | 0 | all | Slider or knob: the byte `round(v × 255/127)`. Switch or rotary with n positions: position `min(n − 1, v × n div 128)`. Pad: held for v ≥ 64, released for v < 64 (R-E12). |
+| Step | 1 | switches and rotaries | None yet (a later step of the 0.3.0 series) |
+| On/Off | 2 | portamento mode | ON for v ≥ 64, OFF for v < 64 |
+
+- **Controls.** The 95 assignable controls have a number and a key. Both are saved by users and never change: a control is never renumbered or renamed, a number is never reused, and a new control takes the next free number. 0 means unassigned.
+
+| Numbers | Keys, in the order of the numbers |
+| --- | --- |
+| 1–24 | the bytes B0–B23 (§4.1), keyed by the suffixes of §4.8: `lfo_rate` … `env2_r` |
+| 25–38 | the switch fields W0–W13 (§4.1), keyed as in §4.6: `lfo_wave` … `env2_kf` |
+| 39–43 | `volume`, `balance`, `arp_rate`, `arp_clock` (INT/EXT), `tune` (MASTER TUNE) |
+| 44–53 | `bend_vco1_sw`, `bend_vco2_sw`, `bend_vcf_sw`, `mod_vco_sw`, `mod_vcf_sw`, `bend_vco`, `bend_vcf`, `mod_vco`, `mod_vcf`, `mod_rise` |
+| 54–57 | `pad`, `porta_time`, `porta_mode`, `lever` (BENDER) |
+| 58–65 | `btn_arp_range1`, `btn_arp_range2`, `btn_arp_range3`, `btn_arp_range4`, `btn_arp_up`, `btn_arp_down`, `btn_arp_ud`, `btn_arp_random` |
+| 66–71 | `btn_assign_solo`, `btn_assign_unison`, `btn_assign_poly1`, `btn_assign_poly2`, `btn_hold_lower`, `btn_hold_upper` |
+| 72–76 | `btn_key_dual`, `btn_key_split`, `btn_key_whole`, `btn_panel_lower`, `btn_panel_upper` |
+| 77–85 | `btn_patch1` … `btn_patch8`, `btn_manual` |
+| 86–95 | `btn_preset_a` … `btn_preset_h`, `btn_write`, `btn_tune` |
+
+BANK, SETTINGS and the TAPE MEMORY buttons are not assignable. A CC acts on the controls 1–40 and 54–56; an assignment to any other control is kept and has no effect yet (a later step of the 0.3.0 series).
 
 ### 7.4 Front panel
 
@@ -812,7 +851,7 @@ Formats: times under 1 s in ms without decimals, others in s with two decimals; 
 
 **R-D5** Web storage: IndexedDB database `vsx8`, store `state`, keys `current` (the state blob) and `devices` (§4.5). Two tabs each save on their own; the last write wins.
 
-**R-D6** First run (and state reset): the default bank (§15.3), both halves on slot 1, CLEAN, defaults of §4.3 and §4.5.
+**R-D6** First run (and state reset): the default bank (§15.3), both halves on slot 1, CLEAN, defaults of §4.3 and §4.5, and the controller map `VSX-8 classic`.
 
 ### 7.7 Computer keyboard (`ui/src/keyboard.ts`)
 
@@ -900,7 +939,7 @@ Keys 4–8 have no function. These keys are not panel input (glossary).
 | DUAL with one pool full | The note sounds in the other pool only. |
 | WHOLE with UPPER ONLY portamento | Voices 1–4 glide, voices 5–8 do not (R-E3, hardware wiring). |
 | Hold pedal released while HOLD LOWER is on (WHOLE) | Both HOLD settings turn off and the sustained voices release (F-10). |
-| Pad held by the mouse and by CC1, then the mouse released | The pad stays held until CC1 < 64 (R-E12). The hold pedal behaves the same with Space and CC64 (F-10). |
+| Pad held by the mouse and by CC1 (its CC in `VSX-8 classic`), then the mouse released | The pad stays held until CC1 < 64 (R-E12). The hold pedal behaves the same with Space and CC64 (F-10). |
 | Arpeggio with more keys than note slots (8 in WHOLE, 4 in SPLIT and DUAL) | Further keys wait and take the next slot that frees while they are down (R-A4, R-A2 step 3). |
 | Arpeggio EXT without MIDI clock | Nothing plays; the note list is kept. |
 | Arpeggio entry transposed above Kn 60 | Out of range: UP starts over, U&D turns, DOWN skips it and RANDOM draws again (R-A4). |
@@ -1045,7 +1084,7 @@ None. VSX-8 uses no APIs, accounts or keys. Local platform services have defined
 - Slow tuning drift over time, temperature, warm-up, ageing; power-on mute during computune; the service notes' test modes
 - Differences between hardware revisions other than the key-CV resolution: the earlier source-mix law, noise circuit and LFO matching
 - The VCO reset time and the notch it leaves on derived waveforms; distortion of the sine shaper; envelope and VCA control feedthrough clicks
-- Velocity, aftertouch and MPE beyond the one Velocity → VCA setting; MIDI learn; separate MIDI channels per half; microtuning; effects of any kind
+- Velocity, aftertouch and MPE beyond the one Velocity → VCA setting; separate MIDI channels per half; microtuning; effects of any kind
 - A voice count other than 8; unison detune or spread controls beyond R-E14
 - Host transport sync for the arpeggio (only MIDI clock)
 - An on-screen piano keyboard; localisation; touch layouts; layouts below 910 × 325
@@ -1132,9 +1171,10 @@ Every criterion is an automated test whose name contains its AC ID. Core criteri
 | AC-A4.2 | Arpeggio rate 0, 128, 255; INT; then EXT with divisions 12, 8, 6; the restart of the voice turn: WHOLE, INT, a key played until voices 8, 7 and 6 have stepped | Step timing and gate; for the restart: all keys released, or an assign-mode change, the arpeggio turned off and on, key mode WHOLE → SPLIT → WHOLE, or CC123; then a new key | 1, 4.50, 20 steps/s ± 2 %; INT: the clock runs while the list is empty, so the first step after a key-down comes at the clock's next step time (within one period), and a key-down half a period after a release continues the same grid; each step gates the next voice of the pool (8, 7, … 1, 8 in WHOLE) and the previous voice's gate goes off at the same control step; EXT: a step on the first F8 after the list fills and every Nth after, the previous step's gate off on each step's F8; after FA the next F8 steps; EXT without clock: no steps; releasing all keys gates the step off at once; restart: in each case the next step plays voice 8 again, not voice 5, and the one after it voice 7 |
 | AC-A4.3 | SPLIT; DUAL; Hold on the arpeggio pool; then UNISON and SOLO with Hold in SPLIT, DUAL and WHOLE | Arpeggio on, keys on both sides of the split; keys released; a new key; in UNISON and SOLO, UP range 1: 52, 48, 55 held, 52 released and pressed again; a full list (52, 48, 55, 50 in SPLIT and DUAL) with 55, then 52 released and 58, then 56 added; a full list with every key down, 58 and 56 added, then 55, then 52 released; all keys released and 58 added; a full list with 48 released, 58 added, 55 released and Hold off | SPLIT: only Lower keys arpeggiate, Upper keys play normally; DUAL: each step gates voice v and voice v + 4, v = 4, 3, 2, 1, 4 …; with Hold the list keeps running after the keys are up; a new key replaces the first note of the held pattern and the others keep playing; in UNISON and SOLO: the cycle stays 52 48 55, each note once, and goes on where it was, 52 with its new velocity; 58 takes 55's place and 56 takes 52's: 56 48 58 50; with every list key down 58 and 56 wait, then 56 takes 55's place and 58 takes 52's: 58 48 56 50; after all keys are up, 58 alone replaces the list; at the end of Hold only the keys that are down stay, in order: 52 58 50 |
 | AC-M1.1 | Channel 3, omni off / on | Notes on channels 1 and 3; notes 23 and 24 | Only 3 / both sound; 23 ignored with its note-off, 24 plays |
-| AC-M1.2 | Each R-M1 row; panel mode UPPER then LOWER (SPLIT) | Sent | The stated effect on the panel half only; CC74 64 → B10 = 129; CC12 100 → W0 = 3; CC19 0, 32, 64, 127 → W3 = 0, 1, 2, 3; CC65 127 / 0 → portamento ON / OFF; an unlisted CC → no change |
+| AC-M1.2 | Factory map `VSX-8 classic`: each CC of R-M1; panel mode UPPER then LOWER (SPLIT) | Sent | The stated effect on the panel half only; CC74 64 → B10 = 129; CC12 100 → W0 = 3; CC19 0, 32, 64, 127 → W3 = 0, 1, 2, 3; CC65 127 / 0 → portamento ON / OFF; an unlisted CC → no change |
 | AC-M1.3 | Notes held and sustained by HOLD LOWER, the hold pedal down, arpeggio running | CC120; CC123; receive-channel change | Silence at once; release; release — in each case sustained notes and the note list are cleared, the pedal counts as up, the held keys are stale, and HOLD LOWER and the arpeggio mode are still on |
 | AC-M2.1 | Running-status notes; a 5000-byte system-exclusive message in 1-byte chunks with an interleaved F8; any input | Received; send attempts recorded | All notes play; the message is skipped and the F8 acted on; VSX-8 never sends a MIDI message |
+| AC-M3.1 | The control table of R-M3; the factory map | Read | The 95 numbers and keys equal a literal table and are unique; the map has exactly the 43 CCs of R-M1 with their controls and modes, no reserved CC is assigned, and it is the first-run map; each control has exactly the modes of R-M3; portamento mode in Value: 0, 43, 85, 127 → UPPER ONLY, OFF, OFF, ON |
 
 ### 13.3 Panel, flows, files
 
@@ -1162,8 +1202,8 @@ All file and import criteria run with memory protect off unless stated.
 | AC-F13.1 | Bank manager | Load `.vsx8`; `.vsx8bank` protected / not; rename a row to `é😀abcdefghijklm` protected / not; drag row 2 → 9; drag a row → edit buffer; double-click a preset row; export bank and patch; with the bank manager closed, TAPE MEMORY SAVE, VERIFY, LOAD; a `.wav`; two files dropped; Cancel in the file dialog | Each as F-13/§4.4/§4.6/§5.5 with the stated notices, display messages and the DATA CHECK LED; each TAPE MEMORY button opens the bank manager, SAVE exports the bank and LOAD opens the file dialog; the name becomes `??abcdefghij`; Cancel changes nothing |
 | AC-F14.1 | SPLIT, panel mode LOWER | Program change 9; 67; 100 | Lower slot 10 loads; preset D recalled; ignored |
 | AC-F15.1 | Standalone (test-overridden state directory) and web, protect off | A slider edit and a WRITE, quit within 1 s / reload; a failed standalone write; IndexedDB disabled | `state.bin` holds both and `bank.vsx8bank` equals the saved bank / the same state returns; the failed write leaves the previous `state.bin` intact and shows the status line; the banner shows |
-| AC-D1.1 | Every §4.7 field set to non-default values | `saveState` → `loadState` | All fields equal |
-| AC-D1.2 | Blobs with bad CRC, bad magic, truncated, version 0; a newer-version blob; a zero-length blob; a version-1 blob with B6 = 92, 90 and 135 | Loaded | First-run state and `rE`; bank, buffers and performance settings loaded, no message; first-run state, no message; loaded with B6 = 97, 90 and 133, no message |
+| AC-D1.1 | Every §4.7 field set to non-default values | `saveState` → `loadState` | All fields equal, including a controller map with its name and modes; the loaded map decides what a CC does, while CC64 and CC123 act as before |
+| AC-D1.2 | Blobs with bad CRC, bad magic, truncated, version 0; a newer-version blob; a zero-length blob; a version-1 blob with B6 = 92, 90 and 135; a version-2 blob written by 0.2.4; a version-3 blob whose map has unknown controls, reserved CCs, modes the control does not have and two CCs for one control | Loaded | First-run state and `rE`; bank, buffers and performance settings loaded, settings and controller map kept, no message; first-run state, no message; loaded with B6 = 97, 90 and 133 and `VSX-8 classic`, no message; every field loaded unchanged with `VSX-8 classic`, no message; each broken entry unassigned (of two CCs for one control the lower stays), everything else loaded, no message |
 | AC-D3.1 | A `.vsx8bank` and a `.vsx8` written by VSX-8; a hand-written bank with reordered keys; a version-1 `.vsx8` with B6 = 92, and with B6 = 90 | Import then export | Byte-identical; identical values in canonical form; B6 = 97 and 90, written as `"vsx8": 2` |
 | AC-D4.1 | Files of 0 bytes; 1 MiB + 1; `"vsx8": 3`; a missing key; 23 bytes; a byte of 256; a float; a preset slot of 65; a 20-character name; an extra key; a switch value of 9 | Loaded | `Er` for the first eight; name truncated to 12; extra key ignored; the switch is stored as 9 and read as 0 |
 | AC-D4.2 | Edit-buffer names `BRASS 1`, an empty name, `___`, `con` | Export patch | `BRASS 1.vsx8`, `patch.vsx8`, `patch.vsx8`, `con_.vsx8` |
@@ -1205,7 +1245,7 @@ All file and import criteria run with memory protect off unless stated.
 | --- | --- |
 | R-E1 – R-E16 | AC-E1.x – AC-E16.x (matching numbers) |
 | R-A1 – R-A4 | AC-A1.1, A2.x, A3.x, A4.x |
-| R-M1, R-M2 | AC-M1.x, AC-M2.1 |
+| R-M1 – R-M3 | AC-M1.x, AC-M2.1, AC-M3.1, AC-D1.1 and AC-D1.2 (R-M3 in the state) |
 | R-P1 – R-P6 | AC-P1.1, P2.1, P3.x, P4.1 (R-P4, R-P5), P6.1 |
 | R-S1 – R-S3 | AC-S1.1, AC-S2.1, AC-S3.1–S3.4, AC-PL3 |
 | R-D1 – R-D6 | AC-D1.x, AC-F15.1 (R-D2, R-D5), AC-D3.1, AC-D4.x, AC-D6.1 |

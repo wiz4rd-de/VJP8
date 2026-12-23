@@ -2,3 +2,5 @@
 # default (Git for Windows, GitHub's Windows runners): Git Bash runs the shell scripts on Windows and
 # stops at a carriage return, and the goldens and the README check read text files (DECISIONS D-041).
 * text=auto eol=lf
+# Saved states used as test fixtures.
+*.bin binary

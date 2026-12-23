@@ -1,6 +1,7 @@
 // The instrument's saved state (SPEC §4.7) and the patch defaults (R-P6).
 #pragma once
 
+#include "panel/controls.h"
 #include "vsx8/types.h"
 
 namespace vsx8 {
@@ -21,6 +22,7 @@ struct Model {
   Settings settings;
   uint8_t keyboardPlay = 1;  // §4.5 Computer keyboard play
   uint8_t zoom = 0;          // §4.5 Zoom: 0 = Fit, else the percentage 50..200
+  MidiMap midiMap;           // the active controller map (R-M3)
 };
 
 Patch initPatch();       // R-P6

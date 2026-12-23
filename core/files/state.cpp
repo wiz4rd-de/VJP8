@@ -75,18 +75,21 @@ void writeSlotBody(Writer& w, const Patch& p, const Name& n) {
   w.bytes(n.c, kNameMax + 1);
 }
 
+// Reads max + 1 bytes and keeps the stored-name invariant: ASCII 0x20-0x7E, no trailing spaces, NUL-padded.
+void readName(Reader& r, char* c, int max) {
+  r.bytes(c, static_cast<size_t>(max) + 1);
+  int len = 0;
+  while (len < max && c[len]) ++len;
+  for (int i = 0; i < len; ++i)
+    if (c[i] < 0x20 || c[i] > 0x7E) c[i] = '?';
+  for (int i = len; i <= max; ++i) c[i] = 0;
+  while (len > 0 && c[len - 1] == ' ') c[--len] = 0;
+}
+
 void readSlotBody(Reader& r, Patch& p, Name& n) {
   r.bytes(p.b, kNumBytes);
   r.bytes(p.w, kNumSwitches);
-  r.bytes(n.c, kNameMax + 1);
-  n.c[kNameMax] = 0;
-  // keep the stored-name invariant: ASCII 0x20-0x7E, no trailing spaces
-  int len = 0;
-  while (len < kNameMax && n.c[len]) ++len;
-  for (int i = 0; i < len; ++i)
-    if (n.c[i] < 0x20 || n.c[i] > 0x7E) n.c[i] = '?';
-  for (int i = len; i <= kNameMax; ++i) n.c[i] = 0;
-  while (len > 0 && n.c[len - 1] == ' ') n.c[--len] = 0;
+  readName(r, n.c, kNameMax);
 }
 
 uint8_t clampU8(uint32_t v, uint8_t lo, uint8_t hi) {
@@ -159,6 +162,9 @@ void serializeState(const Model& m, StateBlob& out) {
   w.u8(static_cast<uint32_t>(m.settings.oversample));
   w.u8(m.keyboardPlay);
   w.u8(m.zoom);
+  w.bytes(m.midiMap.name, kMapNameMax + 1);
+  w.bytes(m.midiMap.control, kNumCcs);
+  w.bytes(m.midiMap.mode, kNumCcs);
   w.u32(crc32(out.data, out.size));
 }
 
@@ -226,6 +232,14 @@ StateLoad deserializeState(const StateBlob& blob, const Model& current, const Mo
   m.keyboardPlay = r.u8() ? 1 : 0;
   const uint32_t zoom = r.u8();
   m.zoom = (zoom >= 50 && zoom <= 200 && zoom % 10 == 0) ? static_cast<uint8_t>(zoom) : 0;
+  if (version >= 3) {
+    readName(r, m.midiMap.name, kMapNameMax);
+    r.bytes(m.midiMap.control, kNumCcs);
+    r.bytes(m.midiMap.mode, kNumCcs);
+    sanitizeMidiMap(m.midiMap);
+  } else {
+    m.midiMap = classicMidiMap();  // the fixed assignments of the versions that wrote it
+  }
   if (!r.ok()) {
     out = firstRun;
     return StateLoad::Reset;

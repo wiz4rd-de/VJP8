@@ -63,6 +63,7 @@ Model firstRunModel(const Bank& bank, bool keyboardPlayDefault) {
   m.settings = Settings{};
   m.keyboardPlay = keyboardPlayDefault ? 1 : 0;
   m.zoom = 0;
+  m.midiMap = classicMidiMap();
   return m;
 }
 

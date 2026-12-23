@@ -7,32 +7,10 @@ namespace vsx8 {
 
 namespace {
 
-// R-M1 patch control changes: CC number -> patch field (0..23 bytes, 24..37 switches), -1 none.
-struct CcMap {
-  int8_t field[128];
-  CcMap() {
-    std::memset(field, -1, sizeof field);
-    const int S = kNumBytes;  // switch offset
-    auto set = [&](int cc, int f) { field[cc] = static_cast<int8_t>(f); };
-    set(3, B_LFO_RATE); set(9, B_LFO_DELAY); set(12, S + W_LFO_WAVE);
-    set(13, B_VCO_LFO); set(14, B_VCO_ENV); set(15, S + W_MOD_DEST);
-    set(16, B_PWM); set(17, S + W_PWM_MODE);
-    set(18, B_XMOD); set(19, S + W_VCO1_RANGE); set(20, S + W_VCO1_WAVE);
-    set(21, S + W_SYNC); set(22, S + W_VCO2_MODE); set(23, B_VCO2_RANGE); set(24, B_VCO2_FINE);
-    set(25, S + W_VCO2_WAVE);
-    set(26, B_MIX); set(27, B_HPF);
-    set(74, B_VCF_FREQ); set(71, B_VCF_RES); set(28, S + W_VCF_SLOPE); set(29, B_VCF_ENV);
-    set(30, S + W_VCF_ENV_SEL); set(31, B_VCF_LFO); set(70, B_VCF_KF);
-    set(78, B_VCA_LEVEL); set(79, S + W_VCA_LFO);
-    set(102, B_ENV1_A); set(103, B_ENV1_D); set(104, B_ENV1_S); set(105, B_ENV1_R);
-    set(106, S + W_ENV1_KF); set(107, S + W_ENV1_POL);
-    set(73, B_ENV2_A); set(75, B_ENV2_D); set(76, B_ENV2_S); set(72, B_ENV2_R); set(77, S + W_ENV2_KF);
-  }
-};
-const CcMap kCcMap;
-
 // round(v x 255/127) with round(x) = floor(x + 0.5).
 inline int ccByte(int v) { return (510 * v + 127) / 254; }
+// Position of a switch with n positions.
+inline int ccPosition(int v, int n) { return std::min(n - 1, v * n / 128); }
 
 }  // namespace
 
@@ -323,29 +301,31 @@ void Core::setPadSource(int bit, bool held) {
 }
 
 void Core::controlChange(int cc, int v) {
-  if (cc < 0 || cc > 127) return;
-  const int f = kCcMap.field[cc];
-  if (f >= 0) {
-    int value;
-    if (f < kNumBytes) {
-      value = ccByte(v);
-    } else {
-      const int n = kSwitchPositions[f - kNumBytes];
-      value = std::min(n - 1, v * n / 128);
-    }
-    setPatchField(panelHalf(), f, value, Source::Midi);
+  if (cc < 0 || cc >= kNumCcs) return;
+  switch (cc) {  // fixed, never in a map (R-M1)
+    case 64: assigner.pedal(1, v >= 64); return;
+    case 120: assigner.allSoundOff(); return;
+    case 123: assigner.allNotesOff(); return;
+    default: break;
+  }
+  const int control = model.midiMap.control[cc];
+  const int mode = model.midiMap.mode[cc];
+  if (control == CTL_NONE || mode == MM_STEP) return;  // Step has no effect yet (R-M3)
+  if (control < CTL_FIELD1 + kNumFields) {
+    const int f = control - CTL_FIELD1;
+    setPatchField(panelHalf(), f, f < kNumBytes ? ccByte(v) : ccPosition(v, kSwitchPositions[f - kNumBytes]),
+                  Source::Midi);
     return;
   }
-  switch (cc) {
-    case 1: setPadSource(3, v >= 64); break;
-    case 5: setPerf(PerfId::PortaTime, ccByte(v), Source::Midi); break;
-    case 65: setPerf(PerfId::PortaMode, v >= 64 ? PORTA_ON : PORTA_OFF, Source::Midi); break;
-    case 7: setPerf(PerfId::Volume, ccByte(v), Source::Midi); break;
-    case 8: setPerf(PerfId::Balance, ccByte(v), Source::Midi); break;
-    case 64: assigner.pedal(1, v >= 64); break;
-    case 120: assigner.allSoundOff(); break;
-    case 123: assigner.allNotesOff(); break;
-    default: break;  // not listed: ignored
+  switch (control) {
+    case CTL_PAD: setPadSource(3, v >= 64); break;
+    case CTL_PORTA_TIME: setPerf(PerfId::PortaTime, ccByte(v), Source::Midi); break;
+    case CTL_PORTA_MODE:
+      setPerf(PerfId::PortaMode, mode == MM_ONOFF ? (v >= 64 ? PORTA_ON : PORTA_OFF) : ccPosition(v, 3), Source::Midi);
+      break;
+    case CTL_VOLUME: setPerf(PerfId::Volume, ccByte(v), Source::Midi); break;
+    case CTL_BALANCE: setPerf(PerfId::Balance, ccByte(v), Source::Midi); break;
+    default: break;  // the other controls have no effect yet (R-M3)
   }
 }
 

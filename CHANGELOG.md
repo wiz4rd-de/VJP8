@@ -2,6 +2,15 @@
 
 What each VSX-8 release (called VJP8 up to 0.2.1) offers and what changed from one release to the next. Every release is a pull request from `develop` into `main`, a `v<version>` tag and a GitHub release with the desktop and web packages. `REPORT.md` has the details of every step, and `DECISIONS.md` gives the reasons (the D-numbers below).
 
+## 0.3.0 (unreleased)
+
+Spec v1.11.
+
+### Changed
+
+- **MIDI CC assignments are saved with the project.** They are now a controller map in the saved state of the plugin, the standalone and the web page. Nothing changes in use yet: the map is always the known CC table, now called `VSX-8 classic`, and older projects load with it. (#223, D-136)
+- **New state format, version 3.** States of 0.2.x and 0.1.x still load. A 0.2.x release that opens a state saved by 0.3.0 reads its sounds and performance settings, but not its other settings or the controller map. (#223, D-136)
+
 ## 0.2.4 (December 23, 2026)
 
 **SOURCE MIX like the original.** Mixing both oscillators no longer costs loudness. Spec v1.10.
